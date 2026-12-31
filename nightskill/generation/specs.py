@@ -1289,6 +1289,9 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
             continue  # named after data or an argument ("Delete {title}"): the test values are checked below
         if st.name in names or (st.op == "type" and st.name == ""):
             continue
+        if st.op == "type" and names == {""}:
+            st.name = ""  # the app has only one kind of this field and gives it no name: the label is the model's own
+            continue
         same = {n for n in names if fold(n) == fold(st.name)} if fold(st.name) else set()
         if len(same) == 1:  # written without its emoji or accents: the control's own name, as the screen shows it
             st.name = same.pop()

@@ -6,7 +6,7 @@ import pytest
 
 from nightskill.agents.graph_store import kept_controls
 from nightskill.drivers.base import Element
-from nightskill.generation.pipeline import describe_tables
+from nightskill.generation.pipeline import describe_tables, steady_text
 from nightskill.generation.specs import ArgValue, Step, TestCase, ToolSpec, fix_roles, fix_row_names, fix_table_reads, grounding_problem
 from nightskill.runtime import ns_runtime as rt
 
@@ -86,3 +86,24 @@ def test_the_buttons_of_a_dialog_are_kept_when_a_long_table_is_behind_it():
     kept = kept_controls(els)
     assert len(kept) == 150 and "'OK'" in kept[-1] and "spin button" in kept[-2]
     assert len(kept_controls(els[195:])) == 7
+
+
+def test_a_field_without_a_name_is_not_given_one():
+    t = spec([Step(op="type", role="spin button", name="Structure", text="433")])
+    assert grounding_problem(t, {"spin button": {""}}) is None and t.steps[0].name == ""
+    t = spec([Step(op="type", role="spin button", name="Structure", text="433")])
+    assert "never saw" in str(grounding_problem(t, {"spin button": {"", "Width"}}))
+
+
+def test_what_two_different_answers_have_in_common():
+    one = 'AssertionError: got "Season | 1 | Week | 10 | Cup\\nYour next opponent | Rovers"\nassert False'
+    two = 'AssertionError: got "Season | 1 | Week | 11 | League\\nYour next opponent | United"\nassert False'
+    assert steady_text(one, two) == "'Season', 'Week', 'Your next opponent'"
+    assert steady_text(one, one) == "" and steady_text("", two) == "" and steady_text(one, "ToolError: no") == ""
+
+
+def test_a_tool_closes_the_menu_it_only_read():
+    path = [{"op": "click", "role": "menu", "name": "Team"}, {"op": "click", "role": "menu", "name": "Boost"}]
+    assert rt._leaves_menu([*path, {"op": "read", "role": "radio menu item", "name": "On", "source": "state"}])
+    assert not rt._leaves_menu([*path, {"op": "key", "keys": "Escape"}, {"op": "read", "source": "texts"}])
+    assert not rt._leaves_menu([{"op": "click", "role": "push button", "name": "OK"}])
