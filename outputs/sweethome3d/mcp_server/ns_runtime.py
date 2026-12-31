@@ -1449,7 +1449,14 @@ def _shown(step: dict[str, Any], params: dict[str, Any]) -> bool:
 
 def _menu_open(snap: dict[str, Any]) -> bool:
     """Whether a menu is open: its items show only then (the menu bar's own entries are menus)."""
-    return any(e.get("role") == "menu item" for e in snap.get("elements", []))
+    return any(e.get("role") in ("menu item", "radio menu item", "check menu item") for e in snap.get("elements", []))
+
+
+def _leaves_menu(steps: list[dict[str, Any]]) -> bool:
+    """Whether the last thing a tool did to the app was to open a menu, or to pick an item that may not have closed it.
+    A tool that reads which item is ticked leaves the menu open, and the next click on it would only close it."""
+    last = next((st for st in reversed(steps) if st.get("op") not in ("read", "wait")), {})
+    return last.get("op") == "click" and last.get("role") in ("menu", "menu item", "radio menu item", "check menu item")
 
 
 def _close_menus() -> None:
@@ -1684,7 +1691,7 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             time.sleep(float(os.environ.get("NIGHTSKILL_STEP_DELAY", "0.15")))
         if i - 1 == path_end and path:
             _menu_paths[path[0][1]] = path  # the path ran to its end
-    if steps and steps[-1].get("op") == "click" and steps[-1].get("role") == "menu item":
+    if _leaves_menu(steps):
         _close_menus()
     if measure and steps[-1]["op"] != "draw":
         # Steps after the draw (fill the selection it drew, close the shape) changed the canvas too: the tool
