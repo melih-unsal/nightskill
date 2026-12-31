@@ -112,6 +112,8 @@ about how to do them. What it could not learn at first was fixed in nightskill i
   sale when the transfer list was open. Now such a tool goes to a screen it works from, or does not ship.
 - **An app that asks something is heard.** "There are injured players in one of the teams. Continue?" used to be cancelled without a word. The agent now gets the sentence and can
   settle it. Boxes that only tell something are closed one after the other, and the answer starts with what they said.
+- **And it is answered.** Each desktop server has one more tool, `<app>_answer_question`. When an app asks something in the middle of a call ("Do you still want to buy the player?"), the
+  agent gets the question and its buttons, and chooses one. The button is pressed only when the same question comes up again. A read-only policy does not allow it.
 - **Texts and menus an app only draws** are read from the screen, and a tool whose effect no text tells is tested by the picture.
 - **A task without a tool is asked for again** when a tool for something near it only looked like it.
 - **A description promises only what the test saw.** The game's command "Rearrange team" was described as "the best line-up". It only puts the players in order, and an agent that

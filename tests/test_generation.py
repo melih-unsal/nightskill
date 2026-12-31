@@ -71,7 +71,7 @@ async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
     monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: seen.update(app=app, spec=s, args=args) or "42")
     async with Client(mod.mcp) as client:
         tools = await client.list_tools()
-        assert [t.name for t in tools] == ["calculator_multiply"]
+        assert [t.name for t in tools] == ["calculator_multiply", "calculator_answer_question"]
         assert set(tools[0].input_schema["properties"]) == {"a", "b"}
         res = await client.call_tool("calculator_multiply", {"a": 6, "b": 7})
     assert res.data["result"] == "42"

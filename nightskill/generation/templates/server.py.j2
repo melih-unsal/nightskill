@@ -60,6 +60,22 @@ def {{ t.name }}({% for p in signature(t) %}{{ p.name }}: {{ py_type(p) }}{% if 
     """
     return rt.call_tool(APP, SPECS["{{ t.name }}"], { {%- for p in t.params %}"{{ p.name }}": {{ p.name }}{% if not loop.last %}, {% endif %}{% endfor -%} })
 {% endfor %}
+{% if answer_tool %}
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
+def {{ answer_tool }}(button: str) -> dict[str, str]:
+    r"""Answers a question of the app that ended the last call ("Do you still want to buy the player?"). It runs that call again and presses the button when the same question comes up.
+
+    Args:
+        button: the button to press, as the error of the last call names it, for example Yes
+
+    Returns: The visible text of the app after the answer.
+
+    Destructive: the app does what it asked about. Read the question first.
+    """
+    return rt.answer_question(APP, button)
+{% endif %}
 
 
 if __name__ == "__main__":

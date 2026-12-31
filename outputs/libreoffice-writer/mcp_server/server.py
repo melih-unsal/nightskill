@@ -364,5 +364,19 @@ def libreoffice_writer_new_style_from_selection(style_name: str) -> dict[str, st
     return rt.call_tool(APP, SPECS["libreoffice_writer_new_style_from_selection"], {"style_name": style_name})
 
 
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
+def libreoffice_writer_answer_question(button: str) -> dict[str, str]:
+    r"""Answers a question of the app that ended the last call ("Do you still want to buy the player?"). It runs that call again and presses the button when the same question comes up.
+
+    Args:
+        button: the button to press, as the error of the last call names it, for example Yes
+
+    Returns: The visible text of the app after the answer.
+
+    Destructive: the app does what it asked about. Read the question first.
+    """
+    return rt.answer_question(APP, button)
+
+
 if __name__ == "__main__":
     mcp.run(show_banner=False)  # with its banner FastMCP also asks pypi.org for a newer version

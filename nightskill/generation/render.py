@@ -96,6 +96,13 @@ def acts(t: ToolSpec) -> bool:
     return bool(moves) and not navigation
 
 
+def answer_tool(app: dict[str, Any], tools: list[ToolSpec]) -> str:
+    """The name of the tool that answers a question a desktop app asks in the middle of a call, "" when there is none."""
+    name = re.sub(r"[^a-z0-9]+", "_", app["name"].lower()).strip("_") + "_answer_question"
+    changes = any(not mcp_annotations(t)["readOnlyHint"] for t in tools)
+    return name if app.get("kind") != "web" and changes and name.isidentifier() and name not in {t.name for t in tools} else ""
+
+
 def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root: Path | None = None) -> Path:
     if wrong := plain.names_problem(app, tools):
         raise ValueError(f"no server can be written with {wrong}")
@@ -117,7 +124,7 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
         app=app, app_json=json.dumps(app_runtime_spec(app)), tools=tools, py_type=py_type, signature=signature,
         run_id=run_id,
         literal=any(p.options for t in tools for p in t.params),
-        date=date, version=__version__, annotations=annotations,
+        date=date, version=__version__, annotations=annotations, answer_tool=answer_tool(app, tools),
     )
     if found := plain.problems(server):
         raise ValueError(f"the server of {app['name']} would hold more than its tools: {'; '.join(found[:3])}")
