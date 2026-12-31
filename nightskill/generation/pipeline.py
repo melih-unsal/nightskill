@@ -29,7 +29,7 @@ from nightskill.generation.cleanup import clean_up, delete_tools, example_names,
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
                                          clean_name,
                                          called_by_tests, name_the_row, no_item_named, confidence_from_evidence, reads_first, reads_only,
-                                         fix_table_reads, grounding_problem, mark_untested, name_the_contact,
+                                         fix_row_names, fix_table_reads, grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
                                          add_contrast, ground_options, seen_toggles, validate_spec)
@@ -803,6 +803,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     lines = [line for st in await graph_store.all_states(app_name) for line in st["elements"] or []]
     seen_ui = seen_controls(lines)
     screens_tables = [t for st in await graph_store.all_states(app_name) if (t := _saved_tables(st["hash"]))]
+    if "table row" in seen_ui:  # the graph keeps some rows of a long table, the snapshots have them all
+        seen_ui["table row"] |= {" ".join([c for v in r if (c := str(v).strip())][:3])
+                                 for tables in screens_tables for t in tables for r in t.get("rows") or []}
     toggles = seen_toggles(lines)
     stateless: set[tuple[str, str]] = set()  # buttons a test saw stay unchecked after a state click
 
@@ -866,6 +869,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 name_the_row(t, seen_ui)
             else:
                 fix_table_reads(t, screens_tables)
+                fix_row_names(t, screens_tables)
             outward = bool(t.untested or acts_for_real(t, rules))
             # A tool that acts for real never runs its test, so only its steps are checked, not how strong its test is.
             steps_only = t.model_copy(update={"tests": []}) if outward else t
