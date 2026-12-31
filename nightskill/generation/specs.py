@@ -695,6 +695,18 @@ def writes_over(spec: ToolSpec) -> str | None:
     return None
 
 
+def leave_the_opener(spec: ToolSpec) -> None:
+    """The state of the button that opens a menu says nothing about the entry that was chosen in it. When the entries have no
+    mark either (a page layout), the picture tells."""
+    read = next((st for st in reversed(spec.steps) if st.op == "read"), None)
+    at = next((n for n, st in reversed(list(enumerate(spec.steps))) if st.op == "click" and st.role == "menu item"), None)
+    if read is None or at is None or read.source != "state" or read.role not in ("push button", "menu") \
+            or not any((st.role, st.name) == (read.role, read.name) for st in spec.steps[:at]) or any(st.role in MARKED for st in spec.steps):
+        return
+    spec.steps = [*spec.steps[:at + 1], Step(op="read", source="texts")]
+    test_by_picture(spec)
+
+
 def fix_reads(spec: ToolSpec) -> str | None:
     """The read of a tool returns what it did, not something that is there anyway (desktop). Three slips, each seen in tools
     that passed: the name of the chosen menu item looked for in the whole screen, another field read than the one filled in,
@@ -715,14 +727,6 @@ def fix_reads(spec: ToolSpec) -> str | None:
         reads[-1].source, reads[-1].role, reads[-1].name = "state", last.role, last.name
         for case in spec.tests:
             case.expect_contains, case.expect_equals = "checked", None
-    chosen_item = next((n for n, st in reversed(list(enumerate(spec.steps))) if st.op == "click" and st.role == "menu item"), None)
-    if reads[-1].source == "state" and reads[-1].role in ("push button", "menu") and chosen_item is not None and any(
-            (st.role, st.name) == (reads[-1].role, reads[-1].name) for st in spec.steps[:chosen_item]) and not any(
-            st.role in MARKED for st in acted):
-        # The state of the button that opens the menu says nothing about the entry, and these entries have no mark.
-        spec.steps = [*spec.steps[:chosen_item + 1], Step(op="read", source="texts")]
-        test_by_picture(spec)
-        return None
     entry = next((st for st in reversed(acted) if st.role in MARKED), None)
     if reads[-1].source == "state" and reads[-1].role == "menu" and entry:
         reads[-1].role, reads[-1].name = entry.role, entry.name  # a menu has no mark: the entry chosen in it has
@@ -967,6 +971,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
     for st in spec.steps:
         if st.state and (st.op != "click" or NOT_A_TOGGLE.search(st.name or "")):
             st.state = None  # "on" is how a click leaves a toggle: on a read, or on an OK or Finish, it means nothing
+    if desktop:
+        leave_the_opener(spec)
     fix_toggle_steps(spec, toggles or set(), stateless)
     if any(POINTER.fullmatch(want := (c.expect_equals or c.expect_contains or "").strip())
            and not any(a.value.strip() and a.value.strip() in want for a in c.args) for c in spec.tests):
