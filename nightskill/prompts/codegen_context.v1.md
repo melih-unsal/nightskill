@@ -52,7 +52,8 @@ evidence. Never guess control names: copy role and name exactly from the screens
 - wait: seconds.
 - click with state "on" or "off": a toggle (a check box, or a button the screens show as [checked], such as Bold or
   Align Center) is clicked only when it is not in that state already, so the tool can be called twice. A tool that
-  sets a toggle uses it, then reads the toggle with source state.
+  sets a toggle uses it, then reads the toggle with source state. The same reads a "radio menu item" or a "check menu item"
+  after the click that chose it: its menu is opened again for the read, and the test expects "checked".
 - read: returns a value. source is one of: text0 (first visible text, e.g. a calculator display), texts (all visible
   text), element (value of the control role + name, e.g. a document text area or a code editor), items (names of list
   items, and of entries marked "(one of N alike entries)": results, references; on a page with a data table it
@@ -142,6 +143,8 @@ So a test must change something that differs from this screen, and needs a `setu
 {% endif %}
 Give 1 or 2 tests per tool: args as name/value pairs (values as strings) and the expected output: expect_contains
 (a substring of the read result) or expect_equals. Use simple safe values (2 and 3, "Test task 1", "hello world").
+Expect words that stand there only after the tool acted, with what is next to them: "7" or "12" alone is on many screens,
+"Week 7" or "12 Words" is not. Copy them from the routes and the screens as they are written there.
 Every test starts from a fresh copy of the app, without what the exploration added. It may hold data of its own, so expect
 the item or its state, never a count of all items ("1 item left"). When a tool needs existing data (a task to mark done or delete, a document
 with text to search, count or replace in), list `setup` calls to other tools of this answer that create it, with their

@@ -476,6 +476,46 @@ def test_a_tool_that_clicks_a_toggle_turns_it_on_and_reads_its_state():
     assert cell.steps[-1].source == "element" and cell.steps[1].state is None
 
 
+def test_runtime_opens_the_menu_again_to_read_the_mark_of_its_item(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setenv("NIGHTSKILL_READ_SETTLE", "0")
+    monkeypatch.setenv("NIGHTSKILL_STEP_DELAY", "0")
+    monkeypatch.setattr(rt.time, "sleep", lambda s: None)
+    app = {"open": False, "style": "Balanced"}
+    done: list[str] = []
+
+    def screen() -> dict:
+        items = [{"role": "radio menu item", "name": n, "states": ["checked"] if app["style"] == n else []} for n in ("Balanced", "Attack")]
+        return {"elements": [{"role": "menu", "name": "Style"}, *(items if app["open"] else [])], "texts": ["x"]}
+
+    def act(action, **kw):  # noqa: ANN001, ANN003, ARG001
+        name = action["keys"] if action["kind"] == "key" else action["selector"]["name"]
+        done.append(name)
+        if name in ("Balanced", "Attack"):
+            app["style"] = name
+        app["open"] = name == "Style"
+        return {"ok": True}
+
+    monkeypatch.setattr(rt, "snapshot", screen)
+    monkeypatch.setattr(rt, "_act", act)
+    steps = [{"op": "click", "role": "menu", "name": "Style"}, {"op": "click", "role": "radio menu item", "name": "{style}"},
+             {"op": "read", "source": "state", "role": "radio menu item", "name": "{style}"}]
+    assert rt.run_steps(steps, {"style": "Attack"}) == "checked"
+    assert done == ["Style", "Attack", "Style", "Escape"] and not app["open"] and app["style"] == "Attack"
+
+
+def test_a_read_that_names_a_button_or_nothing_reads_the_visible_text_of_a_desktop_app():
+    for read in ({"op": "read", "source": "element"}, {"op": "read", "source": "element", "role": "push button", "name": "Count"}):
+        spec = S.ToolSpec.model_validate({"name": "ed_count", "description": "Use to count.", "returns": "text", "params": [],
+                                          "steps": [{"op": "key", "keys": "ctrl+t"}, read],
+                                          "tests": [{"args": [], "expect_contains": "12 Words"}], "evidence": [1]})
+        web = spec.model_copy(deep=True)
+        assert S.validate_spec(spec, {1}, [], desktop=True) is None
+        assert (spec.steps[-1].source, spec.steps[-1].role) == ("texts", None)
+        assert S.validate_spec(web, {1}, [])  # a page's text is its menus too: the model is told instead
+
+
 def test_state_is_only_for_a_click():
     spec = _align({"op": "read", "source": "window"})
     spec.steps[0].state = "on"

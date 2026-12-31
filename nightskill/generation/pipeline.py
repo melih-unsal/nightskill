@@ -46,6 +46,7 @@ from nightskill.sandbox.pool import app_platform, get_pool
 log = get_logger(__name__)
 
 
+STATIC_ROUNDS = 3  # answers a tool gets that the checks before any test turned down, each time for another reason
 FIX_ROUNDS = 2  # test -> fix -> test again, for tools whose generated test failed
 CODEGEN_BATCH = 6  # tools in one codegen answer: more at once and the specs get sloppy or cut off
 CODEGEN_PARALLEL = 3
@@ -905,7 +906,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             outward = bool(t.untested or acts_for_real(t, rules))
             # A tool that acts for real never runs its test, so only its steps are checked, not how strong its test is.
             steps_only = t.model_copy(update={"tests": []}) if outward else t
-            reason = (validate_spec(steps_only, allowed, results, cap_ids, toggles, seen_ui, stateless)
+            reason = (validate_spec(steps_only, allowed, results, cap_ids, toggles, seen_ui, stateless, not web)
                       or grounding_problem(steps_only, seen_ui) or (NO_TEST if not t.tests and not outward else None))
             if reason:
                 bad[t.name] = reason
@@ -943,20 +944,37 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     changed = True
         return ok, bad
 
+    async def mend(turned_down: dict[str, str]) -> None:
+        """Gives tools the checks turned down back with the reason, and again as long as the reason is a new one: the first
+        fix often corrects the step and forgets the test. An answer costs less than a cent, exploring the task again more."""
+        nonlocal candidates, specs, rejected
+        for _ in range(STATIC_ROUNDS):
+            if not turned_down:
+                return
+            await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(turned_down)})
+            again: dict[str, str] = {}
+            for i in range(0, len(turned_down), CODEGEN_BATCH):
+                names = list(turned_down)[i:i + CODEGEN_BATCH]
+                notes = "\n".join(f"- {n}: {turned_down[n]}" for n in names)
+                if from_caps := [c for c in caps if any(t.name in names and t.capability == c["id"] for t in specs)]:
+                    notes += "\n\nThe capabilities they build:\n" + render_caps(from_caps)
+                retry = answers_to(await codegen(names, notes), names, specs)
+                fixed, still = check(retry, kept | {t.name: t for t in candidates})
+                fixed = fixed[:max(0, get_settings().gen_max_tools - len(kept) - len(candidates))]
+                candidates += fixed
+                done = {t.name for t in fixed}
+                newest = {t.name: t for t in retry}
+                specs = [newest.get(t.name, t) for t in specs if t.name not in done] + fixed
+                rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in done}
+                again |= {n: still[n] for n in names if n in still and still[n] != turned_down[n]}
+            turned_down = again
+
     failed_before = await _failure_notes(app_name, only or [], await _repair_reasons(run_id))
     saw_buttons(seen_ui, failed_before)
     specs = await codegen(only or [], failed_before)
     candidates, rejected = check(specs, kept)
-    fix_tried: set[str] = set(rejected)  # every rejected tool gets one fix with its reasons, wherever it was built
-    if rejected:
-        # One cheap second try for specs that failed the static checks, with the reasons.
-        await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(rejected)})
-        notes = "\n".join(f"- {n}: {r}" for n, r in rejected.items())
-        retry = await codegen(list(rejected), notes)
-        fixed, still = check(answers_to(retry, list(rejected), specs), kept | {t.name: t for t in candidates})
-        candidates += fixed
-        specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
-        rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
+    fix_tried: set[str] = set(rejected)  # every rejected tool gets its fixes with the reasons, wherever it was built
+    await mend(rejected)
 
     if not only:
         # Tools verified by an earlier run come back: tested again with this run's tools and kept if they still
@@ -1049,21 +1067,10 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 for extra in await asyncio.gather(*(from_catalog(b, retry=why or "(no reason given)") for b in again)):
                     take(extra)
         if rejected:
-            # The catalog tools that failed the static checks get one fix, with the reasons.
+            # The catalog tools that failed the static checks get their fixes too, with the reasons.
             fixable = {n: r for n, r in rejected.items() if n not in fix_tried and any(t.name == n and t.capability for t in specs)}
             fix_tried.update(fixable)
-            if fixable:
-                await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(fixable)})
-            for i in range(0, len(fixable), CODEGEN_BATCH):
-                names = list(fixable)[i:i + CODEGEN_BATCH]
-                notes = "\n".join(f"- {n}: {fixable[n]}" for n in names)
-                notes += "\n\nThe capabilities they build:\n" + render_caps(
-                    [c for c in caps if any(t.name in names and t.capability == c["id"] for t in specs)])
-                retry = await codegen(names, notes)
-                fixed, still = check(answers_to(retry, names, specs), kept | {t.name: t for t in candidates})
-                candidates += fixed
-                specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
-                rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
+            await mend(fixable)
 
     if app.get("focused") and not only:
         # A task the user asked for whose tool failed the checks twice is not given up: one more look, another way. The
@@ -1081,6 +1088,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             now = {t.name for t in extra}
             specs = [t for t in specs if t.name not in now] + [t for t in extra if t.name not in built]
             rejected = {**{n: r for n, r in rejected.items() if n not in {t.name for t in added}}, **bad}
+            await mend(bad)
 
     if not only and not app.get("focused"):
         # A run for the user's targets builds those and stops there.
@@ -1107,20 +1115,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         # too: they are as likely to work as the first ones.
         late = {n: r for n, r in rejected.items() if n not in fix_tried and any(t.name == n for t in specs)}
         fix_tried.update(late)
-        if late:
-            await emit(run_id, "generation", {"phase": "codegen_fix", "tools": list(late)})
-        for i in range(0, len(late), CODEGEN_BATCH):
-            names = list(late)[i:i + CODEGEN_BATCH]
-            notes = "\n".join(f"- {n}: {late[n]}" for n in names)
-            from_caps = [c for c in caps if any(t.name in names and t.capability == c["id"] for t in specs)]
-            if from_caps:
-                notes += "\n\nThe capabilities they build:\n" + render_caps(from_caps)
-            retry = await codegen(names, notes)
-            fixed, still = check(answers_to(retry, names, specs), kept | {t.name: t for t in candidates})
-            fixed = fixed[:max(0, get_settings().gen_max_tools - len(kept) - len(candidates))]
-            candidates += fixed
-            specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
-            rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
+        await mend(late)
 
     if form_specs:  # the later batches too: a tool that sets some fields of a form one tool sets in full
         from nightskill.generation.forms import covered
@@ -1301,6 +1296,22 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 for i in range(0, len(failing), CODEGEN_BATCH):  # more than one batch fails when many tools are built
                     retry += await codegen([t.name for t in failing[i:i + CODEGEN_BATCH]], notes)
                 fixed, still = check(answers_to(retry, [f.name for f in failing], failing), others)
+                turned_down = dict(still)
+                for _ in range(STATIC_ROUNDS - 1):
+                    # A fix that the checks turned down never reached its test: it is asked for again with that reason.
+                    if not turned_down:
+                        break
+                    why = "\n".join(f"- {n}: {r}" for n, r in turned_down.items())
+                    asked = list(turned_down)
+                    retry = []
+                    for i in range(0, len(asked), CODEGEN_BATCH):
+                        retry += await codegen(asked[i:i + CODEGEN_BATCH], f"{notes}\n\nYour last fix of these was turned down "
+                                               f"before its test ran, so correct that as well:\n{why}")
+                    more, bad = check(answers_to(retry, asked, failing), others | {t.name: t for t in fixed})
+                    fixed += more
+                    done = {t.name for t in more}
+                    still = {n: bad.get(n, r) for n, r in still.items() if n not in done}
+                    turned_down = {n: bad[n] for n in asked if n in bad and bad[n] != turned_down[n]}
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
                 if not fixed:

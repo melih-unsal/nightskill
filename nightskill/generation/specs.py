@@ -783,7 +783,8 @@ def safe_args(spec: ToolSpec) -> None:
 
 def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict[str, Any]] | None = None,
                   capabilities: set[int] | None = None, toggles: set[tuple[str, str]] | None = None,
-                  seen: dict[str, set[str]] | None = None, stateless: set[tuple[str, str]] | None = None) -> str | None:
+                  seen: dict[str, set[str]] | None = None, stateless: set[tuple[str, str]] | None = None,
+                  desktop: bool = False) -> str | None:
     """Static checks before a spec is rendered. Returns a reason when rejected.
 
     `results` are the controls where the app shows results (see pipeline.result_targets), most used
@@ -846,6 +847,11 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             return f"step {st.op} has no role"
         if st.op == "navigate" and not (st.text or "").startswith("/"):
             return "navigate takes the path of a page of the app, starting with /, never another site"
+        if st.op == "read" and st.source == "element" and st.role in ("radio menu item", "check menu item"):
+            st.source = "state"
+        if st.op == "read" and st.source == "element" and desktop and (
+                not st.role or (st.role in NOT_READABLE_ROLES and not shows_value(st))) and not options:
+            st.source, st.role, st.name = "texts", None, None  # a button's label is no result, and no control has no value
         if st.op == "read" and st.source in ("element", "state") and not st.role:
             return "read of an element needs its role" if st.source == "element" else "read of a state needs its role"
         if st.state and not (st.op == "click" and st.role):
@@ -1305,7 +1311,12 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
         if st.name in every:
             roles = sorted(r for r, ns in seen.items() if st.name in ns)
             return f"'{st.name}' was seen as {' / '.join(roles)}, not as {st.role}: use the role the screen shows"
+        if st.op == "type" and "" in names and not _close(st.name, names):
+            st.name = ""  # one of these fields has no name: the label is the model's own
+            continue
         near = _close(st.name, names or every)
+        if not near and len(names - {""}) <= 8:
+            near = sorted(names - {""})
         return (f"the exploration never saw a {st.role} named '{st.name}'"
                 + (f"; close names it saw: {near}" if near else "") + ". Copy names exactly from the route and the screens")
     by_param = _by_param(spec)
