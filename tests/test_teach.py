@@ -961,3 +961,29 @@ def test_a_cell_keeps_its_column_when_only_that_is_an_input() -> None:
     notes = T.Notes(name="open_cell", description="Opens a cell.", inputs=[T.Input(name="column", value="Invoice", other="Delivery")])
     spec = T.build("shop", notes, [cell], set(), "rows", None)
     assert spec.steps[0].name == "Order 7, {column}"
+
+
+def test_a_tool_opens_the_page_its_first_step_was_on() -> None:
+    first = S("click", "tree item", "Pump")
+    first.tabs = ["Parts"]
+    notes = T.Notes(name="open_pump", description="Opens it.")
+    spec = T.build("shop", notes, [first, S("click", "page tab", "Prices")], set(), "rows", None)
+    assert [(s.op, s.name) for s in spec.steps] == [("click", "Parts"), ("click", "Pump"), ("click", "Prices"), ("read", None)]
+    assert spec.plan[0] == "open its page"
+    first.role = "page tab"
+    assert len(T.build("shop", notes, [first], set(), "rows", None).steps) == 2
+
+
+def test_the_column_of_a_chosen_cell_is_an_input() -> None:
+    cell = S("click", "table row", "Chair, North shop", others=["Chair, North shop", "Chair, South shop", "Table, North shop"])
+    cell.column = "North shop"
+    spec = T.build("shop", T.Notes(name="open_price", description="Opens a price."), [cell], set(), "rows", None)
+    assert spec.steps[0].name == "Chair, {shop}" and "North shop, South shop" in spec.params[0].description
+    assert [[a.value for a in t.args] for t in spec.tests] == [["North shop"], ["South shop"]]
+
+
+def test_the_text_a_test_looks_for_does_not_depend_on_its_place() -> None:
+    piece = [T.Input(name="part", value="P-7")]
+    assert T._shortest("[P-3; P-7]", piece) == "P-7"
+    assert T._shortest("Pump (P-7) 3", piece) == "(P-7)"
+    assert T._shortest("[P-7; P-3]", piece) == "P-7"

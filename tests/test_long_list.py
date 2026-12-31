@@ -119,3 +119,33 @@ def test_a_cell_is_found_after_its_only_row_got_another_name():
     assert resolve_selector(els, {"role": "table row", "name": "Order 7, Delivery"}) is els[1]
     two = [e for e, _ in cells(Table(ORDERS, ["Order", "Invoice", "Delivery"], chosen=(1, 2)))]
     assert resolve_selector(two, {"role": "table row", "name": "Order 9, Delivery"}) is None  # one of two is not guessed
+
+
+def test_an_app_that_is_busy_is_looked_at_again(monkeypatch):
+    from nightskill.drivers.base import Snapshot
+
+    drv = atspi.LinuxAtspiDriver()
+    drv.proc = SimpleNamespace(poll=lambda: None)
+    looks = [Snapshot(app="x", driver="atspi"), Snapshot(app="x", driver="atspi"), Snapshot(app="x", driver="atspi", windows=["Parts"])]
+    monkeypatch.setattr(drv, "_rest", lambda: None)
+    monkeypatch.setattr(drv, "_snapshot_sync", lambda: looks.pop(0))
+    monkeypatch.setattr(atspi.time, "sleep", lambda _: None)
+    assert drv._look_sync().windows == ["Parts"]
+    drv.proc = SimpleNamespace(poll=lambda: 0)  # it ended, or its launcher handed off: no second look
+    looks[:] = [Snapshot(app="x", driver="atspi"), Snapshot(app="x", driver="atspi", windows=["Parts"])]
+    assert drv._look_sync().windows == []
+
+
+def test_a_cell_is_found_while_nothing_is_chosen_in_its_table():
+    def unseen(rows, name):
+        table = Table(rows, ["Order", "Invoice", "Delivery"])
+        grid = atspi._table_grid_at(table)
+        drv = atspi.LinuxAtspiDriver()
+        drv._small = [(table, grid, grid["_at"], "0.1", "Orders", (0, 0))]
+        _, ref = drv._unseen_cell(name)
+        return ref and (ref.row, ref.col)
+
+    assert unseen(ORDERS, "Order 8, Invoice") == (1, 1)
+    assert unseen(ORDERS, "Order 9, Invoice") is None
+    assert unseen(ORDERS[:1], "Order 9, Delivery") == (0, 2)  # the only row, under another name
+    assert unseen(ORDERS, "Order 8, Price") is None and unseen(ORDERS, "Order 8") is None

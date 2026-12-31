@@ -181,7 +181,7 @@ def canvas_words(before: Any, after: Any, box: tuple[int, int, int, int], to_scr
 
 
 MAX_SHOWN_CELLS = 300
-BUSY_LOOKS = 6  # looks at an app that is open and shows no window, half a second apart
+BUSY_LOOKS = 20  # looks at an app that is open and shows no window, half a second apart
 
 
 MAX_TABLES = 6
@@ -887,9 +887,9 @@ class LinuxAtspiDriver(UIDriver):
         self._rest()
         snap = self._snapshot_sync()
         for _ in range(BUSY_LOOKS):
-            if snap.windows or self.__dict__.get("proc") is None or not self.is_open or self._find_app() is None:
+            if snap.windows or (proc := self.__dict__.get("proc")) is None or proc.poll() is not None:
                 break
-            time.sleep(0.5)  # an app that fills a long list as its window opens answers nothing until it is done
+            time.sleep(0.5)  # an app that fills a long list as its window opens answers nothing, not even its name
             snap = self._snapshot_sync()
         # An advertisement or a tip of the day comes up at any time, is nothing anybody asked for, and hides what the last
         # action did: whoever learned PDF Studio Viewer took its news for the answer of a search.
@@ -1028,6 +1028,7 @@ class LinuxAtspiDriver(UIDriver):
         window_keys: dict[int, tuple] = {}
         told_in: dict[str, list[str]] = {}  # what each message box says ("The payee already exists")
         views: dict[str, tuple[int, ...]] = {}  # the part of the screen each table shows in, by its path
+        small: list[tuple[Any, dict[str, Any], list[int], str, str, tuple[int, int]]] = []  # the other tables (_unseen_cell)
         long: list[tuple[Any, str, str, tuple[int, int]]] = []  # lists that show some of their rows (_row_out_of_view)
         blind: list[tuple[Any, str, str, str, tuple[int, int]]] = []  # lists that do not tell their rows (_drawn_rows)
         reported: dict[str, tuple[str, tuple[int, int, int, int]]] = {}  # name and place as the app tells them (_in_place)
@@ -1173,7 +1174,9 @@ class LinuxAtspiDriver(UIDriver):
                         views[path] = _view(acc)  # asked once for all its rows and cells
                     except Exception:  # noqa: BLE001
                         views[path] = ()
-                    if "of" in grid:
+                    if "of" not in grid:
+                        small.append((acc, grid, at, path, title, shift))
+                    else:
                         long.append((acc, path, title, shift))
                         texts.append(f"{grid['of']} rows in the list, {grid['first']} to {grid['first'] + len(at) - 1} are shown")
                     for el_row in [*_row_elements(acc, grid["rows"], at, title, shift, (w, h), path, views[path]),
@@ -1242,7 +1245,7 @@ class LinuxAtspiDriver(UIDriver):
         self._last, self._last_ts = pairs, time.time()
         self._acted = False
         self._reported, self._windows_seen = reported, self._windows_now(frames)
-        self._tables, self._long = tables, long
+        self._tables, self._long, self._small = tables, long, small
         return snap
 
     def _drawn_labels(self, elements: list[Element], named: list[tuple[int, int, int, int]], window: str) -> list[Element]:
@@ -1560,7 +1563,10 @@ class LinuxAtspiDriver(UIDriver):
         if el is None and action.selector and action.selector.get("role") == "table cell":
             return self._cell(str(action.selector.get("name") or ""))
         if el is None and action.selector and action.selector.get("role") == "table row":
-            el, acc = self._row_out_of_view(str(action.selector.get("name") or ""))
+            for look in (self._unseen_cell, self._row_out_of_view):
+                el, acc = look(str(action.selector.get("name") or ""))
+                if el is not None:
+                    break
             if el is not None:
                 return el, acc
         if el is None and action.selector:
@@ -1572,6 +1578,21 @@ class LinuxAtspiDriver(UIDriver):
             return None, None
         acc = next((p[1] for p in self._last if p[0] is el), None)
         return el, acc
+
+    def _unseen_cell(self, name: str) -> tuple[Element | None, Any]:
+        """The cell "Order 7, Invoice" of a table that has nothing chosen yet, so it does not tell that a click chooses a
+        cell and its cells are not listed (_cell_elements). In a table with one row, whatever that row is called now."""
+        row, _, column = name.rpartition(", ")
+        for table, grid, at, path, window, shift in self.__dict__.get("_small", []) if row and column else []:
+            cols = [c.lower() for c in grid["columns"]]
+            if cols.count(column.lower()) != 1:
+                continue
+            col, named = cols.index(column.lower()), next(i for i, c in enumerate(cols) if c)
+            here = [r for cells, r in zip(grid["rows"], at, strict=False) if len(at) == 1 or cells[named].lower() == row.lower()]
+            if len(here) == 1 and col != named:
+                return Element(id="", role="table row", name=name, actions=["click"], path=f"{path}.row{here[0]}.col{col}",
+                               window=window, attrs={"first": name, "column": grid["columns"][col]}), _RowRef(table, here[0], shift, col)
+        return None, None
 
     def _row_out_of_view(self, name: str) -> tuple[Element | None, Any]:
         """The row of a long list with this name, or with this text in exactly one row, when it is not in view."""
