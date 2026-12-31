@@ -458,7 +458,8 @@ def test_a_question_left_open_names_its_buttons(app) -> None:
         rt.run_tool(APP, spec, {})
 
 
-def test_a_question_that_was_cancelled_is_told_with_its_words(app) -> None:
+def test_a_question_that_was_cancelled_is_told_with_its_words(app, monkeypatch) -> None:
+    monkeypatch.setattr(rt, "self_repair", lambda *a: " It failed 9 times. To relearn this tool and test it again: `x`.")
     app.controls = [{"role": "push button", "name": "Play"}]
     app.texts = ["Money", "Week 11 of 35"]
 
@@ -477,7 +478,7 @@ def test_a_question_that_was_cancelled_is_told_with_its_words(app) -> None:
         rt.run_tool(APP, spec, {})
     told = str(failed.value)
     assert "with the buttons 'Yes', 'No'" in told and "said 'There are injured players in one of the teams. Continue?' and was cancelled" in told
-    assert "Week 11" not in told
+    assert "Week 11" not in told and "relearn" not in told and told.endswith("Settle what it asks about, then call the tool again.")
 
 
 def test_items_of_a_drawn_list_are_read_beside_a_table(app, monkeypatch) -> None:
