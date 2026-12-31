@@ -505,11 +505,27 @@ async def _unseen_change(state: ExplorerState, prior: Snapshot, snap: Snapshot, 
     box = vision.changed_region(before, png)
     if box is None:
         return f"{NO_CHANGE} (the screenshots before and after are the same)"
+    if lines := await asyncio.to_thread(_drawn_text, png, box, [*snap.texts, *(e.name for e in snap.elements), *(e.value or "" for e in snap.elements)]):
+        return f"drawn on the screen, not told by any control (a tool reads it with source drawn): {' | '.join(lines)}"[:400]
     if int(state.get("change_looks") or 0) >= CHANGE_LOOKS or "look_at_screen" not in _tools(state):
         return f"the picture changed around {box[0]},{box[1]} to {box[2]},{box[3]}, which no control or text tells"
     state["change_looks"] = int(state.get("change_looks") or 0) + 1
     seen = await vision.what_changed(before, png, box, action, _ctx(state))
     return f"seen on the screenshot: {seen}" if seen else NO_CHANGE
+
+
+def _drawn_text(png: bytes, box: tuple[int, int, int, int], told: list[str]) -> list[str]:
+    """What the changed part of the screenshot says in words, read without a model; nothing for a picture without words."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    from nightskill.drivers.drawn_labels import read_lines
+
+    if box[2] - box[0] < 40 or box[3] - box[1] < 12:
+        return []
+    lines = read_lines(Image.open(BytesIO(png)).convert("RGB").crop(box), told)
+    return lines if any(len(re.findall(r"[^\W\d_]{3,}", line)) for line in lines) else []
 
 
 def _controls(snap: Snapshot) -> list[str]:

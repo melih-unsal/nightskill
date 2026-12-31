@@ -61,7 +61,7 @@ ACTIONABLE_ROLES = {
 TEXT_ROLES = {"label", "status bar", "heading", "paragraph", "static", "statictext", "text", "caption", "terminal"}
 
 ActionKind = Literal["click", "double_click", "type", "key", "select", "scroll", "click_xy", "focus", "wait", "navigate", "drag",
-                     "draw", "canvas_change", "upload"]
+                     "draw", "canvas_change", "read_drawn", "upload"]
 DRAG_DEFAULT = (0.35, 0.35, 0.65, 0.65)
 
 
@@ -356,6 +356,8 @@ class Action(BaseModel):
             return f"{how} {n} point{'s' * (n != 1)} of the image in {len(strokes)} stroke{'s' * (len(strokes) != 1)}"
         if self.kind == "canvas_change":
             return "measure how much of the canvas changed since the last draw"
+        if self.kind == "read_drawn":
+            return "read the text that is only drawn on the screen"
         return f"{self.kind} {target}".strip()
 
 

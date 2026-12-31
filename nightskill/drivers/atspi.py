@@ -42,7 +42,7 @@ from nightskill.drivers.base import (
     name_apart,
     resolve_selector,
 )
-from nightskill.drivers import drawn_rows, in_the_way, position_check
+from nightskill.drivers import drawn_labels, drawn_rows, in_the_way, position_check
 from nightskill.drivers.still import IDLE_S, REST_S, Still
 from nightskill.drivers.xdo import Xdotool
 
@@ -491,6 +491,7 @@ def settings_of(app: dict[str, Any]) -> str:
 class LinuxAtspiDriver(UIDriver):
     name = "atspi"
 
+    _texts: list[str] = []  # the texts of the last snapshot
     _front = ""  # the title of the window in front in the last snapshot
     _acted = False  # something was done since the last snapshot: what it lists may have moved, or be gone
     _skip_drawn = False  # the snapshot is for a control, not a row: lists the app draws itself are not read (OCR)
@@ -906,6 +907,9 @@ class LinuxAtspiDriver(UIDriver):
         # reported, the menus they may be in, and each window's place.
         named: list[tuple[str, str, tuple[int, int, int, int]]] = []
         groups: dict[str, str] = {}  # the named panels of the windows, by their paths
+        dialogs: set[str] = set()
+        said: list[tuple[str, tuple[int, int, int, int]]] = []  # short texts and where they are (_name_fields)
+        loose: list[tuple[Element, Any]] = []  # labels of a Java window, some of which may be entries to click (_entries)
         menu_paths: set[str] = set()
         window_keys: dict[int, tuple] = {}
         told_in: dict[str, list[str]] = {}  # what each message box says ("The payee already exists")
@@ -928,6 +932,8 @@ class LinuxAtspiDriver(UIDriver):
             except Exception:  # noqa: BLE001
                 pass
             place, boxed = _extents(frame), _role(frame) in ("dialog", "alert")
+            if boxed:
+                dialogs.add(title)
             if place and place[2] > 0 and boxed and (place[1] + place[3] > h or place[0] + place[2] > w):
                 self.__dict__.setdefault("_cut_off", set()).add(title)  # taller than the screen: its OK is out of sight
             kit = toolkit_name(frame)
@@ -1028,6 +1034,10 @@ class LinuxAtspiDriver(UIDriver):
                             reported[path] = (told, (x - shift[0], y - shift[1], size[0], size[1]))
                     elif role in TEXT_ROLES and (el.value or name) and not in_table:
                         txt = el.value or name
+                        if java and role == "label" and el.bbox and name:
+                            loose.append((el, acc))
+                        if el.bbox and len(txt) <= 40:
+                            said.append((txt, el.bbox))
                         if box is not None and txt not in box:
                             box.append(txt)
                         if txt not in texts:
@@ -1074,6 +1084,11 @@ class LinuxAtspiDriver(UIDriver):
                             continue
                         if child is not None:
                             stack.append((child, f"{path}.{ci}", depth + 1, role, inner, tree, table))
+        _name_fields([p[0] for p in pairs], said)
+        for el, acc in _entries(loose, [p[0] for p in pairs]):
+            counter += 1
+            el.id, el.actions = f"e{counter}", ["click"]
+            pairs.append((el, acc))
         self._position_check([p[0] for p in pairs], named, menu_paths, window_keys, (w, h))
         snap.window_title = active_title or (snap.windows[-1] if snap.windows else "")
         self._front = snap.window_title
@@ -1084,10 +1099,20 @@ class LinuxAtspiDriver(UIDriver):
                     counter += 1
                     el.id = f"e{counter}"
                     pairs.append((el, acc))
+        if "" in snap.windows and not any(e.window == "" for e, _ in pairs):
+            for el in self._drawn_menu([e.bbox for e, _ in pairs if e.bbox and e.role in MENU_ITEM_ROLES]):
+                counter += 1
+                el.id = f"e{counter}"
+                pairs.append((el, None))
+        if snap.window_title not in dialogs and not any(e.role in MENU_ITEM_ROLES for e, _ in pairs):
+            for el in self._drawn_labels([p[0] for p in pairs], [n[2] for n in named], snap.window_title):
+                counter += 1
+                el.id = f"e{counter}"
+                pairs.append((el, None))
         snap.elements = [p[0] for p in pairs]
         _number_boxes(snap.elements)
         name_apart(snap.elements, groups)
-        snap.texts = texts[:40]
+        snap.texts = self._texts = texts[:60]
         snap.tables = grids
         snap.messages = told_in.get(snap.window_title, [])[:4]
         self._last, self._last_ts = pairs, time.time()
@@ -1095,6 +1120,49 @@ class LinuxAtspiDriver(UIDriver):
         self._reported, self._windows_seen = reported, self._windows_now(frames)
         self._tables = tables
         return snap
+
+    def _drawn_labels(self, elements: list[Element], named: list[tuple[int, int, int, int]], window: str) -> list[Element]:
+        """The captions of a toolbar the tree knows nothing about (see drawn_labels), read again only when its picture
+        changed."""
+        known = [e.bbox for e in elements if e.bbox] + named
+        if not known or min(b[1] for b in known) < drawn_labels.LEAST_HEIGHT or shutil.which("tesseract") is None:
+            return []
+        front, box = _front_window()
+        if box is None or front != window:
+            return []
+        strip = drawn_labels.strip(box, known)
+        return self._captions(strip, "push button", "0.label", window) if strip else []
+
+    def _drawn_menu(self, items: list[tuple[int, int, int, int]]) -> list[Element]:
+        """The entries of an open menu that has a window of its own and nothing in the tree (the Layout menu of PDF Studio
+        Viewer's ribbon)."""
+        wm_class = self.app.get("wm_class") or self.app.get("process")
+        if not wm_class or shutil.which("tesseract") is None or shutil.which("xwininfo") is None:
+            return []
+        out: list[Element] = []
+        with contextlib.suppress(Exception):  # it closed while it was looked at
+            for wid in xdotool("search", "--onlyvisible", "--class", wm_class).split()[:12]:
+                told = _run(["xwininfo", "-id", wid]).stdout
+                if "Override Redirect State: yes" not in told:
+                    continue
+                nums = [int(re.search(rf"{k}:\s+(-?\d+)", told)[1]) for k in ("Absolute upper-left X", "Absolute upper-left Y", "Width", "Height")]
+                box = (nums[0], nums[1], nums[2], nums[3])
+                if box[2] >= 30 and box[3] >= 30 and not any(box[0] <= x < box[0] + box[2] and box[1] <= y < box[1] + box[3] for x, y, _, _ in items):
+                    out += self._captions(box, "menu item", f"0.menu{len(out)}.label", "", least=2)
+        return out
+
+    def _captions(self, box: tuple[int, int, int, int], role: str, path: str, window: str, least: int = drawn_labels.LEAST_LABELS) -> list[Element]:
+        image = _grab(*box)
+        if image is None:
+            return []
+        cache = self.__dict__.setdefault("_labels_read", {})
+        key = (box, hash(image.tobytes()))
+        if key not in cache:
+            if len(cache) > 40:
+                cache.clear()
+            cache[key] = drawn_labels.read_labels(image, box[:2], least)
+        return [Element(id="", role=role, name=name, bbox=place, actions=["click"], path=f"{path}{i}", window=window,
+                        attrs={"seen": "on the screen"}) for i, (name, place) in enumerate(cache[key])]
 
     def _drawn_rows(self, acc: Any, path: str, role: str, window: str, shift: tuple[int, int],
                     screen: tuple[int, int]) -> list[Element]:
@@ -1460,6 +1528,8 @@ class LinuxAtspiDriver(UIDriver):
                 return self._draw(action)
             if action.kind == "canvas_change":
                 return self._canvas_change()
+            if action.kind == "read_drawn":
+                return self._read_drawn()
             el, acc = self._resolve(action)
             if el is None:
                 return ActionResult(ok=False, error="element not found in the current screen")
@@ -1618,6 +1688,24 @@ class LinuxAtspiDriver(UIDriver):
         self._drawn = (canvas, before, to_screen) if before is not None else None
         res = self._canvas_change()
         return ActionResult(ok=True, point=(round(screen[-1][-1][0]), round(screen[-1][-1][1])), note=res.note)
+
+    def _read_drawn(self) -> ActionResult:
+        """The text of the window in front that is only drawn: a page of a PDF, a count in a panel the tree leaves out."""
+        self._snapshot_sync()
+        front, box = _front_window()
+        image = _grab(*box) if box else None
+        if image is None or shutil.which("tesseract") is None:
+            return ActionResult(ok=False, error="the screen could not be read: that takes tesseract and xwininfo")
+        shown = [e for e, _ in self._last if e.window in (front, "")]
+        w, h = _screen_size()
+        # What stands on a control is its name, or an icon read as letters.
+        covers = [e.bbox for e in shown if e.bbox and e.bbox[3] <= 60]
+        if strip := drawn_labels.strip(box, [b for e in shown if (b := e.bbox) and not e.attrs.get("seen")]):
+            covers.append(strip)
+        lines = drawn_labels.read_lines(image.crop((0, 0, min(box[2], w - box[0]), min(box[3], h - box[1]))),
+                                        [t for e in shown for t in (e.name, e.value) if t] + self._texts,
+                                        [(x - box[0], y - box[1], bw, bh) for x, y, bw, bh in covers])
+        return ActionResult(ok=True, note="\n".join(lines))
 
     def _canvas_change(self) -> ActionResult:
         """How much of the canvas looks different from just before the last draw. A tool that fills a selection
@@ -1897,7 +1985,7 @@ class LinuxAtspiDriver(UIDriver):
             self._screen().before()
             click_mouse(double)
             return
-        if (self._click_mode == "mouse" or el.attrs.get("drawn")) and center is not None:
+        if (self._click_mode == "mouse" or el.attrs.get("drawn") or acc is None) and center is not None:
             xdotool("mousemove", str(center[0]), str(center[1]))
             time.sleep(HOVER_S)
             self._screen().before()
@@ -2541,6 +2629,38 @@ def _single_line(acc: Any) -> bool:
         return False
 
 
+def _name_fields(elements: list[Element], said: list[tuple[str, tuple[int, int, int, int]]]) -> None:
+    """Names the fields nothing in the tree names after the text a person reads beside them on the same line: "Columns" and
+    "Rows" of Typora's Insert Table, both nameless, so no tool could say which one it types in."""
+    for el in elements:
+        if el.name or not el.bbox or el.role not in FORM_FIELD_ROLES or "editable" not in el.states or not 12 <= el.bbox[3] <= 45:
+            continue
+        x, y, _, h = el.bbox
+        beside = [(x - (b[0] + b[2]), text) for text, b in said if abs((b[1] + b[3] / 2) - (y + h / 2)) <= 6 and 0 <= x - (b[0] + b[2]) <= 40]
+        if beside and re.search(r"[^\W\d_]{2,}", name := min(beside)[1].strip().rstrip(": ")):
+            el.name = name
+
+
+def _entries(labels: list[tuple[Element, Any]], controls: list[Element]) -> list[tuple[Element, Any]]:
+    """The labels that are the entries of a side menu: five or more under each other, evenly spaced, with no control in
+    their rows. Swing apps build such menus from labels, which say nothing of taking a click (Properties, Open, Save on the
+    File page of PDF Studio Viewer)."""
+    columns: dict[tuple[str, int, int], list[tuple[Element, Any]]] = {}
+    for el, acc in labels:
+        columns.setdefault((el.window, el.bbox[0], el.bbox[3]), []).append((el, acc))
+    out = []
+    for column in columns.values():
+        column.sort(key=lambda c: c[0].bbox[1])
+        steps = [b[0].bbox[1] - a[0].bbox[1] for a, b in zip(column, column[1:])]
+        usual = max(set(steps), key=steps.count) if steps else 0
+        even = sum(abs(s - usual) <= 2 for s in steps)
+        if len(column) < 5 or usual < column[0][0].bbox[3] or even < 0.75 * len(steps) or any(el.name.endswith(":") for el, _ in column):
+            continue
+        beside = [c.bbox for c in controls if c.window == column[0][0].window and c.bbox and c.role in FORM_FIELD_ROLES]
+        out += [(el, acc) for el, acc in column if not any(b[1] < el.bbox[1] + el.bbox[3] and el.bbox[1] < b[1] + b[3] for b in beside)]
+    return out
+
+
 def _front_window() -> tuple[str, tuple[int, int, int, int] | None]:
     """The title and the place of the window the window manager has in front."""
     if shutil.which("xwininfo") is None:
@@ -2558,6 +2678,8 @@ def _menu_top(path: str, item: Any) -> str | None:
     """The path of the outermost menu a shown menu item is in, None for an entry that is not in one (a menu bar can hold
     an entry without a menu of its own, which is always shown)."""
     top, acc = None, item
+    if item is None:  # read from the screen (see _drawn_menu)
+        return path.rsplit(".", 1)[0]
     while "." in path:
         try:
             acc = acc.parent

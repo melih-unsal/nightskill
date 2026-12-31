@@ -43,7 +43,7 @@ class Step(Lean):
     param: str | None = None
     clear: bool = False
     seconds: float | None = None
-    source: Literal["text0", "texts", "element", "items", "rows", "fields", "form", "page", "window", "state"] | None = None
+    source: Literal["text0", "texts", "element", "items", "rows", "fields", "form", "page", "window", "state", "drawn"] | None = None
     state: Literal["on", "off"] | None = Field(default=None, description="click on a toggle: only when it is not on (or off) already")
     css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
     row: str | None = Field(default=None, description="web only, click only: what the row (or card) of the control holds, when "
@@ -907,7 +907,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             # An empty cell or field reads as '' in a fresh app, whatever the tool did.
             return ("its test expects an empty result, which a fresh app gives whatever the tool did: set up a value "
                     "with another tool of this answer and expect that value")
-    reads_page = any(st.op == "read" and st.source in ("texts", "page") for st in spec.steps)
+    reads_page = any(st.op == "read" and st.source in ("texts", "page", "drawn") for st in spec.steps)
     for case in spec.tests:
         expected = (case.expect_contains or "").strip()
         if reads_page and case.expect_contains is not None and len(expected) < 4:
