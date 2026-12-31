@@ -896,13 +896,18 @@ def test_a_cell_that_changed_is_told_with_its_row_and_its_column() -> None:
 def test_a_menu_item_with_a_mark_says_that_it_is_the_one_now(monkeypatch) -> None:
     from nightskill.drivers import atspi as A
 
-    monkeypatch.setitem(sys.modules, "pyatspi", SimpleNamespace(STATE_CHECKED="checked"))
+    monkeypatch.setitem(sys.modules, "pyatspi", SimpleNamespace(STATE_CHECKED="checked", STATE_DEFUNCT="defunct"))
 
-    def item(role: str, *states: str, before: tuple[str, ...] = ()) -> str:
-        return A._ticked(Element(id="e1", role=role, name="Attack", states=list(before)), SimpleNamespace(getState=lambda: SimpleNamespace(contains=states.__contains__)))
-    assert item("radio menu item", "checked") == "it is the one chosen in its menu now"
+    def item(role: str, *states: str, before: tuple[str, ...] = (), always: tuple[str, ...] = ("enabled",)) -> str:
+        has = (*always, *states)
+        state = SimpleNamespace(contains=has.__contains__, getStates=lambda: list(has))
+        return A._ticked(Element(id="e1", role=role, name="Attack", states=list(before)), SimpleNamespace(getState=lambda: state))
+    assert item("radio menu item", "checked") == "it is the one chosen in its menu now, so the app took it"
     assert item("radio menu item") == ""
     assert item("check menu item", before=("checked",)) == "it is not ticked now"
     assert item("check menu item", "checked") == "it is ticked now"
     assert item("check menu item") == ""  # its menu was built anew: this is the old one, with the old mark
+    # An item that went with its menu has no mark, which does not say that the app took the mark away.
+    assert item("check menu item", before=("checked",), always=()) == ""
+    assert item("check menu item", "defunct", before=("checked",)) == ""
     assert item("menu item", "checked") == ""

@@ -267,11 +267,14 @@ def _ticked(el: Element, acc: Any) -> str:
 
     try:
         time.sleep(0.1)
-        on = acc.getState().contains(pyatspi.STATE_CHECKED)
+        state = acc.getState()
+        if state.contains(pyatspi.STATE_DEFUNCT) or not state.getStates():
+            return ""  # the item went with its menu: it has no mark any more, whatever the app keeps
+        on = state.contains(pyatspi.STATE_CHECKED)
     except Exception:  # noqa: BLE001 - its menu is gone
         return ""
     if el.role == "radio menu item":
-        return "it is the one chosen in its menu now" if on else ""
+        return "it is the one chosen in its menu now, so the app took it" if on else ""
     if on == ("checked" in el.states):
         return ""
     return "it is ticked now" if on else "it is not ticked now"
