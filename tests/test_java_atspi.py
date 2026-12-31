@@ -9,9 +9,9 @@ import pytest
 
 class Acc:
     def __init__(self, role: str, name: str = "", box=(0, 0, 0, 0), children=(), description: str = "",
-                 showing: bool = True) -> None:
+                 showing: bool = True, visible: bool = True) -> None:
         self.role, self.name, self.box, self.children = role, name, box, list(children)
-        self.description, self.showing = description, showing
+        self.description, self.showing, self.visible = description, showing, visible
         self.parent = None
 
     def getRoleName(self) -> str:
@@ -25,7 +25,8 @@ class Acc:
         return self.children[i]
 
     def getState(self):
-        return types.SimpleNamespace(contains=lambda st: st == "showing" and self.showing)
+        return types.SimpleNamespace(contains=lambda st: (st == "showing" and self.showing)
+                                     or (st == "visible" and self.visible))
 
     def queryComponent(self):
         x, y, w, h = self.box
@@ -34,7 +35,7 @@ class Acc:
 
 @pytest.fixture
 def atspi(monkeypatch):
-    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(DESKTOP_COORDS=0, STATE_SHOWING="showing"))
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(DESKTOP_COORDS=0, STATE_SHOWING="showing", STATE_VISIBLE="visible"))
     from nightskill.drivers import atspi as module
 
     return module
@@ -303,3 +304,16 @@ def test_a_field_named_by_its_tooltip_takes_the_label_in_front_of_it(atspi):
     assert atspi._is_tooltip("The number of fins in the fin set.") and atspi._is_tooltip("<html>The drag <br>A larger")
     assert not any(atspi._is_tooltip(n) for n in ("Length", "Number of fins", "Override mass", "Simulation 3 - too short delay", ""))
     assert atspi._plain("<html>The drag &amp; lift coefficient.<br>A larger one") == "The drag & lift coefficient."
+
+
+def test_a_java_dialog_that_was_closed_is_no_window_any_more(atspi, monkeypatch):
+    """Swing keeps a closed dialog in the app's children, showing and visible both off."""
+    app = Acc("application", "OpenRocket", children=[Acc("frame", "Two stage rocket"),
+                                                     Acc("dialog", "Select a rocket motor", showing=False, visible=False)])
+    driver = atspi.LinuxAtspiDriver.__new__(atspi.LinuxAtspiDriver)
+    monkeypatch.setattr(driver, "_find_app", lambda: app, raising=False)
+    monkeypatch.setattr(driver, "_helper_apps", lambda _a: [], raising=False)
+    monkeypatch.setattr(driver, "_loose_menus", lambda _a: [], raising=False)
+    assert [w.name for w in driver._frames()] == ["Two stage rocket"]
+    app.children[1].visible = True  # only hidden behind the window in front: still open
+    assert [w.name for w in driver._frames()] == ["Two stage rocket", "Select a rocket motor"]

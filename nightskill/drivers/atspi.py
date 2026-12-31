@@ -817,7 +817,10 @@ class LinuxAtspiDriver(UIDriver):
                 try:
                     states = w.getState()
                     showing = states.contains(pyatspi.STATE_SHOWING)
-                    if showing or (not helper and w.getRoleName() in ("frame", "dialog", "window", "alert")):
+                    # A Java dialog that was closed stays in the list, neither showing nor visible: the next call then
+                    # thought that the app still asks something.
+                    gone = not showing and not states.contains(pyatspi.STATE_VISIBLE)
+                    if showing or (not helper and not gone and w.getRoleName() in ("frame", "dialog", "window", "alert")):
                         frames.append(w)
                 except Exception:  # noqa: BLE001 - a window that closed while it was listed
                     continue
