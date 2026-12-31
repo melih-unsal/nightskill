@@ -379,3 +379,23 @@ def test_a_dialog_that_a_button_opens_every_time_is_part_of_the_route():
     states = _seen(("a", "doc"), ("n", "Count"), ("b", "doc"))
     edges = [_did("a", "n", "Right"), _did("b", "n", "Left"), _did("n", "b", "OK")]
     assert C.pops_up_alone(edges, {s["hash"]: s for s in states}) == set()
+
+
+def test_a_field_that_was_filled_in_is_the_path_and_not_the_click_into_it():
+    states = [{"hash": "root", "window": "W", "name": "Main", "elements": ["e1 text 'Page Number' value='1'"]}]
+    field = {"role": "text", "name": "Page Number", "path": "0"}
+    edges = [{"from_hash": "root", "to_hash": "root", "action": {"kind": "click", "selector": field},
+              "description": "click text 'Page Number' -> the picture changed around 629,769, which no control or text tells"},
+             {"from_hash": "root", "to_hash": "root", "action": {"kind": "type", "text": "2", "selector": field},
+              "description": "type '2' into text 'Page Number' -> display/text: '1' -> '2'"}]
+    for order in (edges, edges[::-1]):
+        (p,) = C.candidate_paths(states, order, set())
+        assert p["path"][-1]["op"] == "type" and "'1' -> '2'" in p["effect"]
+
+
+def test_a_named_path_that_changed_the_screen_is_not_called_nothing():
+    v = C.PathVerdict(id="P1", verdict="nothing", title="Play the next week")
+    assert C.said_nothing(v, "click push button 'Begin a new week' -> 12 rows changed")
+    assert not C.said_nothing(v, "click push button 'Begin a new week' -> no visible change (the screenshots are the same)")
+    assert not C.said_nothing(C.PathVerdict(id="P1", verdict="nothing"), "opened screen 'About'")
+    assert not C.said_nothing(C.PathVerdict(id="P1", verdict="navigation", title="Open the menu"), "opened screen 'Menu'")

@@ -307,6 +307,9 @@ def _closes(edge: dict[str, Any], news: set[str], by_hash: dict[str, dict[str, A
     return _way_out(edge) and _window(by_hash.get(edge["from_hash"])) in news
 
 
+FILLED_IN = {"text", "entry", "spin button", "password text", "textbox", "searchbox", "spinbutton"}
+
+
 def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], known: set[str]) -> list[dict[str, Any]]:
     """One path per action not in the catalog yet: the shortest route to the screen it was done on, then it,
     without the exploration's detours (see refine). The same toolbar button seen on every screen is one path."""
@@ -331,7 +334,8 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
         # Equal routes: the one whose action showed something (Sort that opened its dialog, not Sort clicked
         # behind a message box with no visible change).
         # Before both: one that worked on a picked row, since the command does nothing without it.
-        rank = (not (e.get("action") or {}).get("picked"), length, not _informative(e.get("description") or ""))
+        # Before the length too: a field that was filled in, not the click into it, which shows nothing.
+        rank = (not (e.get("action") or {}).get("picked"), _only_clicked_into(e), length, not _informative(e.get("description") or ""))
         if k in best and best[k]["rank"] <= rank:
             continue
         best[k] = {
@@ -354,8 +358,22 @@ def candidate_paths(states: list[dict[str, Any]], edges: list[dict[str, Any]], k
     return sorted(best.values(), key=lambda p: (p["from_screen"], p["length"]))
 
 
+def _only_clicked_into(e: dict[str, Any]) -> bool:
+    a = e.get("action") or {}
+    return a.get("kind") == "click" and ((a.get("selector") or {}).get("role") or "").lower() in FILLED_IN
+
+
+def said_nothing(v: PathVerdict, effect: str) -> bool:
+    """A path called useless although it has a name for what a user gets and the screen showed that it does something: a
+    game's button for the next week, called nothing beside another path with the same name. Its test decides."""
+    return (v.verdict.strip().lower() not in ("capability", "option", "navigation") and bool(v.title.strip())
+            and _informative(effect) > 0)
+
+
 def _informative(effect: str) -> int:
-    return 0 if not effect or "no visible change" in effect else len(effect)
+    if not effect or "no visible change" in effect:
+        return 0
+    return 1 if "which no control or text tells" in effect else len(effect)
 
 
 def path_text(pid: str, p: dict[str, Any]) -> str:
@@ -450,6 +468,9 @@ async def update_catalog(app: str, run_id: str | None = None, *, title: str = ""
         if missed:
             # A model that skips ids has not judged them: ask once more for those alone.
             verdicts.update(await _ask_paths(app, title, goal, run_id, missed, known))
+        for p in batch:
+            if (v := verdicts.get(p["key"])) and said_nothing(v, p["effect"]):
+                v.verdict = "capability"
         known_ids = {c["id"] for c in known}
         useful = [(p, verdicts[p["key"]]) for p in batch if p["key"] in verdicts
                   and verdicts[p["key"]].verdict.strip().lower() == "capability" and verdicts[p["key"]].title.strip()]
