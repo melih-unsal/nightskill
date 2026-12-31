@@ -32,7 +32,8 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
                                          fix_row_names, fix_table_reads, grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
-                                         add_contrast, expect_new_words, fix_reads, ground_options, read_own_number, test_by_picture, seen_toggles, validate_spec)
+                                         add_contrast, expect_new_words, fix_reads, ground_options, read_own_number, test_by_picture, seen_toggles,
+                                         validate_spec, words_of_both)
 from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest, step_traces, trace_file
 from nightskill.log import get_logger
@@ -507,6 +508,9 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
         if "got 'unchecked'" in mine and any(st.state or st.source == "state" for st in t.steps):
             hint += ("\n  The button stayed 'unchecked' after the click: it shows no checked state, so read its effect "
                      "where it shows instead (a cell, a menu item, a dialog field), or what the click opened.")
+        if "the check with " in mine:
+            hint += ("\n  The tool's own answer was right. The check asked another tool, and its answer did not hold the words you "
+                     "expected: take words from the answer that tool gave, in its format, which are there only when this tool worked.")
         hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
         hint += _QUESTION if asked_buttons(mine) else ""
         if "not repeatable: called again right after the first call it returned" in mine:
@@ -1228,7 +1232,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             pending = list(candidates)
             answered: dict[str, str] = {}  # the last failed answer of each tool
             fix_rounds = FIX_ROUNDS + bool(app.get("focused"))  # a task you asked for gets one more try
-            for round_ in range(fix_rounds + 2):  # the last one only for tests that were turned into a look at the picture
+            closer = False
+            for round_ in range(fix_rounds + 3):  # the last one only for tests corrected without a model
                 # Tools verified earlier ship with the test server too: tests use them to set up data.
                 ready = {t.name: t for t in candidates if status.get(t.name) == "verified"}
                 testable = reads_first(pending + [t for n, t in {**kept, **ready}.items() if n not in {p.name for p in pending}])
@@ -1283,8 +1288,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
                 shown = [t for t in failing if PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
-                         or "got '" in reasons.get(t.name, "") and read_own_number(t)]
+                         or "got '" in reasons.get(t.name, "") and read_own_number(t)
+                         or words_of_both(t, reasons.get(t.name, ""))]
                 failing = [t for t in failing if t not in shown]
+                if round_ == fix_rounds and not closer and any("the check with " in reasons.get(t.name, "") for t in failing):
+                    # Its own answer is right now and only the second look is left: a fix that got this far gets one more.
+                    closer, fix_rounds = True, fix_rounds + 1
+                    failing = [t for t in failing if "the check with " in reasons.get(t.name, "")]
                 if not (failing or shown) or (round_ >= fix_rounds and not shown):
                     break
                 if round_ >= fix_rounds:

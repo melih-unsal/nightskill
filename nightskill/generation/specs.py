@@ -467,6 +467,25 @@ def read_own_number(spec: ToolSpec) -> bool:
     return True
 
 
+def words_of_both(spec: ToolSpec, failure: str) -> bool:
+    """After "not repeatable": an app says the same thing in other words the second time ("Your offer will be considered",
+    then "Your offer has been updated"). The test expects the words both sentences begin with, at least two and no number."""
+    if "not repeatable:" not in failure or len(spec.tests) != 1 or not spec.tests[0].expect_contains:
+        return False
+    want, best = spec.tests[0].expect_contains.split(), 0
+    for line in re.split(r"\\n|\n| \| ", failure):
+        same = 0
+        for a, b in zip(want, line.split()):
+            if a != b or not re.fullmatch(r"[^\W\d_]{2,}", a):
+                break
+            same += 1
+        best = max(best, same)
+    if not 2 <= best < len(want):
+        return False
+    spec.tests[0].expect_contains, spec.tests[0].fresh = " ".join(want[:best]), True
+    return True
+
+
 # Where the mouse pointer is, as an editor's status line writes it: "(7.99, 0.07)".
 POINTER = re.compile(r"\(?\s*-?\d+[.,]\d+\s*[,;x]\s*-?\d+[.,]\d+\s*\)?")
 
@@ -938,7 +957,8 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         if st.state and (st.op != "click" or NOT_A_TOGGLE.search(st.name or "")):
             st.state = None  # "on" is how a click leaves a toggle: on a read, or on an OK or Finish, it means nothing
     fix_toggle_steps(spec, toggles or set(), stateless)
-    if any(POINTER.fullmatch((c.expect_equals or c.expect_contains or "").strip()) for c in spec.tests) and not spec.params:
+    if any(POINTER.fullmatch(want := (c.expect_equals or c.expect_contains or "").strip())
+           and not any(a.value.strip() and a.value.strip() in want for a in c.args) for c in spec.tests):
         return ("its test expects a pair of numbers like the position of the mouse pointer, which says nothing about what the tool "
                 "did: expect a word of the result")
     if spec.steps[-1].op == "read" and spec.steps[-1].source == "state" and (spec.steps[-1].role, spec.steps[-1].name) in (stateless or set()):

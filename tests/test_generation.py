@@ -3223,3 +3223,13 @@ def test_the_heading_of_a_column_does_not_prove_a_change() -> None:
     assert expects_a_heading(spec, app, tables) is None
     spec.name, spec.tests[0].expect_contains = "game_read_squad", "Contract"
     assert expects_a_heading(spec, app, tables) is None
+
+
+def test_the_same_answer_in_other_words_is_the_same_answer():
+    steps = [{"op": "click", "role": "push button", "name": "OK"}, {"op": "read", "source": "texts"}]
+    said = 'AssertionError: not repeatable: called again right after the first call it returned "Game\\nYour offer has been updated. | Manager | 1"'
+    spec = _reader(steps, "Your offer will be considered next week.")
+    assert S.words_of_both(spec, said) and spec.tests[0].expect_contains == "Your offer" and spec.tests[0].fresh
+    assert not S.words_of_both(spec, said)  # nothing shorter to try
+    calc = _reader(steps, "2+2=4")
+    assert not S.words_of_both(calc, "AssertionError: not repeatable: called again right after the first call it returned '2+22+2=26'")
