@@ -127,6 +127,18 @@ def test_a_nameless_field_is_called_what_stands_beside_it():
     assert (first.name, second.name, page.name) == ("Columns", "Rows", "")
 
 
+def test_a_nameless_field_with_nothing_beside_it_is_called_what_stands_above_it():
+    from nightskill.drivers.atspi import _name_fields
+    from nightskill.drivers.base import resolve_selector
+
+    fee = el("spin button", "", "0.1", bbox=(306, 357, 335, 34), states=["editable"])
+    wage = el("spin button", "", "0.2", bbox=(641, 357, 334, 34), states=["editable"])
+    _name_fields([fee, wage], [("Fee", (460, 336, 28, 18)), ("Wage", (790, 336, 38, 18)), ("You are making an offer.", (306, 290, 669, 18))])
+    assert (fee.name, wage.name) == ("Fee", "Wage")
+    assert resolve_selector([fee, wage], {"role": "spin button", "name": "Wage"}) is wage
+    assert resolve_selector([fee, wage], {"role": "spin button", "name": ""}) is fee  # how a tool learned before calls it
+
+
 def test_a_column_of_labels_is_a_side_menu_and_a_form_is_not():
     from nightskill.drivers.atspi import _entries
 
