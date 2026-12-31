@@ -42,7 +42,7 @@ from nightskill.drivers.base import (
     name_apart,
     resolve_selector,
 )
-from nightskill.drivers import drawn_rows, position_check
+from nightskill.drivers import drawn_rows, in_the_way, position_check
 from nightskill.drivers.still import IDLE_S, REST_S, Still
 from nightskill.drivers.xdo import Xdotool
 
@@ -927,6 +927,9 @@ class LinuxAtspiDriver(UIDriver):
                     active_title = title
             except Exception:  # noqa: BLE001
                 pass
+            place, boxed = _extents(frame), _role(frame) in ("dialog", "alert")
+            if place and place[2] > 0 and boxed and (place[1] + place[3] > h or place[0] + place[2] > w):
+                self.__dict__.setdefault("_cut_off", set()).add(title)  # taller than the screen: its OK is out of sight
             kit = toolkit_name(frame)
             # The explorer and codegen read lessons for apps built with the same toolkit (memory/lessons.py).
             snap.toolkit = snap.toolkit or kit
@@ -1275,6 +1278,7 @@ class LinuxAtspiDriver(UIDriver):
                 bbox = (int(x), int(y), int(ext.width), int(ext.height))
         except Exception:  # noqa: BLE001
             pass
+        beyond = bbox is None and role in ("push button", "check box", "radio button") and window in self.__dict__.get("_cut_off", ())
         value = None
         try:
             ti = acc.queryText()
@@ -1302,6 +1306,8 @@ class LinuxAtspiDriver(UIDriver):
                 actions = ["click", "select"]
             else:
                 actions = ["click"]
+        if beyond and name and state_set.contains(pyatspi.STATE_SHOWING):
+            actions = ["click"]  # below the edge of the screen: pressed through the accessibility tree (see _click)
         if not actions and not (role in TEXT_ROLES and (value or name)):
             return None
         if role == "text" and "editable" not in states and not (value or name):
@@ -1363,6 +1369,9 @@ class LinuxAtspiDriver(UIDriver):
             return self._cell(str(action.selector.get("name") or ""))
         if el is None and action.selector:
             el = self._scroll_to(action.selector)
+        if el is None and action.selector and (asked := action.selector.get("window")) and self._front and asked != self._front and any(
+                w == asked for w in {e.window for e, _ in self._last}) and not self._close_news(self._front):
+            el = self._find(action.selector)  # what is only drawn on a window is read when it is in front
         if el is None:
             return None, None
         acc = next((p[1] for p in self._last if p[0] is el), None)
@@ -1460,6 +1469,8 @@ class LinuxAtspiDriver(UIDriver):
                 el, acc = self._out_of_menu(el, acc)
                 if el is None:
                     return ActionResult(ok=False, error="element not found in the current screen: it was gone once the open menu closed")
+                if over := self._covered(el):
+                    return ActionResult(ok=False, error=over, target=el)
             point = el.center
             if action.kind == "select" and action.text and el.role == "combo box" and _pick_option(acc, action.text):
                 time.sleep(0.3)  # the app takes the option as if it was clicked (a Java combo's are labels in a list)
@@ -1782,6 +1793,36 @@ class LinuxAtspiDriver(UIDriver):
             if names <= {(e.path, e.name) for e, _ in self._last}:  # entries that are always there: no menu to close
                 self._fixed_items = names
         return el, acc
+
+    def _covered(self, el: Element) -> str:
+        """What to say when another window of the app lies over the control, "" when the way is free. The click would land on
+        that window: PDF Studio Viewer's news came up over its toolbar, and a click on "Close" opened the advertisement. News
+        with nothing to decide is closed first, as a person does; anything else is for the caller to answer."""
+        for _ in range(in_the_way.MAX_POPUPS):
+            if not (el.center and el.window and self._front and el.window != self._front):
+                return ""
+            self._bring_forward(el.window)
+            front, box = _front_window()
+            if not box or front == el.window or not any(e.window == front for e, _ in self._last):
+                return ""
+            if why := self._close_news(front):  # beside the control it still holds the keyboard
+                over = box[0] <= el.center[0] < box[0] + box[2] and box[1] <= el.center[1] < box[1] + box[3]
+                return why if over else ""
+        return ""
+
+    def _close_news(self, window: str) -> str:
+        """Closes a window that only tells something; else why it is left alone."""
+        its = [(e, a) for e, a in self._last if e.window == window]
+        buttons = [(e, a) for e, a in its if e.role == "push button" and e.name]
+        popup = {"buttons": [e.name for e, _ in buttons], "text": window,
+                 "form": any(e.role in ("combo box", "spin button") or (e.role in ("text", "entry") and "editable" in e.states) for e, _ in its)}
+        pick, why = in_the_way.way_out(popup)
+        if pick is None:
+            return in_the_way.left_alone(popup, why)
+        self._click(*buttons[pick])
+        time.sleep(0.4)
+        self._snapshot_sync()
+        return in_the_way.left_alone(popup) if any(e.window == window for e, _ in self._last) else ""
 
     def _take_focus(self, el: Element, acc: Any) -> bool:
         """Clicks a field and waits until it has the keyboard. False when the field typed in before keeps it: the text would
@@ -2498,6 +2539,19 @@ def _single_line(acc: Any) -> bool:
         return bool(acc.getState().contains(pyatspi.STATE_SINGLE_LINE))
     except Exception:  # noqa: BLE001
         return False
+
+
+def _front_window() -> tuple[str, tuple[int, int, int, int] | None]:
+    """The title and the place of the window the window manager has in front."""
+    if shutil.which("xwininfo") is None:
+        return "", None
+    try:
+        wid = xdotool("getactivewindow").strip()
+        told = _run(["xwininfo", "-id", wid]).stdout
+        nums = [int(re.search(rf"{k}:\s+(-?\d+)", told)[1]) for k in ("Absolute upper-left X", "Absolute upper-left Y", "Width", "Height")]
+        return xdotool("getwindowname", wid).strip(), (nums[0], nums[1], nums[2], nums[3])
+    except Exception:  # noqa: BLE001 - no window manager, or no window
+        return "", None
 
 
 def _menu_top(path: str, item: Any) -> str | None:
