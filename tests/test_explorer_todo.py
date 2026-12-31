@@ -508,3 +508,23 @@ def test_an_explorer_that_keeps_doing_the_same_thing_is_told_and_then_stopped():
     note = sa.repeat_note(loop[:6])
     assert "click push button 'Nose Cone' (3 times)" in note and "Do not do it again" in note
     assert sa.repeat_note(loop[:4]) == "" and sa.repeat_note(["press Down -> x"] * 6) == ""
+
+
+def test_what_lies_behind_an_open_window_waits_until_it_is_closed():
+    from nightskill.agents.subagent import _todo_here, in_front
+    from nightskill.drivers.in_the_way import left_alone
+
+    def button(name: str, window: str) -> Element:
+        return el(name, "push button", "0").model_copy(update={"window": window})
+
+    main, box = "Vault", "Create a new vault"
+    snap = Snapshot(app="x", driver="fake", window_title=box, windows=[main, box],
+                    elements=[button("Import", main), button("Settings", main), button("Advanced", box)])
+    front = in_front(left_alone({"text": box, "buttons": ["Continue"]}, "it has a field to fill in"))
+    assert front == box and in_front("element not found") == ""
+    tracking = {"todo": todo.screen_items(snap, "h", dangerous=lambda e: False), "todo_tries": {}, "todo_nav": {}}
+    assert _todo_here(snap, "h", tracking, front)["element_id"] == "advanced"
+    tracking["todo"] = [i for i in tracking["todo"] if "Advanced" not in i["key"]]
+    assert _todo_here(snap, "h", tracking, front) is None and "push button|Import" not in tracking["todo_tries"]
+    snap.windows, snap.elements = [main], [e for e in snap.elements if e.window == main]
+    assert _todo_here(snap, "h2", tracking, front)["element_id"] == "import"  # the window is closed: the way is free
