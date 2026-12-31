@@ -481,6 +481,68 @@ def test_a_question_that_was_cancelled_is_told_with_its_words(app, monkeypatch) 
     assert "Week 11" not in told and "relearn" not in told and told.endswith("Settle what it asks about, then call the tool again.")
 
 
+def _asks_after(fake: FakeApp, question: list[str]) -> dict[str, Any]:
+    """An app whose Buy button asks a question first. Yes buys, Escape closes the question."""
+    home = [{"id": "b", "role": "push button", "name": "Buy"}]
+    fake.controls, fake.texts = home, ["Money 300"]
+
+    def back(texts: list[str]) -> None:
+        fake.windows, fake.front, fake.controls, fake.texts = ["photo - Paint"], "photo - Paint", home, texts
+
+    def on_click(fake: FakeApp, action: dict[str, Any]) -> None:
+        if (action.get("selector") or {}).get("name") == "Buy" and question:
+            fake.windows, fake.front = ["photo - Paint", "???"], "???"
+            fake.controls = [{"id": "y", "role": "push button", "name": "_Yes"}, {"id": "n", "role": "push button", "name": "No"}]
+            fake.texts = [*fake.texts, question[0]]
+        elif action.get("element_id") == "y":
+            back(["Money 10"])
+        elif action.get("element_id") == "n":
+            back(["Money 300"])
+    fake.on_click, fake.on_key = on_click, lambda fake, keys: back(fake.texts[:1])
+    return {"name": "paint_buy", "params": [], "steps": [{"op": "click", "role": "push button", "name": "Buy"}, {"op": "read", "source": "window"}]}
+
+
+def test_an_agent_answers_the_question_an_app_asks(app, monkeypatch) -> None:
+    """A club accepted the offer and the game asked "Do you still want to buy the player?". The tool cancelled it each time, no
+    tool could say yes, and the season stood still."""
+    monkeypatch.setattr(rt, "_answer_tool", lambda: "paint_answer_question")
+    broken = []
+    monkeypatch.setattr(rt, "record_failure", lambda *a: broken.append(a))
+    question = ["Do you still want to buy the player?"]
+    spec = _asks_after(app, question)
+    with pytest.raises(rt.ToolError, match="or answer it: paint_answer_question with one of its buttons, '_Yes' or 'No'"):
+        rt.call_tool(APP, spec, {})
+    assert app.texts == ["Money 300"] and not broken  # it was cancelled, and a question is no broken tool
+    with pytest.raises(rt.ToolError, match="has the buttons '_Yes', 'No', and not 'Maybe'"):
+        rt.answer_question(APP, "Maybe")
+    answer = rt.answer_question(APP, "yes")
+    assert "Money 10" in answer["result"] and app.windows == ["photo - Paint"]
+    with pytest.raises(rt.ToolError, match="did not end with a question"):
+        rt.answer_question(APP, "Yes")
+
+
+def test_a_question_that_changed_is_not_answered(app, monkeypatch) -> None:
+    question = ["Do you still want to buy the player?"]
+    spec = _asks_after(app, question)
+    with pytest.raises(rt.ToolError):
+        rt.call_tool(APP, spec, {})
+    question[0] = "The club has no money left. Sell the stadium?"
+    with pytest.raises(rt.ToolError, match="nothing was pressed: the app asks something else now.*Sell the stadium"):
+        rt.answer_question(APP, "Yes")
+    assert not [a for a in app.actions if a.get("element_id") == "y"] and app.texts == ["Money 300"]
+    question.clear()
+    assert "did not come up this time" in rt.answer_question(APP, "Yes")["result"]
+
+
+def test_a_read_only_policy_lets_no_question_be_answered(app, monkeypatch) -> None:
+    spec = _asks_after(app, ["Do you still want to buy the player?"])
+    with pytest.raises(rt.ToolError):
+        rt.call_tool(APP, spec, {})
+    monkeypatch.setattr(rt, "load_policy", lambda: {"mode": "read-only"})
+    with pytest.raises(rt.ToolError, match="read-only"):
+        rt.answer_question(APP, "Yes")
+
+
 def test_boxes_that_only_tell_something_are_closed_one_after_the_other_and_told(app) -> None:
     says = ["Ann's contract expires in 1 year.", "Bo's contract expires in 1 year.", "Cem will be too old for the academy soon.",
             "Dee's contract expires in 1 year.", "Eva's contract expires in 1 year."]

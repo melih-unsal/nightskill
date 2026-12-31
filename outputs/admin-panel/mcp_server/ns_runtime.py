@@ -2286,6 +2286,77 @@ def asked_in(texts: list[Any], after: list[Any], most: int = 300) -> str:
     return " ".join(t for t in gone if len(re.findall(r"[^\W\d_]{2,}", t)) >= 2)[:most]
 
 
+# A question that no step of a tool answers ("The owners are satisfied with your offer. Do you still want to buy the player?").
+# It is cancelled, so the next call finds the window it expects, and the agent gets the question. Its answer runs the same call
+# again and presses the button when the same question comes up, and no other.
+_question: dict[str, Any] | None = None  # the last call ended with it: its spec, params, texts and buttons
+_reply = ""  # the button the running call presses when the question comes up
+
+
+def _question_now(spec: dict[str, Any], params: dict[str, Any], before: tuple[list[str], str] | None,
+                  first: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The question on the screen: a window the call opened, with a text and two buttons or more, and nothing to fill in."""
+    window = left_open(before)
+    seen = (_look() or {}) if window else {}
+    inside = [e for e in seen.get("elements") or [] if e.get("window") == window and e.get("role") not in ("icon", "image", "label", "static")]
+    buttons = [e for e in inside if e.get("role") in ("push button", "button") and e.get("name")]
+    said = asked_in(seen.get("texts") or [], (first or {}).get("texts") or [], 600)
+    if not said or not 2 <= len(buttons) <= 5 or len(inside) != len(buttons):
+        return None
+    return {"spec": spec, "params": params, "said": said, "buttons": buttons}
+
+
+def _press_reply(app: dict[str, Any], before: tuple[list[str], str] | None, first: dict[str, Any] | None) -> str:
+    """Presses the button the agent chose, when the question is the one it was told about, and returns the screen after it."""
+    global _explanation, _question
+    asked, now = _question or {}, _question_now({}, {}, before, first)
+    if not now or now["said"] != asked.get("said"):
+        raise ToolError("nothing was pressed: the app asks something else now")
+    was = _look()
+    _question = None
+    _act(_this_one(next(b for b in now["buttons"] if b["name"] == _reply)))
+    end = time.monotonic() + WINDOW_WAIT
+    while (still := _question_now({}, {}, before, first)) and still["said"] == now["said"] and time.monotonic() < end:
+        time.sleep(0.3)
+    if still and still["said"] == now["said"]:
+        raise ToolError(f"{_reply!r} was pressed, and the question is still open")
+    check_done({"name": "answer", "steps": []}, before, {})
+    out = with_window(_read({"op": "read", "source": "texts"}, {}))
+    if explaining():
+        _explanation = explain({**(first or was or {})}, _look())
+    return f"The app said: {' '.join(dict.fromkeys(_told))[:1200]}\n{out}" if _told else out
+
+
+def _answer_tool() -> str:
+    """The name of the tool that answers a question, in a server that has one."""
+    here = [vars(m) for m in (sys.modules.get("__main__"), sys.modules.get("server")) if m]
+    return next((n for names in here for n in names if n.endswith("_answer_question")), "")
+
+
+def answer_question(app: dict[str, Any], button: str) -> dict[str, str]:
+    """Answers the question the last call ended with, as an agent asks for it."""
+    global _reply
+    with _turns:
+        if _question is None:
+            raise ToolError("nothing was done: the last call did not end with a question of the app")
+        names = [b["name"] for b in _question["buttons"]]
+        verdict, why = decide({"name": _answer_tool() or "answer_question", "read_only": False, "destructive": True})
+        if verdict == "deny":
+            raise ToolError(f"nothing was done: {why}")
+        plain = {n.strip().strip("_").lower(): n for n in names}
+        if button.strip().strip("_").lower() not in plain:
+            raise ToolError(f"nothing was done: the question has the buttons {', '.join(map(repr, names))}, and not {button!r}")
+        asked = _question
+        _reply = plain[button.strip().strip("_").lower()]
+        try:
+            out = run_tool(app, asked["spec"], asked["params"])
+            note = "" if _question is None else "The question did not come up this time, so no button was pressed. "
+        finally:
+            _reply = ""
+        return {"result": note + out, **({"explanation": _explanation} if _explanation else {}),
+                **({"warning": _warning} if _warning else {})}
+
+
 _CLOSES = re.compile(r"^_?(close|cancel|dismiss|done)$", re.I)
 
 
@@ -3469,9 +3540,11 @@ def read_direct(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
 
 
 def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _acted, _entered, _explanation, _warning, _sure, _answer, _unseen
+    global _acted, _entered, _explanation, _warning, _sure, _answer, _unseen, _question
     started, _acted, _entered, _sure = time.monotonic(), False, False, hints(spec)[1]
     _answer = _sure and bool(spec.get("untested")) and not reaches_others(spec["untested"])
+    if not _reply:
+        _question = None  # any other call leaves the question as it was closed
     tell = explaining() and not hints(spec)[0] and not spec.get("untested")
     try:
         verdict = gate(app, spec, params)
@@ -3559,6 +3632,14 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:
             _trace["frozen"] = True  # the screen as the tool left it, not as the clean up below leaves it
+        if _reply:
+            try:
+                out = _press_reply(app, before, first)
+                audit(app, spec, params, verdict, True, "", time.monotonic() - started)
+                return out
+            except ToolError as again:
+                exc = again
+        _question = _question_now(spec, params, before, first) if before and app.get("kind") != "web" else None
         asked = (_look() or {}).get("texts") or [] if left_open(before) else []
         closed = " The window it left open was cancelled." if close_opened(before) else ""
         said = asked_in(asked, (_look() or {}).get("texts") or []) if closed else ""
@@ -3569,12 +3650,16 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             why = f"nothing was done: a message is in front of the app. {front}"
             audit(app, spec, params, verdict, False, why, time.monotonic() - started)
             raise ToolError(f"{why}\nClose it in the app, then call the tool again.") from exc
-        record_failure(app, spec, params, str(exc))
+        if not _question:  # an app that asks is no broken tool
+            record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         told = "" if _acted else _nothing_done(app)
-        repair = self_repair(app, spec, str(exc))
-        if said.endswith("?") and " To relearn this tool" in repair:  # the app wants to know something first: no broken tool
+        repair = "" if _question else self_repair(app, spec, str(exc))
+        if _question or (said.endswith("?") and " To relearn this tool" in repair):  # the app wants to know something first
             repair = " Settle what it asks about, then call the tool again."
+        if _question and (tool := _answer_tool()):
+            repair = (f"{repair[:-1]}, or answer it: {tool} with one of its buttons, "
+                      f"{' or '.join(repr(b['name']) for b in _question['buttons'])}.")
         raise ToolError(f"{exc}.{closed}{told}{repair}") from exc
     except Exception as exc:  # the sandbox is down, a timeout: the audit log still says the call was tried
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)

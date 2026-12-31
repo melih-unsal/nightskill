@@ -10,6 +10,8 @@ Every MCP server nightskill generates checks each call against a policy that you
 
 - **You ask your agent for it, and the tool does it.** Nobody asks you a second time: a message is sent, a task is deleted,
   and when the app asks "Delete this task?", the tool answers yes.
+- **A question no tool expects is yours or your agent's to answer.** In a desktop app the tool closes the question, tells it with
+  its buttons, and your agent answers with `<app>_answer_question`. A button is pressed only when the same question comes up again.
 - **While it learns, nothing is sent, posted or bought**, and a delete you ask it to learn on a website is never pressed
   ([below](#while-it-learns)).
 - A tool that opens an entry by its name refuses a name that is a dangerous button of the app ("Delete all").

@@ -154,5 +154,19 @@ def inkscape_set_opacity_of_all_objects(opacity: str) -> dict[str, str]:
     return rt.call_tool(APP, SPECS["inkscape_set_opacity_of_all_objects"], {"opacity": opacity})
 
 
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': True})
+def inkscape_answer_question(button: str) -> dict[str, str]:
+    r"""Answers a question of the app that ended the last call ("Do you still want to buy the player?"). It runs that call again and presses the button when the same question comes up.
+
+    Args:
+        button: the button to press, as the error of the last call names it, for example Yes
+
+    Returns: The visible text of the app after the answer.
+
+    Destructive: the app does what it asked about. Read the question first.
+    """
+    return rt.answer_question(APP, button)
+
+
 if __name__ == "__main__":
     mcp.run(show_banner=False)  # with its banner FastMCP also asks pypi.org for a newer version
