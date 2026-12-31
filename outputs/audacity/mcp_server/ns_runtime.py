@@ -1514,7 +1514,7 @@ def _menu_mark(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         if last is None:
             return _read(read, params)
         first = last
-        while first and steps[first - 1].get("op") in ("click", "wait") and (steps[first - 1].get("role") or "menu") in ("menu", "menu item"):
+        while first and steps[first - 1].get("op") in ("click", "double_click", "wait") and (steps[first - 1].get("role") or "menu") in ("menu", "menu item"):
             first -= 1
         if first and (steps[first - 1].get("role") in ("push button", "toggle button")  # a menu bar made of buttons
                       or (steps[first - 1].get("op") == "key" and str(steps[first - 1].get("keys") or "").lower().startswith("alt+"))):
