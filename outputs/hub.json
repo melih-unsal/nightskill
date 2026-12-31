@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31T11:29:58+00:00",
+  "generated": "2026-12-31T11:31:43+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -473,10 +473,10 @@
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
         "mcp_server/tests/test_bygfoot_tools.py": "8cff3ef017fb098c48bbb53de28f6023401b60dbd1ba2d629e4f62498f147ff8",
         "mcp_server/tool_specs.json": "edaf173453a550dd7d28c4192bce8eab6625adf3182877b14ebf6b443f81e01e",
-        "report.md": "d2e8122be635c3f1f31d39fd810bd33e3b03424beb8b9ff0e3e9c2b1e9562448",
-        "skills/bygfoot-make-transfer-offer/SKILL.md": "264ffdfc69c594691a72b26b22ee1830460ad8ada538dc5ae98339d6e78700c3",
-        "skills/bygfoot-offer-new-contract/SKILL.md": "2eb19733f77e6f0b604b9f5d58c3ba7e020fd0c55d155a88bfca82db9fc90678",
-        "skills/bygfoot-play-week/SKILL.md": "ce1c0298548ae2fa6166ec43b154aeada2fcb55eb79be368012b79f972ea92c4",
+        "report.md": "2f92ba7c6a22277775afa73e3a4d06c39be3c150a0d341a747a123a1b09664d2",
+        "skills/bygfoot-make-transfer-offer/SKILL.md": "62c496d3bb1c15fa5935f29fb219b44e4d5b57a799b0e9041286fe2c51bba2d9",
+        "skills/bygfoot-offer-new-contract/SKILL.md": "9e6728dc0480810495a83857589a5889b5d0a0e1fd8d7b22dedd00e63fcd0339",
+        "skills/bygfoot-play-week/SKILL.md": "bc9fb157b5fb8fa8dc03a273c10267f8dcee5ae3ae665f76709c5385803d9c27",
         "skills/bygfoot-put-on-transfer-list/SKILL.md": "e615ab30a307eae8bb634b9e9e0023b2b6aff64d49ea08fff80a5d39a00a669e",
         "skills/bygfoot-read-finances/SKILL.md": "b7de168c87842c49ab278e9b296850577b99d7cfb70fa854cbeabd3118487d75",
         "skills/bygfoot-read-fixtures/SKILL.md": "5b9e6a313ed731dfb7c5d9d52818a6496655fea6e263fb5b0d508ff469aac605",
@@ -484,12 +484,12 @@
         "skills/bygfoot-read-next-opponent/SKILL.md": "691ead8a1682aeedb809f173218c9913d98880cca8a27addb1dbf47b979b6d51",
         "skills/bygfoot-read-squad/SKILL.md": "8077f8076f934b87416583ddbd2d12624ec250ab47cb1e32c7f669d1d86ab724",
         "skills/bygfoot-read-transfer-list/SKILL.md": "92b2a55dc5e1da33306dbda137c0f2a78b74f16dbb9eddb2a74002aa0d43d4e5",
-        "skills/bygfoot-rearrange-team/SKILL.md": "baa498df9b1207cb97ecdfbc6bd05a816bd753f5e7ed16512a34b5744e99760a",
+        "skills/bygfoot-rearrange-team/SKILL.md": "ecebcc929e98038ae5ff33109ff65fcc7cb4b25aaa6a83956ad7625592905cce",
         "skills/bygfoot-remove-from-transfer-list/SKILL.md": "8ede46c8d20bffd3e20491427cc5aaa6678a67da635c427beee61917648ce222",
-        "skills/bygfoot-set-boost/SKILL.md": "9b3d833106cd9668c8e1ffeaee5884fd4a9fff9e8ee85bfffa0ceda5c8150301",
+        "skills/bygfoot-set-boost/SKILL.md": "4338c473aed212edba9530d27d685eb8e67ab9760986e55416a481077ffebbe6",
         "skills/bygfoot-set-formation/SKILL.md": "a4b5e9570731a9bf56f58bdb48f6b48bb679c3d70ebf2bf10c13441a358627c2",
-        "skills/bygfoot-set-playing-style/SKILL.md": "74fa366dc4330637f7495f7767f401ea4862f56186c29e1a055d8fe32b0f9da7",
-        "skills/bygfoot-swap-players/SKILL.md": "146db5a346d0837095a545860de13eda63a82e1326f2c4bb5276998dc09a0a2e"
+        "skills/bygfoot-set-playing-style/SKILL.md": "2222a33e55fe3a9c4a6e1c4d5656bca889d5aedc38732952746d95d05b3bea77",
+        "skills/bygfoot-swap-players/SKILL.md": "2711250d92a45569a1be07f4426ec4d3f16ca56a8681d3081cfbafa8de6a7455"
       }
     },
     {

@@ -114,6 +114,9 @@ about how to do them. What it could not learn at first was fixed in nightskill i
   settle it. Boxes that only tell something are closed one after the other, and the answer starts with what they said.
 - **Texts and menus an app only draws** are read from the screen, and a tool whose effect no text tells is tested by the picture.
 - **A task without a tool is asked for again** when a tool for something near it only looked like it.
+- **A description promises only what the test saw.** The game's command "Rearrange team" was described as "the best line-up". It only puts the players in order, and an agent that
+  believed it left better players on the bench. Now the descriptions of the tools that act are read once more, next to what changed in their tests.
+- **Rows keep the number the app gives them**, so an agent sees who starts and who sits on the bench. When a value was entered and nothing on the screen followed, the answer says so.
 
 All three are in the hub: `nightskill install typora`, `pdf-studio-viewer` or `bygfoot`. The app itself has to be on your computer. [What the runs cost](../numbers.md#learning-an-app).
 
