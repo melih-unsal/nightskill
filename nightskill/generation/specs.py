@@ -451,15 +451,18 @@ def test_by_picture(spec: ToolSpec) -> bool:
     return bool(spec.tests)
 
 
-def read_own_number(spec: ToolSpec) -> bool:
-    """After a test that expected "2 of 3" and read only "of 3": a number typed into a field is no text of the screen, so the
+def read_own_number(spec: ToolSpec, failure: str = "") -> bool:
+    """After a test that expected "2 of 3" and read only "of 3", or expected the "of 3" that is always there: a number typed into a field is no text of the screen, so the
     tool reads that field, which shows whether the app took it. False when the tool is not of that kind."""
     typed = [st for st in spec.steps if st.op == "type"]
     if len(typed) != 1 or (typed[0].role or "") not in WRITTEN_ROLES or not re.fullmatch(r"\{\w+\}", typed[0].text or "") or not spec.tests:
         return False
     values = [_filled(typed[0].text, c) for c in spec.tests]
     wants = [(c.expect_equals or c.expect_contains or "").lower() for c in spec.tests]
-    if not all(re.fullmatch(r"\d+", v) and w != v and re.search(rf"(?<!\d){v}(?!\d)", w) for v, w in zip(values, wants)):
+    if any(st.op == "read" and st.source == "element" and st.name == typed[0].name for st in spec.steps):
+        return False
+    if not all(re.fullmatch(r"\d+", v) and w != v and ("not new:" in failure or re.search(rf"(?<!\d){v}(?!\d)", w))
+               for v, w in zip(values, wants)):
         return False
     spec.steps = [st for st in spec.steps if st.op != "read"] + [Step(op="read", source="element", role=typed[0].role, name=typed[0].name)]
     for case, value in zip(spec.tests, values):
@@ -712,6 +715,14 @@ def fix_reads(spec: ToolSpec) -> str | None:
         reads[-1].source, reads[-1].role, reads[-1].name = "state", last.role, last.name
         for case in spec.tests:
             case.expect_contains, case.expect_equals = "checked", None
+    chosen_item = next((n for n, st in reversed(list(enumerate(spec.steps))) if st.op == "click" and st.role == "menu item"), None)
+    if reads[-1].source == "state" and reads[-1].role in ("push button", "menu") and chosen_item is not None and any(
+            (st.role, st.name) == (reads[-1].role, reads[-1].name) for st in spec.steps[:chosen_item]) and not any(
+            st.role in MARKED for st in acted):
+        # The state of the button that opens the menu says nothing about the entry, and these entries have no mark.
+        spec.steps = [*spec.steps[:chosen_item + 1], Step(op="read", source="texts")]
+        test_by_picture(spec)
+        return None
     entry = next((st for st in reversed(acted) if st.role in MARKED), None)
     if reads[-1].source == "state" and reads[-1].role == "menu" and entry:
         reads[-1].role, reads[-1].name = entry.role, entry.name  # a menu has no mark: the entry chosen in it has

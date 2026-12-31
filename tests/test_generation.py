@@ -3233,3 +3233,20 @@ def test_the_same_answer_in_other_words_is_the_same_answer():
     assert not S.words_of_both(spec, said)  # nothing shorter to try
     calc = _reader(steps, "2+2=4")
     assert not S.words_of_both(calc, "AssertionError: not repeatable: called again right after the first call it returned '2+22+2=26'")
+
+
+def test_a_page_number_that_is_not_new_on_the_screen_is_read_from_its_field():
+    steps = [{"op": "type", "role": "text", "name": "Page Number", "text": "{page}"}, {"op": "key", "keys": "Return"}, {"op": "read", "source": "texts"}]
+    spec = _reader(steps, "of 3", [{"name": "page", "value": "2"}])
+    assert not S.read_own_number(spec, "AssertionError: got 'something'")
+    assert S.read_own_number(spec, "AssertionError: not new: what the test expects was on the screen before")
+    assert (spec.steps[-1].source, spec.tests[0].expect_equals) == ("element", "2")
+
+
+def test_the_button_that_opens_a_menu_does_not_tell_which_entry_was_chosen():
+    steps = [{"op": "click", "role": "push button", "name": "Layout"}, {"op": "click", "role": "menu item", "name": "{layout}"},
+             {"op": "click", "role": "push button", "name": "Layout"}, {"op": "read", "source": "state", "role": "push button", "name": "Layout"}]
+    spec = _reader(steps, "checked", [{"name": "layout", "value": "Facing"}])
+    spec.params = [S.Param(name="layout", type="string", description="d")]
+    assert S.fix_reads(spec) is None
+    assert [st.name for st in spec.steps] == ["Layout", "{layout}", None] and spec.steps[-1].source == "texts" and spec.tests[0].drawn
