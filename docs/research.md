@@ -118,7 +118,8 @@ The research agent reads the way a person would, in up to three rounds, and ever
    this version: another program with a similar name, another major version whose menus differ (GIMP 3.0 pages for
    GIMP 2.10), a page in another language, a download mirror, a page that sells a service. It picks the pages worth
    reading in full, the official manual first.
-3. **Read.** Each picked page is read in full (up to 14,000 characters) and the model takes notes on it alone: the
+3. **Read.** Each picked page is read in full, a manual that is one long page in up to eight parts of 14,000 characters,
+   and the model takes notes on it alone: the
    features, the tasks with their menu paths, every menu it lists with its items, the app's words for its parts.
    A page that turns out to be about something else, or about another version, is dropped there.
 4. **Next.** The model looks at the notes so far, names what is missing ("the Filters menu items", "how to add
@@ -137,7 +138,7 @@ brief is reused for two weeks; `--refresh` searches again.
 |---|---|---|
 | [Tavily](https://app.tavily.com) | `TAVILY_API_KEY` | Recommended. 1000 free searches a month, so about 150 apps. Reads pages with its extract API. |
 | [Brave Search API](https://api-dashboard.search.brave.com) | `BRAVE_API_KEY` | Its own index. Pages are fetched directly. |
-| DuckDuckGo | none | Best effort: it often answers scripts with a bot check, mostly from servers. Uses the `ddgs` package when it is installed. |
+| DuckDuckGo | none | Best effort: it often answers scripts with a bot check, mostly from servers. When it gives nothing, the `ddgs` package is tried, when it is installed. |
 
 The first key found is used; `NIGHTSKILL_SEARCH_PROVIDER=tavily|brave|duckduckgo|none` picks one. `nightskill
 init` asks for a key and checks it (for Tavily with its free usage call), and `nightskill doctor` shows which
