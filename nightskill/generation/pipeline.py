@@ -24,6 +24,7 @@ from nightskill.db.tables import cost_entries, memory_l2, memory_l3, runs, skill
 from nightskill.events import emit
 from nightskill.agents.safety import app_rules, forbidden_by_rules
 from nightskill.generation import render as R
+from nightskill.generation.claims import only_what_holds
 from nightskill.generation.direct import find_direct
 from nightskill.generation.cleanup import clean_up, delete_tools, example_names, mark_examples, put_back, still_ticked
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, Step, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
@@ -1380,11 +1381,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             # Once can be luck: every test runs again on another fresh start, with no model. A site has no fresh copy, and
             # its tests would add their records a second time, so a web app's tests run once.
             fail_with_setup()
+            seen_twice: dict[str, list[dict[str, Any]]] = {}
             passed = [t for t in candidates if status.get(t.name) == "verified" and t.name not in kept]
             if passed and app.get("kind") != "web":
                 await emit(run_id, "generation", {"phase": "confirming", "tools": [t.name for t in passed]})
                 server_dir = R.render_server(app, reads_first(list({**kept, **{t.name: t for t in passed}}.values())), run_id)
                 again = await run_tests([t.name for t in passed])
+                seen_twice = step_traces(server_dir)
                 for t in passed:
                     mine = {k: v for k, v in again.items() if is_test_of(t.name, k)}
                     test_results.update(mine)
@@ -1410,6 +1413,12 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     kept.pop(name, None)
             fail_with_setup()
             new_verified = [t for t in candidates if status[t.name] == "verified"]
+            if seen_twice and (acting := [t for t in new_verified if not only_reads(t.name, app)]):
+                try:
+                    fixed = await only_what_holds(app.get("title") or app_name, acting, seen_twice, run_id)
+                    await emit(run_id, "generation", {"phase": "claims", "tools": fixed})
+                except Exception as exc:  # noqa: BLE001 - the tools work, only their words were not checked
+                    log.warning("claims_not_checked", error=str(exc)[:300])
             for t in new_verified:
                 if t.capability and uses_route(t, by_cap.get(t.capability)):
                     await capcat.mark_tool(app_name, t.capability, t.name)

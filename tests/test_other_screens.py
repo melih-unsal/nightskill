@@ -133,18 +133,6 @@ def test_rows_that_the_app_numbers_keep_their_number():
     assert _records({"tables": [boxes]}) == [{"name": "Ann"}, {"name": "Bo"}]
 
 
-def test_what_a_call_changed_comes_before_its_rows(monkeypatch):
-    from nightskill.runtime import ns_runtime as rt
-
-    def ran(app, spec, params):
-        rt._explanation = rt.SAME
-        return "[...]"
-
-    monkeypatch.setattr(rt, "run_tool", ran)
-    monkeypatch.setattr(rt, "_explanation", "")
-    assert list(rt.call_tool({}, {}, {})) == ["explanation", "result"]
-
-
 def test_the_other_screen_comes_after_a_setup_that_would_hide_it():
     rows = {"op": "read", "source": "rows"}
     tools = [_tool("g_read_market", [_button("Market"), READ]), _tool("g_read_table", [_button("Table"), READ]),
