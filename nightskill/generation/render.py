@@ -103,6 +103,18 @@ def answer_tool(app: dict[str, Any], tools: list[ToolSpec]) -> str:
     return name if app.get("kind") != "web" and changes and name.isidentifier() and name not in {t.name for t in tools} else ""
 
 
+def try_tool(app: dict[str, Any], tools: list[ToolSpec]) -> str:
+    """The name of the tool that tries a setting at several values, "" when the app has nothing to try: that needs a tool
+    that sets a number, and one without inputs that says what came of it as rows or fields."""
+    safe = [t for t in tools if not t.untested and not t.destructive]
+    sets = [t for t in safe if not t.read_only and any(p.type == "number" for p in t.params)]
+    says = [t for t in safe if not any(not p.optional and p.default is None for p in t.params)
+            and any(st.op == "read" and st.source in ("rows", "fields") for st in t.steps)]
+    if app.get("kind") == "web" or not sets or not says:
+        return ""
+    return re.sub(r"[^a-z0-9]+", "_", app["name"].lower()).strip("_") + "_try_values"
+
+
 def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root: Path | None = None) -> Path:
     if wrong := plain.names_problem(app, tools):
         raise ValueError(f"no server can be written with {wrong}")
@@ -124,7 +136,7 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
         app=app, app_json=json.dumps(app_runtime_spec(app)), tools=tools, py_type=py_type, signature=signature,
         run_id=run_id,
         literal=any(p.options for t in tools for p in t.params),
-        date=date, version=__version__, annotations=annotations, answer_tool=answer_tool(app, tools),
+        date=date, version=__version__, annotations=annotations, answer_tool=answer_tool(app, tools), try_tool=try_tool(app, tools),
     )
     if found := plain.problems(server):
         raise ValueError(f"the server of {app['name']} would hold more than its tools: {'; '.join(found[:3])}")

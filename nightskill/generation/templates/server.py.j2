@@ -15,8 +15,8 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-{% if literal %}
-from typing import Literal
+{% if literal or try_tool %}
+from typing import {{ "Any, Literal" if literal and try_tool else "Any" if try_tool else "Literal" }}
 {% endif %}
 
 from fastmcp import FastMCP
@@ -35,7 +35,7 @@ mcp = FastMCP(
     "They operate a live app instance, so call them one at a time. A request often takes several in a row: find or "
     "open what the user means first (how a person is saved, a file at a path, what is open and its size), then act, "
     "then read what changed. The result of a tool that acts comes with an explanation: what it set, with the value "
-    "before, and what changed on the app's screen. Never guess a name the user did not give exactly: look it up with these tools.",
+    "before, and what changed on the app's screen. {% if try_tool %}To find the best value of a setting, call {{ try_tool }} with several values: it is one call. {% endif %}Never guess a name the user did not give exactly: look it up with these tools.",
 )
 {% for t in tools %}
 
@@ -60,6 +60,24 @@ def {{ t.name }}({% for p in signature(t) %}{{ p.name }}: {{ py_type(p) }}{% if 
     """
     return rt.call_tool(APP, SPECS["{{ t.name }}"], { {%- for p in t.params %}"{{ p.name }}": {{ p.name }}{% if not loop.last %}, {% endif %}{% endfor -%} })
 {% endfor %}
+{% if try_tool %}
+
+
+@mcp.tool(annotations={'readOnlyHint': False, 'openWorldHint': False, 'destructiveHint': False})
+def {{ try_tool }}(tool: str, tries: list[dict[str, Any]], read: str, column: str, keep: str = "highest") -> dict[str, str]:
+    r"""Finds the best setting in one call: calls one of these tools with each set of inputs, reads the result after each, and leaves the best one set. Much faster than one call for each value.
+
+    Args:
+        tool: the tool that sets something
+        tries: its inputs for each try, 4 to 8 of them, for example [{"length": 10}, {"length": 20}]
+        read: the tool that says what came of it, one that needs no inputs
+        column: the column or field of its answer to compare
+        keep: which one stays set: highest, lowest or last
+
+    Returns: The result of each try as JSON records, with what is set now and what it was before.
+    """
+    return rt.try_values(APP, SPECS, tool, tries, read, column, keep)
+{% endif %}
 {% if answer_tool %}
 
 
