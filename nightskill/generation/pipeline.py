@@ -1037,7 +1037,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         from nightskill.agents.research import generic_words, relevant
 
         generic = generic_words(app["targets"], app.get("title") or app_name)
-        open_still = without_tool(app["targets"], app, [*kept.values(), *candidates])
+        open_still = without_tool(app["targets"], app, [*kept.values(), *candidates], strict=True)
         covered = [g for g in app["targets"] if g not in open_still]
         caps = [c for c in caps
                 if not any(relevant(c.get("title", ""), [g], strong=True, ignore=generic) for g in covered)]
@@ -1101,7 +1101,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         # A task the user asked for whose tool failed the checks twice is not given up: one more look, another way. The
         # same for tasks no answer built a tool for: an answer holds six tools, and somebody may ask for fifteen tasks.
         for _ in range(1 + len(app["targets"]) // CODEGEN_BATCH):
-            lost = without_tool(app["targets"], app, [*kept.values(), *candidates], [t for t in specs if t.name in rejected])
+            lost = without_tool(app["targets"], app, [*kept.values(), *candidates], [t for t in specs if t.name in rejected], strict=True)
             if not lost:
                 break
             await emit(run_id, "generation", {"phase": "codegen_missing", "capabilities": lost})
@@ -1506,10 +1506,15 @@ def words_of(text: str) -> list[str]:
 
 def only_reads(name: str, app: dict[str, Any]) -> bool:
     """Whether a tool says in its name that it only reads: game_read_fixtures, not mail_mark_as_read."""
+    return first_word(name, app) in READS
+
+
+def first_word(name: str, app: dict[str, Any]) -> str:
+    """The verb of a tool's name, after the name of its app."""
     prefix, own = words_of(app.get("name") or ""), words_of(name)
     if own[:len(prefix)] == prefix:
         own = own[len(prefix):]
-    return bool(own) and own[0] in READS
+    return own[0] if own else ""
 
 
 def expects_a_heading(spec: ToolSpec, app: dict[str, Any], tables: list[Any]) -> str | None:
@@ -1544,9 +1549,11 @@ def uses_route(spec: ToolSpec, cap: dict[str, Any] | None) -> bool:
 
 
 def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec | dict[str, Any]],
-                 failed: Iterable[ToolSpec | dict[str, Any]] = ()) -> list[str]:
+                 failed: Iterable[ToolSpec | dict[str, Any]] = (), strict: bool = False) -> list[str]:
     """The tasks that none of the tools is about, by the words of their names and descriptions. A tool that failed and
-    fits the task better says that it is missing: "send a message to a contact" does not read the messages of a contact."""
+    fits the task better says that it is missing: "send a message to a contact" does not read the messages of a contact.
+    `strict`, for asking for more tools: a tool does the task its words fit best and no other. "Set the boost of our own team
+    by its name" is not done by the tool that sets the playing style of our own team by its name."""
     from nightskill.agents.research import generic_words, relevant, words
 
     ignore = generic_words(app.get("targets") or tasks, app.get("title") or app.get("name") or "")
@@ -1559,6 +1566,11 @@ def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec
     tools = list(tools)
     ships, lost = [about(t) for t in tools], [about(t) for t in failed]
     reading = {s for s in ships if only_reads(s[0], app)}
+    acting = {s for s in ships if first_word(s[0], app) in ACTS}
+    every = app.get("targets") or tasks
+
+    def share(task: str, tool: tuple[str, str]) -> float:
+        return fits(task, tool) / max(1, len(words(task)))
     named = {w for name, _ in ships for w in words(name)}
 
     def fits(task: str, tool: tuple[str, str]) -> int:
@@ -1566,7 +1578,10 @@ def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec
 
     def missing(task: str) -> bool:
         # "play the next week and read the result of our match" is not done by a tool that reads the next match.
-        does = [t for t in ships if t not in reading] if words_of(task)[:1] and words_of(task)[0] in ACTS else ships
+        verb = (words_of(task) or [""])[0]
+        does = [t for t in ships if t not in (reading if verb in ACTS else acting if strict and verb in READS else ())]
+        if strict:
+            does = [t for t in does if share(task, t) >= max(share(other, t) for other in {*every, task})]
         if not any(relevant(" ".join(t), [task], strong=True, ignore=ignore) for t in does):
             return True
         best = max(fits(task, t) for t in does)

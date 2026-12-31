@@ -3250,3 +3250,16 @@ def test_the_button_that_opens_a_menu_does_not_tell_which_entry_was_chosen():
     spec.params = [S.Param(name="layout", type="string", description="d")]
     assert S.fix_reads(spec) is None
     assert [st.name for st in spec.steps] == ["Layout", "{layout}", None] and spec.steps[-1].source == "texts" and spec.tests[0].drawn
+
+
+def test_a_near_tool_does_not_hide_a_task_nobody_built_a_tool_for() -> None:
+    from nightskill.generation.pipeline import without_tool
+
+    boost, style = "set the boost of our own team by its name: On or Off", "set the playing style of our own team by its name: Defend or Attack"
+    market, put = "read the transfer list", "put a player of ours on the transfer list by name"
+    app = {"name": "game", "title": "Game", "targets": [boost, style, market, put]}
+    tools = [{"name": "game_set_playing_style", "description": "Sets the playing style of our own team by its name."},
+             {"name": "game_put_on_transfer_list", "description": "Puts a player of ours on the transfer list by name."}]
+    assert without_tool(app["targets"], app, tools, strict=True) == [boost, market]
+    tools += [{"name": "game_set_boost", "description": "Sets the boost of our own team."}, {"name": "game_read_transfer_list", "description": "Reads the transfer list."}]
+    assert without_tool(app["targets"], app, tools, strict=True) == []
