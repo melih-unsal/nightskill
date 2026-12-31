@@ -1452,6 +1452,10 @@ class LinuxAtspiDriver(UIDriver):
                 return ActionResult(ok=False, error="element not found in the current screen")
             if why := account_refusal(self, action, el):
                 return ActionResult(ok=False, error=why, target=el)
+            if action.kind in ("click", "double_click", "focus", "select", "type", "drag"):
+                el, acc = self._out_of_menu(el, acc)
+                if el is None:
+                    return ActionResult(ok=False, error="element not found in the current screen: it was gone once the open menu closed")
             point = el.center
             if action.kind == "select" and action.text and el.role == "combo box" and _pick_option(acc, action.text):
                 time.sleep(0.3)  # the app takes the option as if it was clicked (a Java combo's are labels in a list)
@@ -1740,6 +1744,31 @@ class LinuxAtspiDriver(UIDriver):
             until = time.monotonic() + 0.5
             while time.monotonic() < until and _Popups(shown.wm_class, shown.types).rects():
                 time.sleep(0.02)
+
+    def _out_of_menu(self, el: Element, acc: Any) -> tuple[Element | None, Any]:
+        """The control to act on, with every open menu it is not in closed. While a menu is open the toolkit takes a click
+        anywhere else as "close the menu" and nothing more: the tab a learner clicked in Bygfoot never came forward, and it
+        noted that clicks on the rows of that tab do nothing."""
+        if el.role in MENU_ITEM_ROLES:
+            return el, acc
+        for _ in range(4):
+            shown = [(e, a) for e, a in self._last if e.role in MENU_ITEM_ROLES and e.path]
+            covers = [(e, a) for e, a in shown if (top := _menu_top(e.path, a)) is not None and not (
+                el.path == top or el.path.startswith(top + "."))]
+            names = {(e.path, e.name) for e, _ in covers}
+            if not names or names == self.__dict__.get("_fixed_items"):
+                return el, acc
+            xdotool("key", "--clearmodifiers", "Escape")
+            time.sleep(0.25)
+            self._snapshot_sync()
+            same = [(e, a) for e, a in self._last if e.role == el.role and e.name == el.name]
+            found = next(((e, a) for e, a in same if e.path == el.path), same[0] if len(same) == 1 else None)
+            if found is None:
+                return None, None
+            el, acc = found
+            if names <= {(e.path, e.name) for e, _ in self._last}:  # entries that are always there: no menu to close
+                self._fixed_items = names
+        return el, acc
 
     def _take_focus(self, el: Element, acc: Any) -> bool:
         """Clicks a field and waits until it has the keyboard. False when the field typed in before keeps it: the text would
@@ -2455,6 +2484,24 @@ def _single_line(acc: Any) -> bool:
         return bool(acc.getState().contains(pyatspi.STATE_SINGLE_LINE))
     except Exception:  # noqa: BLE001
         return False
+
+
+def _menu_top(path: str, item: Any) -> str | None:
+    """The path of the outermost menu a shown menu item is in, None for an entry that is not in one (a menu bar can hold
+    an entry without a menu of its own, which is always shown)."""
+    top, acc = None, item
+    while "." in path:
+        try:
+            acc = acc.parent
+            role = acc.getRoleName() if acc is not None else ""
+        except Exception:  # noqa: BLE001 - it closed
+            break
+        path = path.rsplit(".", 1)[0]
+        if role in ("menu", "popup menu"):
+            top = path
+        elif role not in MENU_ITEM_ROLES:
+            break
+    return top
 
 
 def _has_focus(acc: Any) -> bool:
