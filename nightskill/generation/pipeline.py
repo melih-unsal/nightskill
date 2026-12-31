@@ -1051,10 +1051,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
                 rejected = {n: still.get(n, r) for n, r in rejected.items() if n not in {f.name for f in fixed}}
 
-    if rejected and app.get("focused") and not only:
-        # A task the user asked for whose tool failed the checks twice is not given up: one more look, another way.
-        lost = without_tool(app["targets"], app, [*kept.values(), *candidates], [t for t in specs if t.name in rejected])
-        if lost:
+    if app.get("focused") and not only:
+        # A task the user asked for whose tool failed the checks twice is not given up: one more look, another way. The
+        # same for tasks no answer built a tool for: an answer holds six tools, and somebody may ask for fifteen tasks.
+        for _ in range(1 + len(app["targets"]) // CODEGEN_BATCH):
+            lost = without_tool(app["targets"], app, [*kept.values(), *candidates], [t for t in specs if t.name in rejected])
+            if not lost:
+                break
             await emit(run_id, "generation", {"phase": "codegen_missing", "capabilities": lost})
             built = {**kept, **{t.name: t for t in candidates}}
             extra = await codegen([], "\n".join(f"- {n}: {r}" for n, r in rejected.items()),
