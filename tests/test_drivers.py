@@ -673,6 +673,25 @@ def test_a_window_behind_the_main_one_comes_forward_before_a_click_in_it(monkeyp
     assert "windowactivate" not in asked
 
 
+def test_a_window_that_cannot_come_forward_is_not_waited_for(monkeypatch) -> None:
+    """The window behind a file dialog: xdotool waited 10 s for it, and the question that came meanwhile was missed."""
+    from nightskill.drivers import atspi
+
+    now, asked = [0.0], []
+
+    def xdotool(*args: str) -> str:
+        asked.append(args)
+        return {"search": "11\n12", "getwindowname": {"11": "Vault", "12": "Save"}.get(args[-1], ""), "getactivewindow": "12"}.get(args[0], "")
+
+    monkeypatch.setattr(atspi, "xdotool", xdotool)
+    monkeypatch.setattr(atspi.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    monkeypatch.setattr(atspi.time, "monotonic", lambda: now[0])
+    d = atspi.LinuxAtspiDriver()
+    d.app = {"name": "vault", "wm_class": "vault"}
+    d._to_front("Vault")
+    assert ("windowactivate", "11") in asked and now[0] < 1.0
+
+
 def test_a_question_that_blocks_the_app_comes_forward_when_another_window_covers_it(monkeypatch) -> None:
     import sys
     import types

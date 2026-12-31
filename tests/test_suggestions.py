@@ -86,3 +86,22 @@ def test_text_goes_only_where_the_keyboard_is(desk, moves_at, typed_in, taken, c
 
     desk._click = click
     assert desk._take_focus(Element(id="e1", role="text", name="Category"), "category") is taken and len(did) == clicks
+
+
+def test_the_list_of_a_qt_app_is_seen_though_it_calls_itself_a_normal_window(monkeypatch) -> None:
+    """Qt 5's list of file names. Saving over a file only closed the list, and the dialog stayed open."""
+    import subprocess
+
+    windows = {"1": ("_NORMAL", "no", "Position: 0,0\nGeometry: 800x600"), "2": ("_NORMAL", "yes", "Position: 424,554\nGeometry: 408x23"),
+               "3": ("_TOOLTIP, _NET_WM_WINDOW_TYPE_NORMAL", "yes", "Position: 10,10\nGeometry: 90x20")}
+
+    def run(cmd, timeout=10.0, check=False):  # noqa: ANN001, ANN202, ARG001
+        kind, unmanaged, _ = windows[cmd[2]]
+        return subprocess.CompletedProcess(cmd, 0, f"= _NET_WM_WINDOW_TYPE{kind}" if cmd[0] == "xprop" else
+                                           f"Override Redirect State: {unmanaged}", "")
+
+    monkeypatch.setattr(A, "xdotool", lambda *a: " ".join(windows) if a[0] == "search" else windows[a[-1]][2])
+    monkeypatch.setattr(A, "_run", run)
+    monkeypatch.setattr(A.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert A._Popups("vault", A._Popups.LIST_TYPES).rects() == [(424, 554, 408, 23)]
+    assert A._Popups("vault").rects() == []  # no menu
