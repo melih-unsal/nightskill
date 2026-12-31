@@ -1,0 +1,26 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "bygfoot_make_transfer_offer",
+        "bygfoot_offer_new_contract",
+        "bygfoot_play_week",
+        "bygfoot_put_on_transfer_list",
+        "bygfoot_read_finances",
+        "bygfoot_read_fixtures",
+        "bygfoot_read_league_table",
+        "bygfoot_read_next_opponent",
+        "bygfoot_read_squad",
+        "bygfoot_read_transfer_list",
+        "bygfoot_rearrange_team",
+        "bygfoot_remove_from_transfer_list",
+        "bygfoot_set_boost",
+        "bygfoot_set_formation",
+        "bygfoot_set_playing_style",
+        "bygfoot_swap_players"
+      ],
+      "at": "2026-12-31"
+    }
+  ]
+}

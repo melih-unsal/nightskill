@@ -56,6 +56,9 @@ outputs/*
 !outputs/inkscape/
 !outputs/obs/
 !outputs/audacity/
+!outputs/bygfoot/
+!outputs/typora/
+!outputs/pdf-studio-viewer/
 
 # Editors and OS
 .vscode/

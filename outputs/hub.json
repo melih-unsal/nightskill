@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-31T07:16:24+00:00",
+  "generated": "2026-12-31T08:51:04+00:00",
   "apps": [
     {
       "name": "abiword",
@@ -80,7 +80,7 @@
         "badge.json": "8614f9dbeaf665cd9bbc82c5b07d5d51995264766da9f3563faef0c011c4ca87",
         "badge.svg": "df4a79c2548441fe29910a80a06e507ba27ae8850b065d36dacb34477dcb33dd",
         "contributors.json": "66ad887dc17643af3c3a547eea420027a084963058a1ff4b482744c76fd50980",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "350f8b6f8a7d97ed268213533b0e3be7b09c70befabc02c32d2a19972b4b02eb",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -205,7 +205,7 @@
         "badge.json": "52a60e9d07aa776ce5faf937af8e204dde47bdce95d11dd12e74742597bd090d",
         "badge.svg": "a146e578c314867131ce96c174e62ccbcf5c1b3807e0be0d4c3033c90e868e03",
         "contributors.json": "c0aee7b692845427fd878c078218c4d8aec6c783fcca5d60db5ad99d026d5931",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "4688abd438cc6a3940e949c90db1075213378a3d59b2fe5410ee7ff8fd023e26",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -287,7 +287,7 @@
         "badge.json": "df740c45799683224a63eddfa94373cb0be784a748a19b93aa03dfe18b8017ab",
         "badge.svg": "ced590bb4fcdb896bd2ad1977e6ecd7d829914a8bd1dfe218043e79b7d4cae68",
         "contributors.json": "f33659007614497ba562b60ffb7e099c164ce0dfda8fe3971d3db8fd502d65b7",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "04575ee64afc59ebd52d3cf7d7a3b27d7b707b75f85c601e9c4f6d185b49d386",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -298,6 +298,198 @@
         "skills/audacity-generate-sine-tone/SKILL.md": "c35887bb42bf6333f777ee9bf4dcc86a15987e56a52266c455f29adaff4b8b5f",
         "skills/audacity-generate-white-noise/SKILL.md": "850ee2b8fe043ac2c7724fa8689f38a7582b6fd10162faa182118a7288e9b8b8",
         "skills/audacity-normalize/SKILL.md": "4eef87ef3b3ea739b940f694ea1b35b481a0352f40bb7c3e02ab74ff8e5e71db"
+      }
+    },
+    {
+      "name": "bygfoot",
+      "title": "Bygfoot Football Manager",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "if [ -e /opt/bygfoot/start.sqlite ]; then mkdir -p \"$HOME/.bygfoot/saves\"; cd \"$HOME/.bygfoot/saves\"; cp /opt/bygfoot/start.sqlite start.sqlite; ln -sf start.sqlite last_save.sqlite; printf '%s' \"$PWD/start.sqlite\" > last_save; /opt/bygfoot/bin/bygfoot -l; else /opt/bygfoot/bin/bygfoot; fi",
+      "about": "Learn to manage a football club for a season, in the saved game that is already open: read the league table, the squad, the finances, the next opponent and the transfer list, change the line-up, the formation, the playing style and the boost, buy and sell players, and play the next week. Never start",
+      "tools": [
+        {
+          "name": "bygfoot_read_finances",
+          "description": "Opens the club finances (FinStad > Show finances) and returns the income and expenses table as text.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_read_fixtures",
+          "description": "Opens this week's fixtures (Figures > Fixtures (week)) and returns the fixtures and results shown for the current week and round, so use it to read the next match and results so far.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_read_league_table",
+          "description": "Opens the league table from the Figures menu and returns every team's rank, team, played, won, drawn, lost, goals and points.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_read_next_opponent",
+          "description": "Reads our next opponent from the 'Your next opponent' panel of the squad screen, and returns that panel's text.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_read_squad",
+          "description": "Reads every player of our squad on the Player list 2 tab: number, name, position, skill, status, age, value, wage and contract.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_swap_players",
+          "description": "Swaps two players of our squad by their names, for example a first-eleven player with a substitute. Returns the squad rows after the swap; call bygfoot_read_squad to see the full squad first.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_read_transfer_list",
+          "description": "Opens the transfer list and returns every player on it with position, skill, age, team and league, so use it to see who is for sale before making an offer with bygfoot_make_transfer_offer.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_put_on_transfer_list",
+          "description": "Puts one of our players on the transfer list by name. Returns the squad rows after the change.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_rearrange_team",
+          "description": "Lets the game rearrange our team's players into its best lineup, changing the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_set_formation",
+          "description": "Sets the formation of our own team by its number, such as 442, 433 or 532 (the digits must sum to 10). Returns the squad list, where each player's CPos shows the position the new formation gives.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_set_playing_style",
+          "description": "Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the style the team table shows afterwards.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_play_week",
+          "description": "Plays the next week of the season by pressing Begin a new week and returns the Manager message and the week's result.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_make_transfer_offer",
+          "description": "Makes a transfer offer for a player on the transfer list, with the given fee and wage, and confirms it. Returns the Manager message the game shows after the offer.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_remove_from_transfer_list",
+          "description": "Takes one of our players off the transfer list by name, so he is no longer for sale. Returns the transfer list after the change; call bygfoot_read_transfer_list to see the list again.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_offer_new_contract",
+          "description": "Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer, which names the player the offer was made for.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "bygfoot_set_boost",
+          "description": "Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the chosen boost is set.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 16
+        }
+      ],
+      "cost_usd": 0.4588,
+      "screens": 41,
+      "actions": 119,
+      "run_id": "bygfoot-12310509-0397",
+      "learned_at": "2026-12-31",
+      "verified_at": "2026-12-31",
+      "files": [
+        "app_graph.json",
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_bygfoot_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/bygfoot-make-transfer-offer/SKILL.md",
+        "skills/bygfoot-offer-new-contract/SKILL.md",
+        "skills/bygfoot-play-week/SKILL.md",
+        "skills/bygfoot-put-on-transfer-list/SKILL.md",
+        "skills/bygfoot-read-finances/SKILL.md",
+        "skills/bygfoot-read-fixtures/SKILL.md",
+        "skills/bygfoot-read-league-table/SKILL.md",
+        "skills/bygfoot-read-next-opponent/SKILL.md",
+        "skills/bygfoot-read-squad/SKILL.md",
+        "skills/bygfoot-read-transfer-list/SKILL.md",
+        "skills/bygfoot-rearrange-team/SKILL.md",
+        "skills/bygfoot-remove-from-transfer-list/SKILL.md",
+        "skills/bygfoot-set-boost/SKILL.md",
+        "skills/bygfoot-set-formation/SKILL.md",
+        "skills/bygfoot-set-playing-style/SKILL.md",
+        "skills/bygfoot-swap-players/SKILL.md"
+      ],
+      "sha256": {
+        "app_graph.json": "ced3ca1885a23d981a183efe533ec54949b2138f78574c1bbc2a841944074172",
+        "badge.json": "52ce9b2b489d37687b6e2fa62b06f125163bc0e299bf8697bedc3e37ec66cfc9",
+        "badge.svg": "14912a42f1953ba24405f0f67fd41e68e5e4cf2270043ae45e2c1bfc5691e94f",
+        "contributors.json": "69edd1c61bd454477e71d9242906b1ab8da6728a79e3d95a65530b9ee7368528",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "33123a8f65a4f3f8ca2cd42057a24ef071e9b899ec02d828aa7ff01befe9a907",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_bygfoot_tools.py": "8cff3ef017fb098c48bbb53de28f6023401b60dbd1ba2d629e4f62498f147ff8",
+        "mcp_server/tool_specs.json": "7e3afa079798de57045ed578115f056e97ead7b056b011457dca9d5f12af5bb5",
+        "report.md": "d2e8122be635c3f1f31d39fd810bd33e3b03424beb8b9ff0e3e9c2b1e9562448",
+        "skills/bygfoot-make-transfer-offer/SKILL.md": "264ffdfc69c594691a72b26b22ee1830460ad8ada538dc5ae98339d6e78700c3",
+        "skills/bygfoot-offer-new-contract/SKILL.md": "2eb19733f77e6f0b604b9f5d58c3ba7e020fd0c55d155a88bfca82db9fc90678",
+        "skills/bygfoot-play-week/SKILL.md": "ce1c0298548ae2fa6166ec43b154aeada2fcb55eb79be368012b79f972ea92c4",
+        "skills/bygfoot-put-on-transfer-list/SKILL.md": "e615ab30a307eae8bb634b9e9e0023b2b6aff64d49ea08fff80a5d39a00a669e",
+        "skills/bygfoot-read-finances/SKILL.md": "b7de168c87842c49ab278e9b296850577b99d7cfb70fa854cbeabd3118487d75",
+        "skills/bygfoot-read-fixtures/SKILL.md": "5b9e6a313ed731dfb7c5d9d52818a6496655fea6e263fb5b0d508ff469aac605",
+        "skills/bygfoot-read-league-table/SKILL.md": "f74e893def235942ed79ae6b27bcb0a7719fd0b386e1a4f31c7dce26a49c48d0",
+        "skills/bygfoot-read-next-opponent/SKILL.md": "691ead8a1682aeedb809f173218c9913d98880cca8a27addb1dbf47b979b6d51",
+        "skills/bygfoot-read-squad/SKILL.md": "8077f8076f934b87416583ddbd2d12624ec250ab47cb1e32c7f669d1d86ab724",
+        "skills/bygfoot-read-transfer-list/SKILL.md": "92b2a55dc5e1da33306dbda137c0f2a78b74f16dbb9eddb2a74002aa0d43d4e5",
+        "skills/bygfoot-rearrange-team/SKILL.md": "baa498df9b1207cb97ecdfbc6bd05a816bd753f5e7ed16512a34b5744e99760a",
+        "skills/bygfoot-remove-from-transfer-list/SKILL.md": "8ede46c8d20bffd3e20491427cc5aaa6678a67da635c427beee61917648ce222",
+        "skills/bygfoot-set-boost/SKILL.md": "9b3d833106cd9668c8e1ffeaee5884fd4a9fff9e8ee85bfffa0ceda5c8150301",
+        "skills/bygfoot-set-formation/SKILL.md": "a4b5e9570731a9bf56f58bdb48f6b48bb679c3d70ebf2bf10c13441a358627c2",
+        "skills/bygfoot-set-playing-style/SKILL.md": "74fa366dc4330637f7495f7767f401ea4862f56186c29e1a055d8fe32b0f9da7",
+        "skills/bygfoot-swap-players/SKILL.md": "146db5a346d0837095a545860de13eda63a82e1326f2c4bb5276998dc09a0a2e"
       }
     },
     {
@@ -435,7 +627,7 @@
         "badge.json": "8348acf17515962df5b302d250081671e2b641a282b37df5ea73dcafaab447f8",
         "badge.svg": "2c39d014f37fbf6f06dedfb50614ce63ac20821744898392877c0d4c38f816be",
         "contributors.json": "ce4d5aa07d19fb99facbe70eaee6f0ae35ae6fe6efb1308d554748b8b654288a",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "19fa0465428296b325a6e3627e0234fc40bb0743f43b4c2b5878aac680320820",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -591,7 +783,7 @@
         "badge.json": "8348acf17515962df5b302d250081671e2b641a282b37df5ea73dcafaab447f8",
         "badge.svg": "2c39d014f37fbf6f06dedfb50614ce63ac20821744898392877c0d4c38f816be",
         "contributors.json": "1665720b49051e87372aab55e41a6bb3eb18992362bed92fad8b681f538f57ad",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "1ff3fa74dcd281682566cd8bf37189c63710fc5f99dc6c93ba857e2daf5652fa",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -675,7 +867,7 @@
         "badge.json": "cd1e973cb97fe62becd187e37b7e63cdd6ece4ad3eaa0a49ca2024125ca85499",
         "badge.svg": "c495096e9c4064929559d3205a580beab7ada537a2e564ca609d5a7a6da71178",
         "contributors.json": "8226c468ceb27e6c04e4cc3811dd64a12d5fdf79fe7af0e385e9e9ff2c6dc5bd",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "0450711ecde6efeb6d8b4487c4d208f249ab1fc7775dfe56784dd77e4777cdd1",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -1806,7 +1998,7 @@
         "badge.json": "e1887924cd1cf415c6da2b544bc5eaf84d28811be8f2f73d24e1687a6236bb8c",
         "badge.svg": "708f4c31b3b75c2103012e2b1c6a976e870da7c4f797c83095e859338821abef",
         "contributors.json": "2b83395aa55c77bc76ff4b0af81db6a3ea315368651e09163d1ee5b27730eec4",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "f406ca7950f030791de3d678e6d561be722f2fdc040f6981c12bf6ddb78544a0",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2013,7 +2205,7 @@
         "badge.json": "cd1e973cb97fe62becd187e37b7e63cdd6ece4ad3eaa0a49ca2024125ca85499",
         "badge.svg": "c495096e9c4064929559d3205a580beab7ada537a2e564ca609d5a7a6da71178",
         "contributors.json": "4749b25ab09d1ca2466404e449cd7f4e619710f318c9d8a4b0e3fde6620a51d2",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "2ca5388f7341a5714c019dd7f8bdb61433b93fb12d1220cdbaae3341e874038b",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2176,7 +2368,7 @@
         "badge.json": "983d720828caf0c5920135342906ea8025d1316fee86ef28f917ef8172ba0e1b",
         "badge.svg": "1cad3532db82807aa6b0ef6b18db5bafa1e884e13d14f42ffa6cdec857a51daf",
         "contributors.json": "7ff29ef78c62a67d7f2f07d0a170fcc42158583e60493b0a95a0ef6c9eebef1c",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "75e9c91113dfa84d89e46a21acb56f9bbf5ef21fe9fa12147ae874577a0ec02c",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2311,7 +2503,7 @@
         "badge.json": "6117eb223dbfd27de2982ae527cf2375419973965aa65b3e8087f28712e2084b",
         "badge.svg": "fa967ac7e9b893383daf9d61c6e1ffb0e28534cdf57bbca1fdc0937d36dc5b2a",
         "contributors.json": "67840d18130ad36eeb18568e179756d2ee5353f44463b29d0a154786e60a38b5",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "2af45589d4339c66679c89566febfcb39a8265bb57b3c5128eda60d59a0c7475",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2471,7 +2663,7 @@
         "badge.json": "92020a5f323cc03d4ea9539e478e88d363386d7a6ef37fc35c49fa9a92c79470",
         "badge.svg": "6014ad27e65bed79fdf468bafba3d7ce84a0cfe3b8ef3bcf54b8b810ad4321d8",
         "contributors.json": "25e66459b49428fc32a3bcbedcad905c0f091b000df25150a269f9f74ac244db",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "6a487cfd69c8747fcb1e58d0264884659e8fcf64c47f2b5043ca94e94a29c52b",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2573,7 +2765,7 @@
         "badge.json": "65412d184900238f898725a7db252c94a4c187daa7c733c95819191dd0ef43f6",
         "badge.svg": "27cf8c4a9b47290c6c4f667517c52eced6d9afc908cba0ace78db0647cad6d85",
         "contributors.json": "4bdd958ee7e8d0f8d22a24047543af3ee70cbdef29e3c4fdb91339fe5166a1c7",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "8788c764bed9bcb86a5d9cc9744dc86cc200bd6475b9c61586831d940f70f27d",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2883,7 +3075,7 @@
         "badge.json": "452560d2fe8bb9934a815eb87ef88fb5969e00530361d99539db60e03b797c55",
         "badge.svg": "4bb27d821eb790a9c582c05d9c0d00a9a82a013b4d802490e950fd9d5f09221d",
         "contributors.json": "ae437692b107e38a5d2aa31210ec63a42f83a9f35804665c65d070f55ee79642",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "62f93ac0a3ea2c875837fb5f861620244cace66f053dac8f25384b758a1ac49f",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -2996,7 +3188,7 @@
         "badge.json": "8614f9dbeaf665cd9bbc82c5b07d5d51995264766da9f3563faef0c011c4ca87",
         "badge.svg": "df4a79c2548441fe29910a80a06e507ba27ae8850b065d36dacb34477dcb33dd",
         "contributors.json": "f3f500cd118c1ef132521909db322676a91ab2030d06d65b03fe26b120635563",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "a6fbe8faa5d8f6d8461a0e3bf66133e2dac9ce0d70e22b0343754374bf3d206b",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3297,7 +3489,7 @@
         "badge.json": "80596e3df5f5670f7c3b75df3018aa183befba8ee777a9893827a4cfe45a8e39",
         "badge.svg": "1580b5ab4eea8bdc6368c5a4398df8a1f4418d957a5a540d83e8b3b119fc52af",
         "contributors.json": "d13b2309a76da8bf1e68d93baf7225e4f46506b8fa2129e49cae4c7e99832a45",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "a55206830f90d9bbc238ddceebed64c6b0f30ac0f7945caf12bb1731a1282402",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3424,7 +3616,7 @@
         "badge.json": "65412d184900238f898725a7db252c94a4c187daa7c733c95819191dd0ef43f6",
         "badge.svg": "27cf8c4a9b47290c6c4f667517c52eced6d9afc908cba0ace78db0647cad6d85",
         "contributors.json": "58c33d7fcf5499196efc60c120b167e8a80bf3216c74b649dbd79763eb23ac76",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "8d45bedeb55d891b473b4a23fcc1b77921d329325ac2f8f040bb296e22c5f876",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3437,6 +3629,117 @@
         "skills/osticket-list-organizations/SKILL.md": "f5dd83c4d2dd18cb4cdcf4af026594545c620c31ca557dbef9e13091806ed42b",
         "skills/osticket-list-users/SKILL.md": "4856385146b4854cf01125e7b9186e65429eab3411617199acb6a250f2ab7771",
         "skills/osticket-search-tickets/SKILL.md": "41cf296894ca9778daf740ec1fd60f284e1f3b713b7f937cb29879d34ce5ca48"
+      }
+    },
+    {
+      "name": "pdf-studio-viewer",
+      "title": "PDF Studio Viewer",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "mkdir -p \"$HOME/Documents\"; cp -n /opt/pdfstudioviewer2024/invoice.pdf \"$HOME/Documents/invoice.pdf\" 2>/dev/null; /opt/pdfstudioviewer2024/pdfstudioviewer2024 \"$HOME/Documents/invoice.pdf\"",
+      "about": "Learn the PDF viewer on the document it opens with (~/Documents/invoice.pdf, three pages): going to a page, zooming, rotating the view, finding a text and reading how often it is there, and reading the properties of the document. Never open the web pages, the registration or the update windows.",
+      "tools": [
+        {
+          "name": "pdf_studio_viewer_search_text",
+          "description": "Finds a word or phrase in the open PDF using Advanced Search and returns the number of occurrences found. Returns the occurrence count text, such as '1 Text Occurrence'.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "pdf_studio_viewer_read_page_size",
+          "description": "Reads the page size of the open PDF as shown in the viewer's status bar, such as 8.26 x 11.69 in. Returns the size text; call pdf_studio_viewer_open_pdf first when the document is not the one open.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "pdf_studio_viewer_set_zoom",
+          "description": "Sets the zoom of the open document to a given percentage. Returns the zoom value now shown in the Zoom To field.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "pdf_studio_viewer_read_document_properties",
+          "description": "Opens File > Properties for the open document, reads its General tab fields, and closes the dialog again.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "pdf_studio_viewer_rotate_right",
+          "description": "Rotates the view of the open page clockwise, one click per call. Returns the zoom value now shown in the Zoom To field.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "pdf_studio_viewer_go_to_page",
+          "description": "Moves the view of the open PDF to the given page by typing its number into the Page Number field. Returns the page counter text, such as '2 of 3', so the agent can confirm which page is shown.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "pdf_studio_viewer_set_page_layout",
+          "description": "Sets the page layout of the open PDF (Single, Single Continuous, Facing, Facing Continuous, Cover, Cover Continuous) through the Layout menu. Returns 'checked' when the chosen layout is the one now set in the menu.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 7
+        }
+      ],
+      "cost_usd": 0.386,
+      "screens": 28,
+      "actions": 117,
+      "run_id": "pdf-studio-v-12310509-9140",
+      "learned_at": "2026-12-31",
+      "verified_at": "2026-12-31",
+      "files": [
+        "app_graph.json",
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_pdf_studio_viewer_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/pdf-studio-viewer-go-to-page/SKILL.md",
+        "skills/pdf-studio-viewer-read-document-properties/SKILL.md",
+        "skills/pdf-studio-viewer-read-page-size/SKILL.md",
+        "skills/pdf-studio-viewer-rotate-right/SKILL.md",
+        "skills/pdf-studio-viewer-search-text/SKILL.md",
+        "skills/pdf-studio-viewer-set-page-layout/SKILL.md",
+        "skills/pdf-studio-viewer-set-zoom/SKILL.md"
+      ],
+      "sha256": {
+        "app_graph.json": "d74657c4253e2d67892448b7471c9769ac2820068b758f16eaca6892c94dc81d",
+        "badge.json": "fe57b52379259c82ca28c4bfb9d6fb92ff216fec115480e55537743f08671792",
+        "badge.svg": "9c10ae5fcd26e31661d8bf6d4e30464603950878625bf34f8980a93f34e54010",
+        "contributors.json": "19614a54c1999b65cb87c8bf93547cbe6b0186a4e82eb1eaa397b3c1320ffd98",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "5d03a16bbf894dd0d8af84ced32fa3dbd68096ed9a5503956e7c7306771867cb",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_pdf_studio_viewer_tools.py": "1b51c68da8914908bbf5be0c47ce978179f3db5f77734cd6226b9fc2a90ccf83",
+        "mcp_server/tool_specs.json": "3092d90dd698fa104df554195094db76c585ad0af057bb749c5a292bd7cfa460",
+        "report.md": "77551a84ba164a8844abe3ed3fd78aeaaaa2f1abe56e49aaa6849698ad8f56b9",
+        "skills/pdf-studio-viewer-go-to-page/SKILL.md": "63c1f67cc87f407413a4fcfbf4f73c0927ae873fee8579c47594c790b1508258",
+        "skills/pdf-studio-viewer-read-document-properties/SKILL.md": "45ff3d2e38fbe4ca157ce555083cbd787fa62f5bef328694cb6968e33366eb75",
+        "skills/pdf-studio-viewer-read-page-size/SKILL.md": "1de70cf1e037ffaf8d2407bded81ff37091f7fa40b13b0cec9d58629b8e845a2",
+        "skills/pdf-studio-viewer-rotate-right/SKILL.md": "ab436d200ec33b8dad5cd4317a0fe206424040b2cd060e038414e32a3070a3b8",
+        "skills/pdf-studio-viewer-search-text/SKILL.md": "cfaf7c8d86bc56062cc5586d5e7744f40328da81c579a70d39f8627d1411585f",
+        "skills/pdf-studio-viewer-set-page-layout/SKILL.md": "8223e12bc2caf3986aa86eaa97192a95b6efe0daf9cd83b10fa818c7eb54e608",
+        "skills/pdf-studio-viewer-set-zoom/SKILL.md": "b19d0cef1a9488c0be1cce9dced9bd45ab32d39f7239561a791af07d40eee8de"
       }
     },
     {
@@ -3502,7 +3805,7 @@
         "badge.json": "cd1e973cb97fe62becd187e37b7e63cdd6ece4ad3eaa0a49ca2024125ca85499",
         "badge.svg": "c495096e9c4064929559d3205a580beab7ada537a2e564ca609d5a7a6da71178",
         "contributors.json": "dad1d66244dd5655e0cc4d395294373b1969bd72778dc86365577bdb4e686f90",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "c9ad6830adb53b345f2e5ca96ce345e67d298009b4f53b91a990099d9e3eb41e",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3713,7 +4016,7 @@
         "badge.json": "5bfeba781c8ba7daa2ee282c719c655395bd9c0399c8dc8bcbc6668bf0dfea24",
         "badge.svg": "78e6d610a4d176a41f1c0c747ea8c7eb4d726b3609dbc78d2f590124e723a10b",
         "contributors.json": "30f8ff770838c5e51826f6c251cfbd8ed2eea5d70395ca9691454f0c6d6ea3c8",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "39c02b47706d0f02db71cb9995310d3df739c269668595a4aedaae75f388c791",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3845,7 +4148,7 @@
         "badge.json": "f4e34b1b86d51e36cc1d2257fefedd7689902abe7a203820a07d4b24224f1878",
         "badge.svg": "ab710a2d08fd8766a0e4ad53ae40788b878a584d2d35758bc6db5303be7160e2",
         "contributors.json": "5084a2bfd159817684e64f042dc972347425f9cd94efb6fc24833ad7b2d59917",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "15414b41e1870e1b019b82fdc86a19a984f0e08dd2788794417586765b80ef41",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3949,7 +4252,7 @@
         "badge.json": "65412d184900238f898725a7db252c94a4c187daa7c733c95819191dd0ef43f6",
         "badge.svg": "27cf8c4a9b47290c6c4f667517c52eced6d9afc908cba0ace78db0647cad6d85",
         "contributors.json": "f98d027357250f172973559dfbf6c786c0b60c93876a58f4b5b49fcfcdc30853",
-        "mcp_server/ns_runtime.py": "8ecdc55cfa27387fa689abba8f7ca1a19b03683704914b6cdf166c798752740f",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
         "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
         "mcp_server/server.py": "b99e0cc8ac6e78b5983242b0cf3269fdd3fa6aef76facc5e08de5b2da98a322a",
         "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
@@ -3962,6 +4265,135 @@
         "skills/todo-mark-done/SKILL.md": "9b78ad771b31d163bb64193ca6d57d11a856f4437c0d1679ce8abbe9e8636fe9",
         "skills/todo-show-active/SKILL.md": "43e61913a1ef111335a15593194637b5c257ddc809c9d0801ad17b63d345f6ba",
         "skills/todo-show-completed/SKILL.md": "0fcdb2a2f5d819c52a2b811ecb199e1337b5135ad182d0d2e2dcee77d5bf1345"
+      }
+    },
+    {
+      "name": "typora",
+      "title": "Typora",
+      "kind": "desktop",
+      "platform": "linux",
+      "launch": "mkdir -p \"$HOME/Documents\"; [ -e \"$HOME/Documents/notes.md\" ] || printf '%s\\n' '# Release notes' '' 'Version 1.5 is out.' '' '## Fixes' '' '- Login works again' '- Faster search' > \"$HOME/Documents/notes.md\"; typora --force-renderer-accessibility \"$HOME/Documents/notes.md\"",
+      "about": "Learn the Markdown editor on the short document it opens with (~/Documents/notes.md): reading the document, replacing text, writing a paragraph, headings, tables, the word count, themes and the outline. Never touch the license, the purchase or the update windows.",
+      "tools": [
+        {
+          "name": "typora_read_document",
+          "description": "Reads the text of the open Typora document. Returns the visible text of the editor.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "typora_append_paragraph",
+          "description": "Adds a paragraph with the given text at the end of the open document. Returns the document text with the new paragraph.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "typora_add_table",
+          "description": "Inserts a table with the given number of rows and columns at the end of the open document. Returns the document text with the table cells.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "typora_switch_theme",
+          "description": "Switches Typora to the named theme. Call typora_list_themes first when the exact theme name is not known. Returns 'checked' when the theme is now the ticked one in the Themes menu.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "typora_set_heading",
+          "description": "Sets the paragraph at the cursor to a heading of the given level, from 1 to 6. Call it after typora_append_paragraph or on a paragraph the person named. Returns 'checked' when the chosen heading level is ticked in the Paragraph menu.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "typora_replace_text",
+          "description": "Replaces every occurrence of a text in the open document with another text, using the Find and Replace bar. Returns the document text after the replace, so the replaced words can be checked.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "typora_word_count",
+          "description": "Shows the word count of the open document in the word count popover and returns it. Returns the count with its label, for example '16 Words'.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "typora_list_themes",
+          "description": "Opens the Themes menu and lists the names of the installed Typora themes. Returns the theme names as text; pass one of them as theme to typora_switch_theme.",
+          "by": [
+            "melih-unsal"
+          ]
+        },
+        {
+          "name": "typora_show_outline",
+          "description": "Shows the outline sidebar of the open document, which lists its headings. Returns whether the outline is shown: checked or unchecked.",
+          "by": [
+            "melih-unsal"
+          ]
+        }
+      ],
+      "contributors": [
+        {
+          "github": "melih-unsal",
+          "tools": 9
+        }
+      ],
+      "cost_usd": 0.3621,
+      "screens": 20,
+      "actions": 102,
+      "run_id": "typora-12310324-3594",
+      "learned_at": "2026-12-31",
+      "verified_at": "2026-12-31",
+      "files": [
+        "app_graph.json",
+        "badge.json",
+        "badge.svg",
+        "contributors.json",
+        "mcp_server/ns_runtime.py",
+        "mcp_server/requirements.txt",
+        "mcp_server/server.py",
+        "mcp_server/tests/pytest.ini",
+        "mcp_server/tests/test_typora_tools.py",
+        "mcp_server/tool_specs.json",
+        "report.md",
+        "skills/typora-add-table/SKILL.md",
+        "skills/typora-append-paragraph/SKILL.md",
+        "skills/typora-list-themes/SKILL.md",
+        "skills/typora-read-document/SKILL.md",
+        "skills/typora-replace-text/SKILL.md",
+        "skills/typora-set-heading/SKILL.md",
+        "skills/typora-show-outline/SKILL.md",
+        "skills/typora-switch-theme/SKILL.md",
+        "skills/typora-word-count/SKILL.md"
+      ],
+      "sha256": {
+        "app_graph.json": "8299e7bed1d3785f218f5c5b167f73252d7a6df524d09f264c5bbcc9905c2cb6",
+        "badge.json": "52a60e9d07aa776ce5faf937af8e204dde47bdce95d11dd12e74742597bd090d",
+        "badge.svg": "a146e578c314867131ce96c174e62ccbcf5c1b3807e0be0d4c3033c90e868e03",
+        "contributors.json": "c2b29820f3d466e61d8e3034c834c2d7b5e4a73e8ed7206c53d35bef9438267d",
+        "mcp_server/ns_runtime.py": "e675274f06a453197269fd3996e5de59efb42f3b647bfdcae12a14e061496a7c",
+        "mcp_server/requirements.txt": "92ec64cdffd761d398228fee785a418c7bd39a1ab24e7e0b61457ebb9e57c30d",
+        "mcp_server/server.py": "5e0266ae0b072e5acea35ec5582147d140bd1fc0804f6f50c3f9b23d0a9ceafb",
+        "mcp_server/tests/pytest.ini": "cebdc9ab7501b884aefd675a8312e9c55e7d4c92d6fe930b72b5c60aa92edd44",
+        "mcp_server/tests/test_typora_tools.py": "ed6a8aa80d9a230cc6ab7c8fb10d5cb7293d9e875aa9f5f4d97432b14dda213b",
+        "mcp_server/tool_specs.json": "a8e25639322fcf9b87e012ba063e9888f8b31f1eaae94474cca0f94b14722c1c",
+        "report.md": "87c147db361a6471a6e7efaba241c64953b414e9af76f9905d5223186d9c5e64",
+        "skills/typora-add-table/SKILL.md": "e934554c5cc287805c936765381fe5957e4669a16b2626c9b92b0ecf426652d8",
+        "skills/typora-append-paragraph/SKILL.md": "fceade8df1e3af44b2149e3258312d3f26fc3352223adcaa42f0c02c0ed18cb5",
+        "skills/typora-list-themes/SKILL.md": "cfee03f355430772c9d451dba0b6f66ffd389932186dd260b99ced9225697c13",
+        "skills/typora-read-document/SKILL.md": "cae940597dd873c85688652d9d6855a9057206a439d383453b78f934718f6aa0",
+        "skills/typora-replace-text/SKILL.md": "752a9e2ee32538908919fc7038b66d517e1d4aaa71f7d556ae4a8cc774233594",
+        "skills/typora-set-heading/SKILL.md": "0fa68da73216a4247b06909b91094ae6bc9fc21e8137b4a7a4e202b29d1121dd",
+        "skills/typora-show-outline/SKILL.md": "5d37028a00a9109fd097869c730a9af3b96ca1d494a83ad7cbb487b953404c08",
+        "skills/typora-switch-theme/SKILL.md": "d0ce9eeb0935e6c19d81c5ee50fede3d6db39e5ee97b45a3526bc7e06d81b2e6",
+        "skills/typora-word-count/SKILL.md": "5bdea9cb0c73d2683516d6f48a1947113ecfda8d91d02eb8d5aa34f5d519fa41"
       }
     }
   ]

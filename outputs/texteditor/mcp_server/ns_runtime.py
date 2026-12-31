@@ -955,7 +955,10 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         # A list the app draws itself (a catalog of pictures) beside a table: its items are asked for, not the rows.
         if source == "items" and any((e.get("attrs") or {}).get("drawn") for e in snap.get("elements", [])):
             return _json(_items(snap))
-        records = _records(snap, (step.get("name") or "") if snap.get("platform") != "web" else "")
+        column = (step.get("name") or "") if snap.get("platform") != "web" else ""
+        records = _records(snap, column)
+        if column and records == []:  # its own table is there and empty: the rows beside it are another table's
+            return "[]"
         if not snap.get("tables") and (sheet := sheet_rows(snap)):  # its entries are the cells' addresses: no answer
             return _json(_with_headers(sheet))
         return _json(records if records or (records is not None and not _items(snap)) else _items(snap))
@@ -2118,20 +2121,22 @@ _WRONG_WORDS = re.compile(r"\b(error|failed|failure|couldn'?t|could not|cannot|c
 _NOT_AGAIN = re.compile(r"(don'?t|do not|never) (show|display|tell|remind)|show (this )?(again|at start)", re.I)
 
 
-def only_tells(window: str) -> bool:
-    """Whether a window that is still open only says something: its one button is Close, and it has nothing to fill in or
-    choose (the news after a match in Bygfoot). The tool is done and closes it. An OK alone may be an error's."""
+def only_tells(window: str) -> tuple[str, str] | None:
+    """The one button (role and name) of a window that only says something, else None: that button is Close, and there is
+    nothing to fill in or choose (the news after a match in Bygfoot). The tool is done and closes it. An OK alone may be an
+    error's."""
     try:
         snap = snapshot()
         controls, texts = [e for e in snap.get("elements", []) if e.get("window") == window], [str(t) for t in snap.get("texts") or []]
     except Exception:  # noqa: BLE001 - then it counts as one that waits
-        return False
-    buttons = [(e.get("name") or "").strip().lstrip("_").lower() for e in controls if "button" in e["role"]]
+        return None
+    pressed = [(e["role"], str(e.get("name") or "")) for e in controls if "button" in e["role"]]
+    buttons = [name.strip().lstrip("_").lower() for _, name in pressed]
     asks = [e for e in controls if e["role"] in (*_VALUE_ROLES, "check box", "checkbox", "radio button", "radio", "slider")
             and "editable" in (e.get("states") or ["editable"])]
     if set(buttons) == {"ok"} and asks and all("check" in e["role"] and _NOT_AGAIN.search(e.get("name") or "") for e in asks):
-        return not _WRONG_WORDS.search(" ".join([window, *texts]))  # an OK beside "Don't show again": an advertisement, a tip
-    return set(buttons) == {"close"} and not asks
+        return None if _WRONG_WORDS.search(" ".join([window, *texts])) else pressed[0]  # an OK beside "Don't show again": an advertisement, a tip
+    return pressed[0] if set(buttons) == {"close"} and not asks else None
 
 
 def is_a_document(window: str) -> bool:
@@ -2159,12 +2164,46 @@ def _said(window: str, spec: dict[str, Any]) -> str:
 _closed_by: dict[str, str] = {}
 
 
+# What the message boxes said that this call closed ("Ann's contract expires in 1 year."): its answer tells it.
+_told: list[str] = []
+
+
 def close_opened(before: tuple[list[str], str] | None) -> bool:
-    """Closes the windows a tool left open, so the next call starts from the window it expects: Escape, and for a window
-    that does not take it (a report, a list in a window of its own) the window's own close. Whether they are gone."""
+    """Closes the windows a tool left open, so the next call starts from the window it expects. An app may show several
+    after each other (Bygfoot: a box for each contract that ends, then the news), so it goes on while they change.
+    Whether they are gone."""
+    if left_open(before) is None:
+        return False
+    for _ in range(12):
+        was = _look() or {}
+        if tells := only_tells(str(was.get("window_title") or "")):
+            with contextlib.suppress(Exception):  # the keys below are tried next
+                _act({"kind": "click", "selector": {"role": tells[0], "name": tells[1]}})
+                time.sleep(0.4)
+        now = _look() or {}
+        if tells and (said := asked_in(was.get("texts") or [], now.get("texts") or [], 400)) and len(said) <= 200:
+            _told.append(said)
+        if left_open(before) is None:
+            _closed_by.setdefault(_bare(str(was.get("window_title") or "")), "Escape")
+            return True
+        if _screen_of(now) != _screen_of(was):
+            continue
+        if _close_with_keys(before):
+            return True
+        if _screen_of(_look() or {}) == _screen_of(was):
+            return False
+    return False
+
+
+def _screen_of(snap: dict[str, Any]) -> tuple[Any, ...]:
+    return tuple(snap.get("windows") or []), snap.get("window_title"), tuple(map(str, snap.get("texts") or []))
+
+
+def _close_with_keys(before: tuple[list[str], str] | None) -> bool:
+    """Escape, and for a window that does not take it (a report, a list in a window of its own) the window's own close."""
     window = left_open(before)
     if window is None:
-        return False
+        return True
     if known := _closed_by.get(_bare(window)):
         with contextlib.suppress(Exception):  # only a clean up
             _act({"kind": "key", "keys": known})
@@ -2180,6 +2219,13 @@ def close_opened(before: tuple[list[str], str] | None) -> bool:
             _closed_by[_bare(window)] = keys
             return True
     return False
+
+
+def asked_in(texts: list[Any], after: list[Any], most: int = 300) -> str:
+    """What a window said that is closed now: the texts that went away with it. An agent that hears "There are injured
+    players in your team. Continue?" can change the team; one that only hears of a window tries the same again."""
+    gone = [t for t in dict.fromkeys(" ".join(str(x).split()) for x in texts) if t and t not in {" ".join(str(x).split()) for x in after}]
+    return " ".join(t for t in gone if len(re.findall(r"[^\W\d_]{2,}", t)) >= 2)[:most]
 
 
 _CLOSES = re.compile(r"^_?(close|cancel|dismiss|done)$", re.I)
@@ -2355,7 +2401,8 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     # A dialog closes a moment after its last step: GIMP closes Export Image only once the file is written.
     deadline = time.monotonic() + WINDOW_WAIT
     window = waited = left_open(before)
-    if window and _bare(window) in _closed_by and not files and only_looked(spec) and not _said(window, spec) and close_opened(before):
+    if (window and _bare(window) in _closed_by and not files and not _said(window, spec) and (only_looked(spec) or only_tells(window))
+            and close_opened(before)):
         return False
     if window and (is_a_document(window) or spec.get("leaves_open") and sets_at_once(window)):
         return False
@@ -3363,8 +3410,11 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         params = full_paths(spec, {**defaults, **{k: v for k, v in params.items() if v is not None}})
         first = _just_seen() or _look()
         before = (list(first.get("windows") or []), first.get("window_title") or "") if first else None
+        if _trace is not None:  # what the app says before and after, for a test on another screen
+            _trace["said"] = [list((first or {}).get("texts") or []), []]
         files = files_to_write(spec, params)
         _replaces[:] = [p for p, was in files.items() if was is not None]
+        _told.clear()
         _files.clear()
         _files.update(files)
         desktop = tell and app.get("kind") != "web"
@@ -3376,8 +3426,12 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             out = _read(reads[-1], params)  # the window title now, not the dialog's that was closing
         if reads and reads[-1].get("source") == "texts" and app.get("kind") != "web":
             out = with_window(out)
+        if _told:
+            out = f"{out}\nThe app also said: {' '.join(dict.fromkeys(_told))[:1200]}"
         if files:
             out = f"{out}\n{saved_note(files)}"
+        if _trace is not None:
+            _trace["said"][1] = list((_look() or {}).get("texts") or [])
         if tell:
             # The look for a window left open was a moment ago, and nothing was done since: the same screen.
             _explanation = explain(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
@@ -3397,11 +3451,18 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         # The sandbox answered, the app did not do what the tool expects: the app may have changed.
         if _trace is not None:
             _trace["frozen"] = True  # the screen as the tool left it, not as the clean up below leaves it
+        asked = (_look() or {}).get("texts") or [] if left_open(before) else []
         closed = " The window it left open was cancelled." if close_opened(before) else ""
+        said = asked_in(asked, (_look() or {}).get("texts") or []) if closed else ""
+        if said and said[:60] not in str(exc):
+            closed = f" The window it left open said {said!r} and was cancelled."
         record_failure(app, spec, params, str(exc))
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         told = "" if _acted else _nothing_done(app)
-        raise ToolError(f"{exc}.{closed}{told}{self_repair(app, spec, str(exc))}") from exc
+        repair = self_repair(app, spec, str(exc))
+        if said.endswith("?") and " To relearn this tool" in repair:  # the app wants to know something first: no broken tool
+            repair = " Settle what it asks about, then call the tool again."
+        raise ToolError(f"{exc}.{closed}{told}{repair}") from exc
     except Exception as exc:  # the sandbox is down, a timeout: the audit log still says the call was tried
         audit(app, spec, params, verdict, False, str(exc), time.monotonic() - started)
         raise

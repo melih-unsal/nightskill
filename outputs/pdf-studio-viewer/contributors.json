@@ -1,0 +1,17 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "pdf_studio_viewer_go_to_page",
+        "pdf_studio_viewer_read_document_properties",
+        "pdf_studio_viewer_read_page_size",
+        "pdf_studio_viewer_rotate_right",
+        "pdf_studio_viewer_search_text",
+        "pdf_studio_viewer_set_page_layout",
+        "pdf_studio_viewer_set_zoom"
+      ],
+      "at": "2026-12-31"
+    }
+  ]
+}

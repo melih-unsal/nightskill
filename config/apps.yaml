@@ -154,6 +154,72 @@ apps:
     tool_hint: write text into the document, read the document text, find and replace text, make the document text bold, count the words, save the document under a file name, export the document as PDF.
 
   # --- Well-known open source desktop apps with no API (apt install ...; in the desktop image) ---
+  bygfoot:
+    title: Bygfoot Football Manager
+    install_hint: >-
+      build it from gitlab.com/bygfoot/bygfoot: cmake -DCMAKE_INSTALL_PREFIX=/opt/bygfoot
+      -DCMAKE_EXE_LINKER_FLAGS=-rdynamic (without the flag its buttons do nothing), make, make install
+    kind: desktop
+    # With a saved game in /opt/bygfoot/start.sqlite every start opens a fresh copy of it; without one it shows its
+    # welcome window. "-l" opens the last save by its name in the current folder, hence the cd.
+    launch: >-
+      if [ -e /opt/bygfoot/start.sqlite ]; then mkdir -p "$HOME/.bygfoot/saves"; cd "$HOME/.bygfoot/saves";
+      cp /opt/bygfoot/start.sqlite start.sqlite; ln -sf start.sqlite last_save.sqlite;
+      printf '%s' "$PWD/start.sqlite" > last_save; /opt/bygfoot/bin/bygfoot -l; else /opt/bygfoot/bin/bygfoot; fi
+    process: bygfoot
+    wm_class: bygfoot
+    startup_timeout: 40
+    reset: rm -rf "$HOME/.bygfoot"
+    goal: >
+      Learn to manage a football club for a season, in the saved game that is already open: read the league table, the
+      squad, the finances, the next opponent and the transfer list, change the line-up, the formation, the playing
+      style and the boost, buy and sell players, and play the next week. Never start a new game, load a game, quit,
+      or change the preferences.
+    tool_hint: >
+      read the league table, read the squad, swap two players of the line-up, set the formation, set the playing style,
+      make an offer for a player, put a player on the transfer list, play the next week.
+
+  pdf-studio-viewer:
+    title: PDF Studio Viewer
+    install_hint: >-
+      install the package from qoppa.com (closed source, free) and libatk-wrapper-java-jni. The app brings its own Java, which needs
+      the bridge to the accessibility bus: sudo ln -s /usr/lib/x86_64-linux-gnu/jni/libatk-wrapper.so /opt/pdfstudioviewer2024/jre/lib/
+    kind: desktop
+    # It opens a copy of docs/samples/invoice.pdf (three pages) when that is there.
+    launch: >-
+      mkdir -p "$HOME/Documents"; cp -n /opt/pdfstudioviewer2024/invoice.pdf "$HOME/Documents/invoice.pdf" 2>/dev/null;
+      /opt/pdfstudioviewer2024/pdfstudioviewer2024 "$HOME/Documents/invoice.pdf"
+    process: java
+    atspi_name: pdf
+    wm_class: PDF Studio Viewer
+    startup_timeout: 90
+    reset: rm -rf "$HOME/.config/PDFStudioViewer" "$HOME/Documents/"*
+    goal: >
+      Learn the PDF viewer on the document it opens with (~/Documents/invoice.pdf, three pages): going to a page, zooming, rotating
+      the view, finding a text and reading how often it is there, and reading the properties of the document. Never open the web
+      pages, the registration or the update windows.
+    tool_hint: go to a page by its number, set the zoom, find a text, rotate the page view, read the document properties.
+
+  typora:
+    title: Typora
+    install_hint: install the package from typora.io (closed source, free to try for 15 days)
+    kind: desktop
+    # Typora is an Electron app: it shows its accessibility tree only when it is asked to. It opens on a short sample document.
+    launch: >-
+      mkdir -p "$HOME/Documents"; [ -e "$HOME/Documents/notes.md" ] || printf '%s\n' '# Release notes' '' 'Version 1.5 is out.' ''
+      '## Fixes' '' '- Login works again' '- Faster search' > "$HOME/Documents/notes.md";
+      typora --force-renderer-accessibility "$HOME/Documents/notes.md"
+    process: Typora
+    atspi_name: typora
+    wm_class: Typora
+    startup_timeout: 60
+    reset: rm -rf "$HOME/.config/Typora" "$HOME/Documents/"*
+    goal: >
+      Learn the Markdown editor on the short document it opens with (~/Documents/notes.md): reading the document, replacing
+      text, writing a paragraph, headings, tables, the word count, themes and the outline. Never touch the license, the
+      purchase or the update windows.
+    tool_hint: read the document, replace every occurrence of a text, add a paragraph, insert a table, count the words, switch the theme.
+
   gnumeric:
     title: Gnumeric
     install_hint: install it with your package manager (apt install gnumeric)

@@ -1,0 +1,19 @@
+{
+  "contributors": [
+    {
+      "github": "melih-unsal",
+      "tools": [
+        "typora_add_table",
+        "typora_append_paragraph",
+        "typora_list_themes",
+        "typora_read_document",
+        "typora_replace_text",
+        "typora_set_heading",
+        "typora_show_outline",
+        "typora_switch_theme",
+        "typora_word_count"
+      ],
+      "at": "2026-12-31"
+    }
+  ]
+}
