@@ -1473,6 +1473,32 @@ def _close_menus() -> None:
             return
 
 
+def _menu_mark(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
+    """Whether a menu item has its mark: "checked" or "unchecked". Its menu closed with the click that chose it, so the
+    menu is opened again on the way the tool's own steps opened it, read, and closed."""
+    read = steps[-1]
+    if _is_on(read, params) is None:
+        last = max((n for n, st in enumerate(steps[:-1]) if st.get("op") == "click" and "menu item" in (st.get("role") or "")), default=None)
+        if last is None:
+            return _read(read, params)
+        first = last
+        while first and steps[first - 1].get("op") in ("click", "wait") and (steps[first - 1].get("role") or "menu") in ("menu", "menu item"):
+            first -= 1
+        if first and (steps[first - 1].get("role") in ("push button", "toggle button")  # a menu bar made of buttons
+                      or (steps[first - 1].get("op") == "key" and str(steps[first - 1].get("keys") or "").lower().startswith("alt+"))):
+            first -= 1
+        time.sleep(0.4)
+        for st in steps[first:last]:
+            if st["op"] == "wait":
+                continue
+            _act({"kind": "key", "keys": _fill(st.get("keys"), params)} if st["op"] == "key" else {"kind": "click", "selector": _selector(st, params)})
+            time.sleep(0.3)
+    try:
+        return _read(read, params)
+    finally:
+        _close_menus()
+
+
 def _skips_menu(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> int | None:
     """Where to go on from when the menu path at steps[i] need not run again, else None."""
     end = _menu_path(steps, i)
@@ -1681,7 +1707,7 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
         elif op == "wait":
             time.sleep(min(float(step.get("seconds") or 0.5), 5))
         elif op == "read":
-            output = _read(step, params)
+            output = _menu_mark(steps[:i], params) if step.get("source") == "state" and "menu item" in (step.get("role") or "") else _read(step, params)
         else:
             raise ToolError(f"unknown step op {op}")
         _trace_step()
