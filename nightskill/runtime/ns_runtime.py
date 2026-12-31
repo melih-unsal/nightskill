@@ -2055,6 +2055,32 @@ def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, in
     return out
 
 
+def open_files(titles: list[str]) -> dict[str, int]:
+    """The files the app was started with, with their change time: a full path on its command line, whose name is in
+    the title of a window ("My rocket (rocket.ork)"). Only on Linux, where /proc has the command lines."""
+    if not titles or not _same_machine():
+        return {}
+    out: dict[str, int] = {}
+    for line in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            words = line.read_bytes().decode(errors="replace").split("\0")
+            out.update({w: Path(w).stat().st_mtime_ns for w in words
+                        if w.startswith("/") and Path(w).suffix and any(Path(w).name in t for t in titles) and Path(w).is_file()})
+        except OSError:  # a process that just ended, or one of another user
+            continue
+    return out
+
+
+def saved_again(files: dict[str, int], wait: float = 2.0) -> dict[str, int]:
+    """Those of the open files that were written since. Saving with ctrl+s shows nothing on the screen."""
+    deadline = time.monotonic() + wait
+    while files and not (new := {p: was for p, was in files.items() if _file_new(p, was)}):
+        if time.monotonic() > deadline:
+            return {}
+        time.sleep(0.2)
+    return new if files else {}
+
+
 _files: dict[str, int | None] = {}  # what the running call writes, as files_to_write found it
 
 
@@ -3454,6 +3480,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         if _trace is not None:  # what the app says before and after, for a test on another screen
             _trace["said"] = [list((first or {}).get("texts") or []), []]
         files = files_to_write(spec, params)
+        saves = not files and WRITES_RX.search(f"{spec.get('name', '')} {spec.get('description', '')}")
+        opened = open_files([*before[0], before[1]]) if saves and before and app.get("kind") != "web" else {}
         _replaces[:] = [p for p, was in files.items() if was is not None]
         _told.clear()
         _files.clear()
@@ -3473,6 +3501,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             out = f"{out}\n{said}" if str(out)[:1] in ("[", "{") else f"{said}\n{out}"
         if files:
             out = f"{out}\n{saved_note(files)}"
+        elif written := saved_again(opened):
+            out = f"{out}\n{saved_note(written)}"
         if _trace is not None:
             _trace["said"][1] = list((_look() or {}).get("texts") or [])
         if tell:
