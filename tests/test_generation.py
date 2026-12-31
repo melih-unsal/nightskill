@@ -3263,3 +3263,59 @@ def test_a_near_tool_does_not_hide_a_task_nobody_built_a_tool_for() -> None:
     assert without_tool(app["targets"], app, tools, strict=True) == [boost, market]
     tools += [{"name": "game_set_boost", "description": "Sets the boost of our own team."}, {"name": "game_read_transfer_list", "description": "Reads the transfer list."}]
     assert without_tool(app["targets"], app, tools, strict=True) == []
+
+
+def test_a_page_number_is_not_looked_for_in_the_zoom_field():
+    steps = [{"op": "type", "role": "text", "name": "Page Number", "text": "{page}"}, {"op": "key", "keys": "Return"},
+             {"op": "read", "source": "element", "role": "text", "name": "Zoom To"}]
+    spec = _reader(steps, None, [{"name": "page", "value": "2"}])
+    spec.tests[0].expect_equals = "2"
+    assert S.read_own_number(spec, "AssertionError: got '134.6%'")
+    assert (spec.steps[-1].name, spec.tests[0].expect_equals) == ("Page Number", "2")
+    assert not S.read_own_number(spec, "AssertionError: got '134.6%'")
+
+
+def test_an_entry_without_a_mark_has_no_state_to_read():
+    steps = [{"op": "click", "role": "push button", "name": "Layout"}, {"op": "click", "role": "menu item", "name": "{layout}"},
+             {"op": "read", "source": "state", "role": "menu item", "name": "{layout}"}]
+    spec = _reader(steps, "checked", [{"name": "layout", "value": "Facing"}])
+    spec.params = [S.Param(name="layout", type="string", description="d")]
+    S.leave_the_opener(spec)
+    assert spec.steps[-1].source == "texts" and spec.tests[0].drawn
+
+
+def test_a_window_that_cannot_be_read_a_second_time_is_left_open():
+    steps = [{"op": "key", "keys": "Escape"}, {"op": "click", "role": "push button", "name": "Advanced Search"},
+             {"op": "type", "role": "text", "name": "Word", "text": "{word}"}, {"op": "click", "role": "push button", "name": "Search"},
+             {"op": "read", "source": "texts"}, {"op": "click", "role": "push button", "name": "Close"}]
+    spec = _reader(steps, "1 Text", [{"name": "word", "value": "Total"}])
+    assert not S.leave_open(spec, "AssertionError: got ''")
+    assert S.leave_open(spec, "ToolError: type failed: element not found in the current screen")
+    assert [st.name for st in spec.steps] == ["Advanced Search", "Word", "Search", None]
+    assert not S.leave_open(spec, "ToolError: type failed: element not found in the current screen")
+
+
+def test_a_window_that_covers_its_own_button_is_open_already(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setenv("NIGHTSKILL_STEP_DELAY", "0")
+    screen = {"elements": [{"role": "text", "name": "Word", "window": "Search"}], "texts": ["1 found"], "windows": ["App", "Search"]}
+    typed = []
+
+    def act(action, **_):
+        if action["kind"] == "click":
+            raise rt.ToolError("click failed: element not found in the current screen")
+        typed.append(action["text"])
+        return {"ok": True}
+
+    monkeypatch.setattr(rt, "snapshot", lambda: screen)
+    monkeypatch.setattr(rt, "_act", act)
+    opener = {"op": "click", "role": "push button", "name": "Advanced Search"}
+    word = {"op": "type", "role": "text", "name": "Word", "text": "{word}"}
+    rt.run_steps([opener, word], {"word": "Total"})
+    assert typed == ["Total"]
+    with pytest.raises(rt.ToolError):  # a button after the field is no opener: its click is missed
+        rt.run_steps([word, opener, word], {"word": "Total"})
+    screen["elements"] = []
+    with pytest.raises(rt.ToolError):
+        rt.run_steps([opener, word], {"word": "Total"})
