@@ -736,3 +736,23 @@ def test_a_promise_is_a_quoted_label_that_does_not_change(change, label) -> None
     spec = {"name": "paint_read_next_opponent", "description": "Reads the 'Your next opponent' panel.", "params": [],
             "tests": [{"expect_contains": "Your next opponent"}], "steps": [{"op": "read", "source": "texts"}]}
     assert rt.promised({**spec, **change}) == label
+
+
+def test_a_question_with_the_title_of_the_dialog_behind_it_is_answered(app, tmp_path) -> None:
+    """Qt names the question "Save backup" as well: the buttons of both windows were counted, and nothing was answered."""
+    out = tmp_path / "vault.kdbx"
+    out.write_bytes(b"old")
+
+    def button(name: str, path: str) -> dict[str, Any]:
+        return {"role": "push button", "name": name, "id": path, "path": path, "window": "Save backup"}
+    snap = {"windows": ["Vault", "Save backup", "Save backup"], "window_title": "Save backup", "messages": [],
+            "texts": [f"{out.name} already exists.", "Do you want to replace it?"],
+            "elements": [*(button(n, f"1.{i}") for i, n in enumerate(("Back", "Up", "New folder", "Save", "Cancel"))),
+                         button("Yes", "2.0"), button("No", "2.1")]}
+    pressed: list[Any] = []
+    was, rt.snapshot, rt._act = rt.snapshot, lambda: snap, lambda action, wait=None: pressed.append(action) or {"ok": True}
+    try:
+        assert rt._replace_file(wait=0, paths=[str(out)])
+    finally:
+        rt.snapshot = was
+    assert len(pressed) == 1 and "2.0" in str(pressed[0])

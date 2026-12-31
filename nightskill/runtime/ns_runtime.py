@@ -762,6 +762,8 @@ def _replace_file(wait: float = 1.2, paths: list[str] | None = None) -> bool:
                 and e.get("name")]
         yes = next((e for e in mine if _REPLACE_RX.match(e["name"])), None) or \
             next((e for e in mine if _YES_RX.match(e["name"].lstrip("_"))), None)
+        if yes and re.match(r"\d+\.", yes.get("path") or ""):  # Qt gives the question the title of the file dialog behind it
+            mine = [e for e in mine if (e.get("path") or "").split(".")[0] == yes["path"].split(".")[0]]
         if yes and len(mine) <= 4 and any(_NO_RX.match(e["name"].lstrip("_")) for e in mine):
             said = " ".join([*(snap.get("messages") or []), *(snap.get("texts") or [])])
             if _REPLACE_RX.match(yes["name"]):
@@ -2051,6 +2053,9 @@ def _pages(path: Path) -> str:
     return f"{n} page{'s' if n != 1 else ''}" if n else ""
 
 
+WRITTEN = "written just now (checked by nightskill)."
+
+
 def saved_note(files: dict[str, int | None]) -> str:
     """What the tool's check found for each file it saved: the agent need not look at the file itself."""
     lines = []
@@ -2058,7 +2063,7 @@ def saved_note(files: dict[str, int | None]) -> str:
         p = Path(path)
         size, px, colors = p.stat().st_size, _pixels(p) or _pages(p), _colors(p)
         lines.append(f"Saved {path}: {px + ', ' if px else ''}{size:,} bytes, {colors + ', ' if colors else ''}"
-                     "written just now (checked by nightskill).")
+                     + WRITTEN)
     return "\n".join(lines)
 
 
@@ -2787,6 +2792,8 @@ def newly_said(before: str, after: str, expected: str) -> bool:
     want = " ".join(expected.split()).lower()
     if want not in " ".join(before.split()).lower():
         return True
+    if any(line.endswith(WRITTEN) and line not in before for line in after.splitlines()):
+        return True  # the call wrote a file, and that was looked at: more than any text on the screen says
     import difflib
 
     old, new = _pieces(before), _pieces(after)
