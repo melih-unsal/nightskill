@@ -51,6 +51,7 @@ log = logging.getLogger(__name__)  # not nightskill.log: the sandbox image ships
 MAX_NODES = 3000
 MAX_DEPTH = 40
 CLICK_ACTION_NAMES = ("click", "press", "activate", "jump", "toggle", "open")
+OTHER_NAME_S = 3.0  # how long only a window with another name is there, before it is taken for the app
 STARTUP_QUESTION_S = 1.5  # how long a question the app asks as it opens (Image Recovery) may take to show
 
 
@@ -545,8 +546,12 @@ class LinuxAtspiDriver(UIDriver):
             start_new_session=True,
         )
         deadline = time.time() + float(self.app.get("startup_timeout", 20))
+        other = 0.0
         while time.time() < deadline:
-            if self._find_app() is not None and self._frames():
+            app = self._find_app()
+            named = app is not None and self._is_named(app)
+            other = other or time.time() if not named and self._other_window() else 0.0
+            if (named and self._frames()) or (other and time.time() - other > OTHER_NAME_S):
                 time.sleep(0.6)
                 self._raise_window()
                 self._settle_geometry()
@@ -669,18 +674,39 @@ class LinuxAtspiDriver(UIDriver):
         return pyatspi
 
     def _find_app(self):  # noqa: ANN202
+        """The app on the accessibility bus: by its name, or else the one that our own process started. A Java app
+        is named after the first window it opens, and that can be a warning in front of the main window."""
         pyatspi = self._registry()
         desktop = pyatspi.Registry.getDesktop(0)
-        want = (self.app.get("atspi_name") or self.app.get("process") or "").lower()
+        ours = None
         for i in range(desktop.childCount):
             try:
                 a = desktop.getChildAtIndex(i)
-                name = (a.name or "") if a is not None else ""
+                if a is None or not a.name:
+                    continue
             except Exception:  # noqa: BLE001 - an app that just quit is still listed for a moment
                 continue
-            if name and want and want in name.lower():
+            if self._is_named(a):
                 return a
-        return None
+            if ours is None and self._started(a):
+                ours = a
+        return ours
+
+    def _is_named(self, a: Any) -> bool:
+        want = (self.app.get("atspi_name") or self.app.get("process") or "").lower()
+        return bool(want) and want in (a.name or "").lower()
+
+    def _other_window(self) -> bool:
+        """The app is not there by its name, but it shows a window or a box. A splash screen is neither."""
+        return any(f.getRoleName() in ("dialog", "alert", "frame") for f in self._frames())
+
+    def _started(self, a: Any) -> bool:
+        """Whether the process that we started, or a child of it, is this app."""
+        try:
+            pid = int(a.get_process_id())
+        except Exception:  # noqa: BLE001
+            return False
+        return self.proc is not None and pid > 0 and (pid == self.proc.pid or _descends_from(pid, self.proc.pid))
 
     def _helper_apps(self, main: Any) -> list[Any]:
         """Apps on the bus run by a child process of the app: GIMP's plug-ins (Filters > Artistic > Cartoon,
