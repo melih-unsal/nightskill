@@ -866,6 +866,7 @@ def _summary(console: Console, out: dict[str, Any]) -> None:
         console.print(f"Outputs: [bold]{out['outputs']}[/] (report.md, skills/, mcp_server/)", soft_wrap=True)
     if out["verified"] or out.get("untested"):
         console.print(f"Install the skills into Claude Code: nightskill install-skills {out['app']}")
+        console.print(f"Share it with everybody, with your name on it: nightskill hub publish {out['app']} --dry-run")
 
 
 def check_slot(target: str, opts: LiteOptions) -> bool:

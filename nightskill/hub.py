@@ -453,6 +453,18 @@ def run_command(cmd: list[str], cwd: Path | None = None) -> str:
     return done.stdout.strip()
 
 
+def publish_needs(run: Runner = run_command) -> str:
+    """What is missing on this computer to open the pull request, as something to do. "" when nothing is."""
+    if not shutil.which("gh"):
+        return "install the GitHub CLI from https://cli.github.com and log in with `gh auth login`"
+    if not shutil.which("git"):
+        return "install git"
+    try:
+        return "" if run(["gh", "api", "user", "--jq", ".login"], None).strip() else "log in with `gh auth login`"
+    except RuntimeError:
+        return "log in with `gh auth login`"
+
+
 def allow_in_gitignore(clone: Path, app: str) -> None:
     """The hub's .gitignore hides the outputs of your own runs (outputs/*) and lists the apps it holds: one more."""
     ignore = clone / ".gitignore"
@@ -496,6 +508,8 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
     if not own:  # REST calls only (`gh api`): they work where the GitHub CLI's other commands are not allowed
         run(["gh", "api", "-X", "POST", f"repos/{repo}/forks", "--silent"], None)
     tmp = Path(workdir or tempfile.mkdtemp(prefix="nightskill-publish-"))
+    # The programs as this version writes them, also of an app learned with an older one: the hub takes no others.
+    given, app_dir = app_dir, rebuilt(app_dir, tmp / "app" / app_dir.name)
     clone = tmp / "hub"
     run(["git", "clone", "--depth", "1", f"https://github.com/{repo}.git", str(clone)], None)
     branch = f"hub/{app}-{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}"
@@ -503,7 +517,7 @@ def publish(app: str, app_dir: Path, *, repo: str = UPSTREAM, run: Runner = run_
     target = clone / "outputs" / app
     existed = target.exists()
     merged: dict[str, Any] = {}
-    if existed and combine is not None and in_the_hub(target, app_dir, login):
+    if existed and combine is not None and in_the_hub(target, given, login):
         held = sorted(json.loads((target / "mcp_server" / "tool_specs.json").read_text()))
         return {"login": login, "branch": "", "url": "", "tools": held, "updated": False, "merged": {}}
     if existed and combine is not None:

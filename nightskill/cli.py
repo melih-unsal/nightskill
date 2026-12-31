@@ -1533,8 +1533,6 @@ def hub_publish(
     Needs the GitHub CLI (`gh`), logged in. Your fork of the hub repository is used; nothing is pushed to the hub
     itself. The folder is checked first: every part is there, the tools have tests, and no key, token, saved
     session or cookie is in any file."""
-    import shutil
-
     from nightskill import hub
 
     folder = get_settings().outputs_dir / app_name
@@ -1550,12 +1548,15 @@ def hub_publish(
     console.print(f"[green]ok[/] {app_name}: {len(specs)} verified tools, {len(files)} files, no secrets found")
     for name in specs:
         console.print(f"  {name}", highlight=False)
+    console.print(f"report.md and app_graph.json hold words the run saw on the screens. Read them before you share: {folder}",
+                  soft_wrap=True)
     if dry_run:
         console.print("Dry run: nothing was shared.")
+        if missing := hub.publish_needs():
+            console.print(f"To share it: {missing}, then run this without --dry-run.", soft_wrap=True)
         return
-    if not shutil.which("gh"):
-        _fail(Problem("publishing needs the GitHub CLI (gh), which is not installed",
-                      "install it from https://cli.github.com and log in with `gh auth login`"))
+    if missing := hub.publish_needs():
+        _fail(Problem("publishing needs git and the GitHub CLI (gh), logged in", missing))
     if not yes and not typer.confirm(f"Open a pull request that shares {app_name} with the hub ({repo})?", default=True):
         raise typer.Exit(1)
     try:
