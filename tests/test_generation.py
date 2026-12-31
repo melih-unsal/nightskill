@@ -2869,6 +2869,17 @@ def test_a_task_a_near_tool_does_not_do_is_named(shipped, failed, lost) -> None:
     assert [x["task"] for x in not_learned(tasks[1:], app, tools)] == lost
 
 
+def test_a_tool_built_again_under_a_fuller_name_is_not_missing() -> None:
+    from nightskill.generation.pipeline import not_learned
+
+    app = {"name": "game", "title": "Game", "targets": ["set the boost of our team", "read the squad"]}
+    failed = {"name": "game_set_boost", "description": "Set the boost of our team by its name.", "status": "failed", "reason": "no"}
+    again = {"name": "game_set_team_boost", "description": "Set the team boost.", "status": "verified"}
+    squad = {"name": "game_read_squad", "description": "Read the squad.", "status": "verified"}
+    assert not_learned(app["targets"], app, [squad, again, failed]) == []
+    assert [x["tool"] for x in not_learned(app["targets"], app, [squad, failed])] == ["game_set_boost"]
+
+
 @pytest.mark.parametrize("name,expect,state", [("t_mark_done", "checked", "on"), ("t_reopen", "unchecked", "off"),
                                                ("t_toggle", "checked", None)])
 def test_a_tool_that_ticks_a_box_does_not_untick_it_the_second_time(name, expect, state):

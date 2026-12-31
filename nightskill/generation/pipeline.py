@@ -836,11 +836,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     if "table row" in seen_ui:  # the graph keeps some rows of a long table, the snapshots have them all
         seen_ui["table row"] |= {" ".join([c for v in r if (c := str(v).strip())][:3])
                                  for tables in screens_tables for t in tables for r in t.get("rows") or []}
+    if "table cell" in seen_ui:
+        seen_ui["table cell"] |= {c for tables in screens_tables for t in tables for r in t.get("rows") or [] for v in r if (c := str(v).strip())}
     toggles = seen_toggles(lines)
     stateless: set[tuple[str, str]] = set()  # buttons a test saw stay unchecked after a state click
 
-    if "table cell" in seen_ui:
-        seen_ui["table cell"] |= {c for tables in screens_tables for t in tables for r in t.get("rows") or [] for v in r if (c := str(v).strip())}
     missing: list[str] = []
 
     # Everything codegen knows about the app is the same for every call of this generation: it goes in the
@@ -1405,7 +1405,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         e2e_result = {"status": "skipped", "reason": "no new tool to test: the shipped tools were verified before"}
     tools_out, test_results, e2e_result = merge_previous(previous, tools_out, test_results, e2e_result)
     cleanup["ticked"] = still_ticked(run_id, await _typed(app_name, searches=False))
-    lost_tasks = not_learned(run_settings.get("targets") or [], app, tools_out)
+    works = [{"name": t.name, "description": t.description, "status": "verified"} for t in kept.values()]
+    lost_tasks = not_learned(run_settings.get("targets") or [], app, [*works, *(t for t in tools_out if t["name"] not in kept)])
     report = await write_report(run_id, app, tools_out, l2_items, graph, e2e_result, test_results, missing, lost_tasks,
                                 cleanup["left"], cleanup["ticked"])
     try:  # what this run's report shows about apps of its toolkit, for the next one (memory/lessons.py)
@@ -1463,11 +1464,13 @@ def without_tool(tasks: list[str], app: dict[str, Any], tools: Iterable[ToolSpec
 
 def not_learned(tasks: list[str], app: dict[str, Any], tools: list[dict[str, Any]]) -> list[dict[str, str]]:
     """The tasks the user asked for that ended without a tool, with why. Only those a failed tool was about: a task
-    in other words than its tool ("bul" and "find") is not called missing."""
+    in other words than its tool ("bul" and "find") is not called missing. A failed tool that was built again under a
+    fuller name (set_boost, then set_team_boost) is not missing either."""
     from nightskill.agents.research import words
 
     ships = [t for t in tools if t["status"] in ("verified", "untested")]
-    failed = [t for t in tools if t["status"] == "failed"]
+    built = [set(t["name"].split("_")) for t in ships]
+    failed = [t for t in tools if t["status"] == "failed" and not any(set(t["name"].split("_")) <= b for b in built)]
     out = []
     for g in without_tool(tasks, app, ships, failed):
         about = [t for t in failed if not without_tool([g], app, [t])]
