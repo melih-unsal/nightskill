@@ -32,7 +32,7 @@ def shop(monkeypatch):
         state["calls"].append(params["price"])
         if params["price"] > 90:
             raise rt.ToolError("the price is too high")
-        state["price"] = params["price"]
+        state["price"] = state["price"] if state.get("stuck") else params["price"]
         return "saved"
 
     monkeypatch.setattr(rt, "run_tool", run)
@@ -108,3 +108,22 @@ def test_only_a_server_with_something_to_try_gets_the_tool():
     assert render.try_tool(app, [sets, says]) == "my_shop_try_values"
     assert render.try_tool(app, [says]) == render.try_tool(app, [sets]) == ""
     assert render.try_tool(app | {"kind": "web"}, [sets, says]) == ""
+
+
+def test_a_message_on_the_picture_is_told_with_the_try_it_belongs_to(shop, monkeypatch):
+    real = rt.run_tool
+
+    def drawn(app, spec, params, keep=True):
+        out = real(app, spec, params, keep)
+        rt._drawn_now.clear()
+        if spec["name"] == "shop_set_price":
+            rt._drawn_now[:] = ["Price list", *(["The price is too high"] if shop["price"] > 25 else [])]
+        return out
+    monkeypatch.setattr(rt, "run_tool", drawn)
+    rows = json.loads(tried([20, 30])["result"])
+    assert "drawn_on_screen" not in rows[0] and rows[1]["drawn_on_screen"] == "The price is too high"
+
+
+def test_tries_that_all_give_the_same_say_so(shop, monkeypatch):
+    shop["stuck"] = True
+    assert "All of them gave the same" in tried([20, 30])["explanation"]

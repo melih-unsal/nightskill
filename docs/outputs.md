@@ -93,6 +93,10 @@ the app's own controls and tables before and after the call, so it costs no mode
 look at the app, about half a second. `NIGHTSKILL_EXPLAIN=off` in the server's environment turns it off. Tools that
 only read return the result alone.
 
+An app can also write on a drawing, where no control tells it. When a call changed the picture, the explanation of a desktop
+app's tool ends with that text: OpenRocket's `Simulation Aborted: Stage began to tumble under thrust.` stands nowhere else.
+It is read on your computer with tesseract, without a model.
+
 ### Destructive and read-only tools
 
 Every tool in `server.py` carries MCP tool annotations, so a client such as Claude Code can ask before it runs a
