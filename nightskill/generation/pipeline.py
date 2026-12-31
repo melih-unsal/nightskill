@@ -36,6 +36,7 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
                                          seen_toggles,
                                          validate_spec, words_of_both)
 from nightskill.drivers.base import account_mode
+from nightskill.generation.other_screens import settle
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest, step_traces, trace_file
 from nightskill.log import get_logger
 from nightskill.runtime.ns_runtime import PICTURE_CHANGED
@@ -1207,7 +1208,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     await emit(run_id, "app_restart", {"slot": slot_name, "reason": "test", "detail": tool}, agent_id="verifier")
                 return on_test
 
-            async def run_tests(names: list[str], share_all: bool = False) -> dict[str, dict[str, Any]]:
+            async def run_tests(names: list[str], share_all: bool = False,
+                                after: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
                 """The tests of these tools on every slot at once, each on a fresh start of the app."""
                 assert server_dir is not None
                 shards = [names[i::len(slots)] for i in range(len(slots))]
@@ -1218,7 +1220,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                             await d.watch_ticks()
                 parts = await asyncio.gather(*(
                     run_pytest(server_dir, s.api_url, on_test=on_test_in(s.name), only=None if share_all else share,
-                               timeout=max(900.0, 90.0 * len(share)))
+                               timeout=max(900.0, 90.0 * len(share)), **({"after": after} if after else {}))
                     for s, share in zip(slots, shards) if share))
                 for s, d in zip(slots, drivers):  # the next round finds each box as this one did
                     await put_back(R.app_runtime_spec(app), d, s.api_url, run_id)
@@ -1391,6 +1393,21 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                         why = next((v["message"] for v in mine.values() if not v["passed"]), general.get("message", "test did not run"))
                         status[t.name] = "failed"
                         reasons[t.name] = f"its test passed once and failed the second time: {why}"[:600]
+            fail_with_setup()
+            passed = [t for t in passed if status.get(t.name) == "verified"]
+            if passed and app.get("kind") != "web":
+                await emit(run_id, "generation", {"phase": "other_screens"})
+                ready = {**kept, **{t.name: t for t in candidates if status.get(t.name) == "verified"}}
+
+                async def on_screen(names: list[str], after: dict[str, Any] | None) -> tuple[Any, Any]:
+                    nonlocal server_dir
+                    server_dir = R.render_server(app, reads_first(list(ready.values())), run_id)
+                    ran = await run_tests(names, after=after)
+                    return ran, step_traces(server_dir)
+
+                for name, why in (await settle(list(ready.values()), lambda n: only_reads(n, app), on_screen)).items():
+                    status[name], reasons[name] = "failed", why[:600]
+                    kept.pop(name, None)
             fail_with_setup()
             new_verified = [t for t in candidates if status[t.name] == "verified"]
             for t in new_verified:
