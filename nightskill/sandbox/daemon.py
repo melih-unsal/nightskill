@@ -331,9 +331,19 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
             if fields:
                 await drv.act(Action(kind="type", element_id=fields[0].id, selector=fields[0].selector(), text=samples.PASSWORD, clear=True))
                 await drv.act(Action(kind="key", keys="Return"))
-                await asyncio.sleep(1.0)
-                if not any(e.role == "password text" for e in (await drv.snapshot()).actionable()):
-                    return
+                # Open once the field is gone and the screen stays as it is: the field goes first, and the content, the title and
+                # the menus come up to some seconds later. A tool that began in between did not find its buttons.
+                last, same, locked = None, 0, snap.window_title
+                for _ in range(20):
+                    await asyncio.sleep(0.4)
+                    now = await drv.snapshot()
+                    shows = (now.window_title, tuple(now.texts), tuple((e.role, e.name, tuple(e.states)) for e in now.actionable()))
+                    if any(e.role == "password text" for e in now.actionable()):
+                        same, last = 0, None
+                        continue
+                    same, last = (same + 1 if shows == last else 0), shows
+                    if same >= (2 if now.window_title != locked else 5):  # an app that keeps its title is watched longer
+                        return
             await asyncio.sleep(0.3)
 
     @api.post("/launch")
