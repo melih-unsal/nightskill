@@ -295,6 +295,8 @@ def cached(app: str, targets: list[str], max_age_days: float = CACHE_DAYS) -> Re
         return None
     if time.time() - r.created > max_age_days * 86400:
         return None
+    if r.note and not r.searched:  # the search did not work that day: try it again
+        return None
     return r
 
 
@@ -441,6 +443,7 @@ async def research_app(
         engine = search.get_provider() if provider == "auto" else provider
     except search.SearchError as exc:
         engine, note = None, str(exc)
+    spares = search.spares(engine.name) if provider == "auto" and engine is not None else []
 
     pool: list[search.Result] = []           # every result, numbered from 1 in this order
     status: dict[str, str] = {}              # url -> new, kept, dropped, read
@@ -452,20 +455,33 @@ async def research_app(
     errors: list[str] = []
     stop_search = False
 
+    def go_on(error: str) -> bool:
+        """After an error every search would get: the next provider, or False when there is none."""
+        nonlocal engine, note
+        if not spares or not search.hopeless(error):
+            return False
+        engine = search.get_provider(spares.pop(0))
+        note = f"{error}, so {search.short_name(engine.name)} was used" if engine else error
+        s.step(f"{error}: going on with {engine.name if engine else 'no search'}")
+        return True
+
     async def run_queries(qs: list[str]) -> None:
         nonlocal stop_search
         for q in _unique(qs):
             if engine is None or stop_search or len(used) >= MAX_QUERIES or q.lower() in {u.lower() for u in used}:
                 continue
             used.append(q)
-            s.step(f"search ({engine.name}): {q}")
-            try:
-                found = await asyncio.to_thread(engine.search, q, RESULTS_PER_QUERY)
-            except search.SearchError as exc:
-                errors.append(str(exc))
-                if "refused" in str(exc) or "bot check" in str(exc) or "over its limit" in str(exc):
-                    stop_search = True  # the same answer for every query
-                continue
+            found: list[search.Result] = []
+            while True:
+                s.step(f"search ({engine.name}): {q}")
+                try:
+                    found = await asyncio.to_thread(engine.search, q, RESULTS_PER_QUERY)
+                except search.SearchError as exc:
+                    errors.append(str(exc))
+                    if go_on(str(exc)):
+                        continue
+                    stop_search = search.hopeless(str(exc))
+                break
             for r in found:
                 if r.url and r.url not in status and search.safe_url(r.url):
                     pool.append(r)
@@ -500,10 +516,14 @@ async def research_app(
         s.step(f"reading {len(urls)} pages")
         pages: list[search.Page] = []
         for i in range(0, len(urls), 5):
-            try:
-                pages += await asyncio.to_thread(engine.read, urls[i:i + 5])
-            except search.SearchError as exc:
-                errors.append(str(exc))
+            while True:
+                try:
+                    pages += await asyncio.to_thread(engine.read, urls[i:i + 5])
+                except search.SearchError as exc:
+                    errors.append(str(exc))
+                    if go_on(str(exc)):
+                        continue
+                break
         for u in urls:
             status[u] = "read"
         titles = {r.url: r.title for r in pool}
@@ -575,7 +595,7 @@ async def research_app(
     else:
         data = ""
         if engine is not None:
-            note = errors[0] if errors else "the search found nothing"
+            note = "; ".join(_unique(errors)) or "the search found nothing"
         s.step("brief from what the model knows" + (f" ({note})" if note else ""))
     if notes:
         s.step(f"writing the brief from {len(notes)} pages")

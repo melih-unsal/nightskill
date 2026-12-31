@@ -141,7 +141,10 @@ brief is reused for two weeks; `--refresh` searches again.
 
 The first key found is used; `NIGHTSKILL_SEARCH_PROVIDER=tavily|brave|duckduckgo|none` picks one. `nightskill
 init` asks for a key and checks it (for Tavily with its free usage call), and `nightskill doctor` shows which
-search the runs use.
+search the runs use and how many Tavily searches are left this month.
+
+When the searches of a plan are used up, or a key is refused, the research goes on with the next provider that has a
+key, then with DuckDuckGo, and says so. If you set `NIGHTSKILL_SEARCH_PROVIDER`, it stays with that one.
 
 When `nightskill learn` finds no key and no provider is chosen, it says in a few lines what Tavily is for and asks
 for a key, hidden as you type. A key given is checked and saved as `TAVILY_API_KEY` in the `.env` file (readable
@@ -150,7 +153,7 @@ by you only), and the run uses it at once. Press Enter to go on with DuckDuckGo;
 without a terminal.
 
 When no search works (no key and DuckDuckGo blocks, or `none`), the brief comes from what the model already knows
-about the app, and says so. Well known apps still get a useful brief that way; a niche internal app does not.
+about the app, and says so; such a brief is not kept, so the next run searches again. Well known apps still get a useful brief that way; a niche internal app does not.
 
 ## The survey
 
