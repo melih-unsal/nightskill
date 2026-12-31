@@ -35,9 +35,9 @@ uv tool install "nightskill[lite]" && nightskill learn https://your.app --lite -
 <span class="ns-caption">Real runs, sped up: nightskill learns an interior design app from its window, then Claude furnishes an empty flat with the tools: 18 pieces, 2,992 of 3,000 euro, $0.02. <a href="#see-it-work">More videos below</a>, or the <a href="../videos/nightskill-0.7.mp4">2.5 minute tour</a>.</span>
 
 <div class="ns-stats">
-  <div><b>20</b><span>apps in the hub, ready to install</span></div>
-  <div><b>337</b><span>verified tools across those apps</span></div>
-  <div><b>under $0.40</b><span>to learn 15 of those 20 apps</span></div>
+  <div><b>23</b><span>apps in the hub, ready to install</span></div>
+  <div><b>369</b><span>verified tools across those apps</span></div>
+  <div><b>under $0.40</b><span>to learn 17 of those 23 apps</span></div>
   <div><b>$0</b><span>model cost when a learned tool runs by itself</span></div>
 </div>
 
@@ -215,7 +215,7 @@ And with the projects that give agents access to apps, as their READMEs said on 
   rest are listed in the run's report with the reason.
 - **One tool call instead of a screenshot loop.** Tools return data like an API would: table rows keyed by their
   column headers, form fields, the message the app showed. Choices the app offers are enums in the schema.
-- **Cheap to learn.** 15 of the 20 apps in the hub cost under $0.40 each, GIMP with 108 tools $2.94. Agents read the accessibility tree, not screenshots, and every run stops at its budget.
+- **Cheap to learn.** 17 of the 23 apps in the hub cost under $0.40 each, GIMP with 108 tools $2.94. Agents read the accessibility tree, not screenshots, and every run stops at its budget.
 - **Learns what you ask for.** Name the tasks with `-t`; a research agent reads about the app on the web first, so
   the explorers go straight to them ([Web research](research.md)).
 - **Signed in as you.** `--account` learns Slack, WhatsApp and other apps with your account, in a separate window,

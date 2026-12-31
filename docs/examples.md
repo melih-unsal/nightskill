@@ -25,6 +25,18 @@ generated code before installing anything.
 | [Galculator](https://github.com/melih-unsal/nightskill/blob/main/outputs/calculator/report.md) | Linux desktop calculator | 31 | 144 (2) | 12 | $0.16 |
 | [Todo](https://github.com/melih-unsal/nightskill/blob/main/outputs/todo/report.md) | small web app | 4 | 34 (1) | 6 | $0.21 |
 
+Two closed-source desktop apps and a game, learned from their windows alone:
+
+| App | What it is | Screens mapped | Actions seen (dangerous) | Verified tools | Cost of the run |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [Typora](https://github.com/melih-unsal/nightskill/blob/main/outputs/typora/report.md) | Markdown editor, closed source | 20 | 102 (2) | **9** | $0.36 |
+| [PDF Studio Viewer](https://github.com/melih-unsal/nightskill/blob/main/outputs/pdf-studio-viewer/report.md) | PDF viewer, closed source | 28 | 117 (2) | **7** | $0.39 |
+| [Bygfoot](https://github.com/melih-unsal/nightskill/blob/main/outputs/bygfoot/report.md) | football manager game, open source | 41 | 119 (1) | **16** | $0.46 |
+
+Each of the three was learned several times while nightskill was improved, and the row is the last run
+([what the others cost](numbers.md#learning-an-app)). The end to end check of PDF Studio Viewer failed on one letter: it
+expected "1 Text Occurrence", and the app writes "1 Text Occurrences".
+
 Where the other numbers on this page come from: [the logs of the runs](numbers.md).
 
 LibreOffice Writer is four runs on one database, each starting from what the last one learned. Its screens, actions and

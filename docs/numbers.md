@@ -19,12 +19,14 @@ Most of these are single runs on one computer. Yours will differ.
 | Number | What it is | File |
 | --- | --- | --- |
 | $0.06 to $1.29, with screens, actions and tools | what one learning run of an app cost | `report.md` of each app, linked in the [table](examples.md) |
-| 337 tools in 20 apps | the tools in the hub | [`outputs/hub.json`](https://github.com/melih-unsal/nightskill/blob/main/outputs/hub.json) |
-| under $0.40 for 15 of the 20 apps | 11 learning runs and 4 apps that were taught tool by tool | the reports, [taught-apps.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/taught-apps.json) |
+| 369 tools in 23 apps | the tools in the hub | [`outputs/hub.json`](https://github.com/melih-unsal/nightskill/blob/main/outputs/hub.json) |
+| under $0.40 for 17 of the 23 apps | 13 learning runs and 4 apps that were taught tool by tool | the reports, [taught-apps.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/taught-apps.json) |
 | $2.94, 1005 screens, 2010 actions | the full run of GIMP | [report](https://github.com/melih-unsal/nightskill/blob/main/outputs/gimp-2-10/report.md) |
 | 2 h 16 min, 108 tools | the same run of GIMP: its time, and the tools that passed. The report has more tools, since those of an earlier run were added | [the commit with the run](https://github.com/melih-unsal/nightskill/commit/dbcaa26d98a37b0d8db3326e136c9c82e625e846) |
 | 162 min, $2.93, 20 tools | Sweet Home 3D, with two repair runs | [report](https://github.com/melih-unsal/nightskill/blob/main/outputs/sweethome3d/report.md), [flat.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/flat.json) |
 | 129 min, $1.68, 420 settings, 132 proven | OpenRocket | [report](https://github.com/melih-unsal/nightskill/blob/main/outputs/openrocket/report.md), [rocket.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/rocket.json) |
+| $0.36 and 9 tools, $0.39 and 7 tools | Typora and PDF Studio Viewer, two closed-source apps. This is the run that made the tools in the hub. Earlier runs of the same two apps cost $0.34 and $0.52 more: they showed what nightskill could not learn yet, and it was improved in between | [Typora](https://github.com/melih-unsal/nightskill/blob/main/outputs/typora/report.md), [PDF Studio Viewer](https://github.com/melih-unsal/nightskill/blob/main/outputs/pdf-studio-viewer/report.md) |
+| $0.46, 16 tools | the football manager game Bygfoot, the last run. Its earlier runs cost about $2.70 together, for the same reason | [report](https://github.com/melih-unsal/nightskill/blob/main/outputs/bygfoot/report.md) |
 | $0.46, nine tools | Acme CRM in the video, before the run went on | [acme-crm-video.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/acme-crm-video.json) |
 | less than a cent, one to three minutes | one lesson of `nightskill teach` | [which model](record.md#which-model) |
 | 286 model calls, about $0.16 | what the Cost page shows | [the picture itself](cost.md) |
