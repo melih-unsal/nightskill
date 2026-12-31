@@ -32,7 +32,8 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
                                          fix_row_names, fix_table_reads, grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
-                                         add_contrast, expect_new_words, fix_reads, ground_options, read_own_number, test_by_picture, seen_toggles,
+                                         add_contrast, expect_new_words, fix_reads, ground_options, leave_open, read_own_number, test_by_picture,
+                                         seen_toggles,
                                          validate_spec, words_of_both)
 from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest, step_traces, trace_file
@@ -1289,7 +1290,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 failing = [t for t in failing if not t.form]
                 shown = [t for t in failing if PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
                          or re.search("got '|not new:", reasons.get(t.name, "")) and read_own_number(t, reasons[t.name])
-                         or words_of_both(t, reasons.get(t.name, ""))]
+                         or words_of_both(t, reasons.get(t.name, "")) or leave_open(t, reasons.get(t.name, ""))]
                 failing = [t for t in failing if t not in shown]
                 if round_ == fix_rounds and not closer and any("the check with " in reasons.get(t.name, "") for t in failing):
                     # Its own answer is right now and only the second look is left: a fix that got this far gets one more.

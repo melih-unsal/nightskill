@@ -452,21 +452,41 @@ def test_by_picture(spec: ToolSpec) -> bool:
 
 
 def read_own_number(spec: ToolSpec, failure: str = "") -> bool:
-    """After a test that expected "2 of 3" and read only "of 3", or expected the "of 3" that is always there: a number typed into a field is no text of the screen, so the
-    tool reads that field, which shows whether the app took it. False when the tool is not of that kind."""
+    """After a test that expected "2 of 3" and read only "of 3", or expected the "of 3" that is always there: a number typed into
+    a field is no text of the screen, so the tool reads that field, which shows whether the app took it. False when the tool is
+    not of that kind."""
     typed = [st for st in spec.steps if st.op == "type"]
+    other = next((st for st in reversed(spec.steps) if st.op == "read"), None)
     if len(typed) != 1 or (typed[0].role or "") not in WRITTEN_ROLES or not re.fullmatch(r"\{\w+\}", typed[0].text or "") or not spec.tests:
         return False
     values = [_filled(typed[0].text, c) for c in spec.tests]
     wants = [(c.expect_equals or c.expect_contains or "").lower() for c in spec.tests]
     if any(st.op == "read" and st.source == "element" and st.name == typed[0].name for st in spec.steps):
         return False
-    if not all(re.fullmatch(r"\d+", v) and w != v and ("not new:" in failure or re.search(rf"(?<!\d){v}(?!\d)", w))
+    # "2" expected in the zoom field after the page number 2 was typed: the test means the page number.
+    elsewhere = other is not None and other.source == "element"
+    if not all(re.fullmatch(r"\d+", v) and (elsewhere if w == v else "not new:" in failure or re.search(rf"(?<!\d){v}(?!\d)", w))
                for v, w in zip(values, wants)):
         return False
     spec.steps = [st for st in spec.steps if st.op != "read"] + [Step(op="read", source="element", role=typed[0].role, name=typed[0].name)]
     for case, value in zip(spec.tests, values):
         case.expect_contains, case.expect_equals = None, value
+    return True
+
+
+def leave_open(spec: ToolSpec, failure: str = "") -> bool:
+    """After "element not found" in a tool that opens a window, fills it in and closes it again: some apps tell nobody when they
+    show a closed window a second time, so it cannot be read any more. The tool leaves the window open instead."""
+    first = next((n for n, st in enumerate(spec.steps) if st.op == "type"), None)
+    if "element not found" not in failure or first is None or not any(st.op == "click" for st in spec.steps[:first]):
+        return False
+
+    def closes(st: Step) -> bool:
+        return st.op == "key" and (st.keys or "").lower() == "escape" or st.op == "click" and (st.name or "").lower() == "close"
+    kept = [st for st in spec.steps if not closes(st)]
+    if len(kept) == len(spec.steps):
+        return False
+    spec.steps = kept
     return True
 
 
@@ -696,12 +716,12 @@ def writes_over(spec: ToolSpec) -> str | None:
 
 
 def leave_the_opener(spec: ToolSpec) -> None:
-    """The state of the button that opens a menu says nothing about the entry that was chosen in it. When the entries have no
-    mark either (a page layout), the picture tells."""
+    """The state of the button that opens a menu says nothing about the entry that was chosen in it, and an entry without a mark
+    (a page layout) has no state: the picture tells."""
     read = next((st for st in reversed(spec.steps) if st.op == "read"), None)
     at = next((n for n, st in reversed(list(enumerate(spec.steps))) if st.op == "click" and st.role == "menu item"), None)
-    if read is None or at is None or read.source != "state" or read.role not in ("push button", "menu") \
-            or not any((st.role, st.name) == (read.role, read.name) for st in spec.steps[:at]) or any(st.role in MARKED for st in spec.steps):
+    if read is None or not at or read.source != "state" or read.role not in ("push button", "menu", "menu item") \
+            or not any((st.role, st.name) == (read.role, read.name) for st in spec.steps[:at + 1]) or any(st.role in MARKED for st in spec.steps):
         return
     spec.steps = [*spec.steps[:at + 1], Step(op="read", source="texts")]
     test_by_picture(spec)
