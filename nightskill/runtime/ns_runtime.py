@@ -2802,6 +2802,34 @@ def drawn_note(blank: bytes | None, wait: float = 3.0, least: int | None = None)
     return ""
 
 
+ON_PICTURE = "drawn on the screen (read from the picture, a digit can be wrong): "
+DRAWN_MAX = 500
+_drawn_now: list[str] = []  # what stood on the picture after the last call that changed it
+
+
+def drawn_lines(blank: bytes | None, seen: dict[str, Any] | None = None) -> list[str]:
+    """The text that is only drawn, once a call changed the picture. OpenRocket writes "Simulation Aborted: Stage began to
+    tumble under thrust" on its drawing and nowhere else: whoever read the table took the height of a crash for a result."""
+    now = _shot() if blank is not None else None
+    try:
+        if now is None or not drew(blank, now, DRAWN):
+            return []
+        said = _act({"kind": "read_drawn"}, wait=0).get("note") or ""
+    except (ImportError, ToolError, httpx.HTTPError):  # no Pillow here, or a driver that cannot read a picture
+        return []
+    seen = seen or {}
+    told = " ".join([*(seen.get("texts") or []), *(c for t in seen.get("tables") or [] for c in t.get("columns") or []),
+                     *(str(v) for e in seen.get("elements") or [] for v in (e.get("name"), e.get("value")) if v)]).lower()
+    # A row of captions ("View Type: Zoom:") is told control by control: each word of it is known.
+    lines = [line.strip() for line in said.splitlines() if re.search(r"[^\W\d_]{4,}", line)
+             and any(w not in told for w in re.findall(r"[^\W_]{3,}", line.lower()))]
+    out: list[str] = []
+    for line in sorted(lines, key=lambda x: bool(re.search(r"\d", x))):  # a message before the figures
+        if len(" | ".join([*out, line])) <= DRAWN_MAX:
+            out.append(line)
+    return out
+
+
 def picture() -> bytes:
     """What the app looks like once it stands still, for a test of a tool whose effect is only drawn: a window that is
     still being painted would count as the effect."""
@@ -3513,6 +3541,7 @@ def try_values(app: dict[str, Any], specs: dict[str, Any], tool: str, tries: lis
         if missing := [n for n, p in inputs.items() if n not in t and not p.get("optional") and p.get("default") is None]:
             raise ToolError(f"nothing was done: {tool} also needs {', '.join(missing)}, in each of the tries")
     began, rows, best, errors, slowest = time.monotonic(), [], None, 0, 0.0
+    drawn: list[list[str]] = []  # what the app wrote on its picture after each try
     with _turns:
         def look() -> str:
             for _ in range(3):  # an empty cell is one that the app has not filled in yet
@@ -3530,16 +3559,24 @@ def try_values(app: dict[str, Any], specs: dict[str, Any], tool: str, tries: lis
                 break
             at = time.monotonic()
             try:
+                shown = []
                 run_tool(app, specs[tool], dict(t))
+                shown = list(_drawn_now)  # the picture may be new already, before the result is read
                 said, errors = look(), 0
             except ToolError as exc:
                 said, errors = f"error: {str(exc)[:200]}", errors + 1
             slowest = max(slowest, time.monotonic() - at)
             rows.append({**t, column: said})
+            drawn.append([line for line in _drawn_now or shown if not re.search(r"\d", line)])
             n = None if said.startswith("error: ") else _first_number(said)
             if n is not None and (best is None or (n > best[0] if keep == "highest" else n < best[0])):
                 best = (n, i)
+        for row, lines in zip(rows, drawn, strict=True):  # a message of one try, and no caption that all of them have
+            if own := [line for line in lines if not all(line in other for other in drawn)]:
+                row["drawn_on_screen"] = " | ".join(own)
         note = f"Before: {column} {before}."
+        if len(rows) > 1 and len({r[column] for r in rows}) == 1:
+            note += f" All of them gave the same: {tool} may not change it, or {read} only reads what was worked out before."
         if keep != "last" and best is not None:
             if best[1] != len(rows) - 1:
                 run_tool(app, specs[tool], dict(tries[best[1]]))
@@ -3553,6 +3590,8 @@ def try_values(app: dict[str, Any], specs: dict[str, Any], tool: str, tries: lis
             note += " Set now: the last one."
         if len(rows) < len(tries):
             note += f" Not tried yet: {json.dumps(tries[len(rows):], ensure_ascii=False)}."
+        if _drawn_now:
+            note += f" {ON_PICTURE[0].upper()}{ON_PICTURE[1:]}{' | '.join(_drawn_now)}."
     return {"result": _json(rows), "explanation": note}
 
 
@@ -3560,6 +3599,7 @@ def run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any], 
     """What a tool returns, as text. Servers that an older nightskill wrote call this one, so the call is kept here."""
     global _trace, _explanation, _warning, _sure, _answer, _opened, _changed
     _explanation, _warning, _opened, _changed = "", "", False, None
+    _drawn_now.clear()
     tracing = bool(os.environ.get("NIGHTSKILL_TRACE_FILE"))
     _trace = {"tool": spec.get("name"), "steps": [], "seen": [], "done": 0} if tracing else None
     error, began = "", time.time()
@@ -3753,6 +3793,9 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
                 _explanation = f"{_explanation}; {NOTHING_ELSE}"
             elif desktop and same_table(spec, first, now):
                 _explanation = f"{_explanation}; {SAME_TABLE}"
+            if desktop and not drawn and (lines := drawn_lines(blank, now)):
+                _drawn_now[:] = lines
+                _explanation = f"{_explanation}; {ON_PICTURE}{' | '.join(lines)}"
     except ToolError as exc:
         if closed_now(app):
             _launched.discard(app["name"])  # told here: the next call opens it and does its work
