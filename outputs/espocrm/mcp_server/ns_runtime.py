@@ -959,6 +959,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         records = _records(snap, column)
         if column and records == []:  # its own table is there and empty: the rows beside it are another table's
             return "[]"
+        if _trace is not None and records:
+            _trace["columns"] = list(records[0])
         if not snap.get("tables") and (sheet := sheet_rows(snap)):  # its entries are the cells' addresses: no answer
             return _json(_with_headers(sheet))
         return _json(records if records or (records is not None and not _items(snap)) else _items(snap))
@@ -1118,10 +1120,17 @@ def _grid_text(table: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _numbered(rows: list[list[Any]]) -> bool:
+    """Whether the first cells count the rows: 1, 2, 3. Rows that are empty (a line between two groups) do not count."""
+    first = [str(r[0] or "").strip().rstrip(".") for r in rows if any(str(c or "").strip() for c in r)]
+    return len(first) > 1 and first == [str(i) for i in range(1, len(first) + 1)]
+
+
 def _records(snap: dict[str, Any], column: str = "") -> list[dict[str, str]] | None:
     """The rows of the page's main data table as records keyed by its column headers, or None without one
     (a list drawn as a table without headers, such as GIMP's layers, is read by its entries).
-    A column with no header (the row's select box) says nothing and is left out.
+    A column with no header (the row's select box) says nothing and is left out, unless it numbers the rows: "#" says which
+    players of a squad start and which sit on the bench.
     With `column` it is the table that has this column: a game shows the squad beside every list it opens, and the
     longest table of the screen is then always the squad."""
     tables = [t for t in snap.get("tables") or [] if any(str(c).strip() for c in t.get("columns") or [])]
@@ -1134,6 +1143,8 @@ def _records(snap: dict[str, Any], column: str = "") -> list[dict[str, str]] | N
     table = max(tables, key=lambda t: len(t.get("rows") or []))
     cols, seen = table["columns"], set()
     keys = [_key(c, i, seen) if c.strip() else None for i, c in enumerate(cols)]
+    if keys and keys[0] is None and _numbered(table.get("rows") or []):
+        keys[0] = "#"
     out = []
     for row in table.get("rows") or []:
         rec = {k: (v or "").strip() for k, v in zip(keys, row) if k}
@@ -3261,11 +3272,11 @@ _turns = _Turns()
 
 
 def call_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> dict[str, str]:
-    """run_tool as an agent gets it: {"result": what the tool returns} and, for a tool that acts, "explanation";
-    "warning" when the app had to be started again."""
+    """run_tool as an agent gets it: {"result": what the tool returns} and, for a tool that acts, "explanation" before it:
+    under twenty rows an agent did not see that nothing had changed. "warning" when the app had to be started again."""
     with _turns:
         out = run_tool(app, spec, params)
-        return {"result": out, **({"explanation": _explanation} if _explanation else {}),
+        return {**({"explanation": _explanation} if _explanation else {}), "result": out,
                 **({"warning": _warning} if _warning else {})}
 
 
