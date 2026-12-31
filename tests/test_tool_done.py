@@ -589,3 +589,32 @@ def test_a_folder_and_a_file_name_in_two_fields_are_one_file(tmp_path, monkeypat
     assert rt.files_to_write(spec, {"folder": str(tmp_path), "file_name": "new.wav"}) == {str(tmp_path / "new.wav"): None}
     assert rt.files_to_write(spec, {"folder": str(tmp_path), "file_name": "Track 1"}) == {}  # not known to be a file
     assert rt.files_to_write(spec, {"folder": "tones", "file_name": str(there)}) == {str(there): was}
+
+
+def test_saving_the_open_file_is_seen_on_the_disk(app, tmp_path) -> None:
+    """Ctrl+s shows nothing on the screen, so a tool that saves could not pass its test. The app was started with the
+    file, and its name is in the title: that the file was written is the proof."""
+    import subprocess
+    import sys
+
+    design = tmp_path / "rocket.ork"
+    design.write_text("old")
+    other = tmp_path / "notes.txt"  # on the command line too, but in no title
+    other.write_text("x")
+    app.windows, app.front = ["My rocket (rocket.ork)"], "My rocket (rocket.ork)"
+    app.controls = [{"role": "tree item", "name": "Nose cone"}]
+    spec = {"name": "save_design", "description": "Saves the open design.", "params": [], "returns": "", "steps": [
+        {"op": "key", "keys": "ctrl+s"}, {"op": "read", "source": "items"}]}
+    opened = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", str(design), str(other)])
+    try:
+        seen = rt.open_files(app.windows)
+        assert (str(design) in seen) == Path("/proc/self/cmdline").exists() and str(other) not in seen
+        app.on_key = lambda a, k: (design.write_text("new design"), other.write_text("y"))
+        said = rt.call_tool(APP, spec, {})["result"]
+        if Path("/proc/self/cmdline").exists():
+            assert f"Saved {design}: 10 bytes" in said and str(other) not in said, said
+        app.on_key = None  # nothing was written: the tool does not say so
+        assert "Saved" not in rt.call_tool(APP, spec, {})["result"]
+    finally:
+        opened.kill()
+        opened.wait()
