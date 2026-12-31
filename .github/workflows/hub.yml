@@ -1,0 +1,37 @@
+name: Hub apps
+
+# Checks an app somebody shares. It runs on `pull_request`, so a pull request from a fork gets no secret and a read-only
+# token. The script and nightskill come from the main branch; the files of the pull request are only read.
+on:
+  pull_request:
+    paths: ["outputs/**", "scripts/check_hub_pr.py", ".github/workflows/hub.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hub-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Shared apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+    steps:
+      # The pull request merged into main, and its first parent: main as it is now.
+      - name: The pull request, which is only read
+        uses: actions/checkout@v4
+        with: { path: pr, fetch-depth: 2, persist-credentials: false }
+      - name: The main branch, whose code runs
+        run: git -C pr worktree add --detach ../base HEAD^1
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      # Our own pull requests change the generator and the apps together: those are checked with their own code.
+      - name: Install
+        run: |
+          if [ "$FORK" = true ]; then echo "CODE=base" >> "$GITHUB_ENV"; pip install -q ./base; else echo "CODE=pr" >> "$GITHUB_ENV"; pip install -q ./pr; fi
+      - name: Check
+        run: python -P "$CODE/scripts/check_hub_pr.py" --base base --pr pr ${{ env.FORK == 'true' && '--fork' || '' }} --summary "$GITHUB_STEP_SUMMARY"
