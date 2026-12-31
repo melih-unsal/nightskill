@@ -3173,3 +3173,53 @@ def test_the_fields_behind_a_dialog_are_no_answer(monkeypatch):
     assert "Number of Pages:" in rt._read({"op": "read", "source": "fields"}, {})
     snap = {**snap, "window_title": "invoice.pdf"}
     assert rt._read({"op": "read", "source": "fields"}, {}) == '{"Zoom To": "150%"}'
+
+
+def test_a_tool_that_reads_does_not_do_a_task_that_acts() -> None:
+    from nightskill.generation.pipeline import without_tool
+
+    task, other = "play the next week and read the result of our match", "read our next opponent and the results so far"
+    app = {"name": "game", "title": "Game", "targets": [task, other, "swap two players", "read the squad"]}
+    reads = {"name": "game_read_next_opponent", "description": "Read the next opponent, the next match and the results of the week."}
+    assert without_tool([task, other], app, [reads]) == [task]
+    plays = {"name": "game_play_week", "description": "Play the next week and read the result of our match."}
+    assert without_tool([task, other], app, [reads, plays]) == []
+
+
+def test_a_tool_is_marked_only_on_the_capability_it_does() -> None:
+    from nightskill.generation.pipeline import uses_route
+
+    swap = _reader([{"op": "click", "role": "table row", "name": "{first}"}, {"op": "click", "role": "table row", "name": "{second}"}], "x")
+    week = {"title": "Play the next week", "path": [{"op": "click", "role": "push button", "name": "Begin a new week (Space)"}]}
+    row = {"title": "Swap two players", "path": [{"op": "click", "role": "table row", "name": "15 Ladislao Akam"}]}
+    assert not uses_route(swap, week) and uses_route(swap, row) and uses_route(swap, None)
+
+
+def test_a_number_that_was_typed_is_read_from_its_field():
+    steps = [{"op": "type", "role": "text", "name": "Page Number", "text": "{page}"}, {"op": "key", "keys": "Return"}, {"op": "read", "source": "texts"}]
+    spec = _reader(steps, "2 of 3", [{"name": "page", "value": "2"}])
+    assert S.read_own_number(spec)
+    assert (spec.steps[-1].source, spec.steps[-1].name, spec.tests[0].expect_equals) == ("element", "Page Number", "2")
+    assert not S.read_own_number(spec)  # once
+    found = _reader([{"op": "type", "role": "text", "name": "Find", "text": "{word}"}, {"op": "read", "source": "texts"}], "1 result for total",
+                    [{"name": "word", "value": "total"}])
+    assert not S.read_own_number(found)
+
+
+def test_the_place_of_the_mouse_is_no_result():
+    assert S.POINTER.fullmatch("(7.99, 0.07)") and not S.POINTER.fullmatch("95.2%") and not S.POINTER.fullmatch("1,250.00")
+
+
+def test_the_heading_of_a_column_does_not_prove_a_change() -> None:
+    from nightskill.generation.pipeline import expects_a_heading
+
+    tables = [[{"columns": ["Name", "Contract"], "rows": [["Luke Rainerio", "2.7"]]}]]
+    app = {"name": "game", "kind": "desktop"}
+    steps = [{"op": "click", "role": "menu item", "name": "Remove from transfer list"}, {"op": "read", "source": "rows"}]
+    spec = _reader(steps, "Contract")
+    spec.name = "game_remove_from_transfer_list"
+    assert "heading of a column" in (expects_a_heading(spec, app, tables) or "")
+    spec.tests[0].expect_contains = "2.7"
+    assert expects_a_heading(spec, app, tables) is None
+    spec.name, spec.tests[0].expect_contains = "game_read_squad", "Contract"
+    assert expects_a_heading(spec, app, tables) is None

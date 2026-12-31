@@ -451,6 +451,26 @@ def test_by_picture(spec: ToolSpec) -> bool:
     return bool(spec.tests)
 
 
+def read_own_number(spec: ToolSpec) -> bool:
+    """After a test that expected "2 of 3" and read only "of 3": a number typed into a field is no text of the screen, so the
+    tool reads that field, which shows whether the app took it. False when the tool is not of that kind."""
+    typed = [st for st in spec.steps if st.op == "type"]
+    if len(typed) != 1 or (typed[0].role or "") not in WRITTEN_ROLES or not re.fullmatch(r"\{\w+\}", typed[0].text or "") or not spec.tests:
+        return False
+    values = [_filled(typed[0].text, c) for c in spec.tests]
+    wants = [(c.expect_equals or c.expect_contains or "").lower() for c in spec.tests]
+    if not all(re.fullmatch(r"\d+", v) and w != v and re.search(rf"(?<!\d){v}(?!\d)", w) for v, w in zip(values, wants)):
+        return False
+    spec.steps = [st for st in spec.steps if st.op != "read"] + [Step(op="read", source="element", role=typed[0].role, name=typed[0].name)]
+    for case, value in zip(spec.tests, values):
+        case.expect_contains, case.expect_equals = None, value
+    return True
+
+
+# Where the mouse pointer is, as an editor's status line writes it: "(7.99, 0.07)".
+POINTER = re.compile(r"\(?\s*-?\d+[.,]\d+\s*[,;x]\s*-?\d+[.,]\d+\s*\)?")
+
+
 def clean_name(name: str, prefix: str) -> str:
     n = re.sub(r"[^a-z0-9_]+", "_", name.lower()).strip("_")
     if not n.startswith(prefix + "_"):
@@ -918,6 +938,9 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
         if st.state and (st.op != "click" or NOT_A_TOGGLE.search(st.name or "")):
             st.state = None  # "on" is how a click leaves a toggle: on a read, or on an OK or Finish, it means nothing
     fix_toggle_steps(spec, toggles or set(), stateless)
+    if any(POINTER.fullmatch((c.expect_equals or c.expect_contains or "").strip()) for c in spec.tests) and not spec.params:
+        return ("its test expects a pair of numbers like the position of the mouse pointer, which says nothing about what the tool "
+                "did: expect a word of the result")
     if spec.steps[-1].op == "read" and spec.steps[-1].source == "state" and (spec.steps[-1].role, spec.steps[-1].name) in (stateless or set()):
         return (f"the {spec.steps[-1].role} '{spec.steps[-1].name}' shows no checked state, before and after the click: read its effect where "
                 "it shows (a field, a text, or the picture's texts with source drawn)")
