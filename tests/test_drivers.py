@@ -618,6 +618,33 @@ def test_a_question_the_app_asks_as_it_opens_gets_escape(monkeypatch):
     assert keys == []
 
 
+def test_an_app_that_opens_with_a_warning_is_found_by_its_process(monkeypatch):
+    """A Java app is named after its first window. OpenRocket opened a file with a warning in front, was called
+    "Warnings while opening file" on the bus, and counted as an app that did not open."""
+    import types
+
+    from nightskill.drivers import atspi
+    from nightskill.drivers.atspi import LinuxAtspiDriver
+
+    def app(name: str, pid: int, *roles: str):  # noqa: ANN202
+        return types.SimpleNamespace(name=name, get_process_id=lambda: pid,
+                                     windows=[types.SimpleNamespace(getRoleName=lambda r=r: r) for r in roles])
+
+    on_bus = [app("panel", 7, "frame"), app("Warnings while opening file", 42, "dialog")]
+    desktop = types.SimpleNamespace(getChildAtIndex=lambda i: on_bus[i])
+    d = LinuxAtspiDriver()
+    d.app, d.proc = {"name": "openrocket", "atspi_name": "rocket"}, types.SimpleNamespace(pid=40)
+    monkeypatch.setattr(d, "_registry", lambda: types.SimpleNamespace(Registry=types.SimpleNamespace(
+        getDesktop=lambda n: types.SimpleNamespace(childCount=len(on_bus), getChildAtIndex=desktop.getChildAtIndex))))
+    monkeypatch.setattr(atspi, "_descends_from", lambda pid, root, depth=6: (pid, root) == (42, 40))
+    monkeypatch.setattr(d, "_frames", lambda: d._find_app().windows)
+    assert d._find_app() is on_bus[1] and not d._is_named(on_bus[1]) and d._other_window()
+    on_bus[1] = app("Loading", 42, "window")  # a splash screen: the main window is still to come
+    assert not d._other_window()
+    on_bus.append(app("OpenRocket", 43, "frame"))  # its name wins
+    assert d._find_app() is on_bus[2]
+
+
 def test_a_window_behind_the_main_one_comes_forward_before_a_click_in_it(monkeypatch) -> None:
     """A question the app did not tie to its main window is covered once the main window is clicked: its button is pressed
     in its own window, not on what covers it. A click in the window in front asks the window manager nothing."""
