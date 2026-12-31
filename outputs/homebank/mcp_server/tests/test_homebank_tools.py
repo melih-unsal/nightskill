@@ -75,7 +75,7 @@ async def test_homebank_list_payees_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -102,7 +102,7 @@ async def test_homebank_list_categories_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -129,7 +129,7 @@ async def test_homebank_list_all_transactions_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -156,7 +156,7 @@ async def test_homebank_list_currencies_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -183,7 +183,7 @@ async def test_homebank_list_assignments_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -210,7 +210,7 @@ async def test_homebank_list_scheduled_transactions_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -237,7 +237,7 @@ async def test_homebank_list_tags_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -264,7 +264,7 @@ async def test_homebank_read_budget_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -291,7 +291,7 @@ async def test_homebank_read_statistics_report_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -318,7 +318,7 @@ async def test_homebank_read_trend_time_report_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -345,7 +345,7 @@ async def test_homebank_read_budget_manage_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -372,7 +372,7 @@ async def test_homebank_read_balance_report_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -401,7 +401,7 @@ async def test_homebank_add_transaction_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -430,7 +430,7 @@ async def test_homebank_add_transaction_2():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -457,7 +457,7 @@ async def test_homebank_spending_per_category_1():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -484,7 +484,7 @@ async def test_homebank_spending_per_category_2():
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-        f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:

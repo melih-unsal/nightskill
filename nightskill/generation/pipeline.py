@@ -32,10 +32,11 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
                                          fix_row_names, fix_table_reads, grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
-                                         add_contrast, expect_new_words, fix_reads, ground_options, seen_toggles, validate_spec)
+                                         add_contrast, expect_new_words, fix_reads, ground_options, test_by_picture, seen_toggles, validate_spec)
 from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest, step_traces, trace_file
 from nightskill.log import get_logger
+from nightskill.runtime.ns_runtime import PICTURE_CHANGED
 from nightskill.memory import lessons as lesson_store
 from nightskill.memory.l2 import consolidate_all
 from nightskill.models.llm import CallContext, invoke
@@ -1280,7 +1281,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                          and st.role not in ("radio menu item", "check menu item", "check box", "radio button"))
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
-                if not failing or round_ == fix_rounds:
+                shown = [t for t in failing if PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)]
+                failing = [t for t in failing if t not in shown]
+                if not (failing or shown) or round_ == fix_rounds:
                     break
                 # A test that failed in its setup, calling another tool that failed too (GIMP's open_image), never ran
                 # its own tool: it waits for that tool's fix and runs again unchanged. When that tool fails again
@@ -1295,8 +1298,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 blocked = {n: (b, reasons.get(b, "")) for n, b in waiting.items()} if round_ else {}
                 if not round_:
                     failing = [t for t in failing if t.name not in waiting]
-                    if not failing:
+                    if not (failing or shown):
                         break
+                if not failing:
+                    pending = shown
+                    continue
                 # The test said what went wrong: give it to codegen and test the fixed tools again.
                 await emit(run_id, "generation", {"phase": "test_fix", "round": round_ + 1, "tools": [t.name for t in failing]})
                 others = kept | {t.name: t for t in candidates if status.get(t.name) == "verified"}
@@ -1334,13 +1340,13 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                     turned_down = {n: bad[n] for n in asked if n in bad and bad[n] != turned_down[n]}
                 for name, why in still.items():
                     reasons[name] = f"{reasons.get(name, '')[:300]} (fix rejected: {why})"
-                if not fixed:
+                if not (fixed or shown):
                     break
                 candidates = [t for t in candidates if t.name not in {f.name for f in fixed}] + fixed
                 specs = [t for t in specs if t.name not in {f.name for f in fixed}] + fixed
                 fixed_by_test += [f.name for f in fixed if f.name not in fixed_by_test]
                 fixed_names = {f.name for f in fixed}
-                pending = fixed + [t for t in candidates if waiting.get(t.name) in fixed_names and t.name not in fixed_names]
+                pending = fixed + shown + [t for t in candidates if waiting.get(t.name) in fixed_names and t.name not in fixed_names]
             def fail_with_setup() -> None:
                 """A test whose setup tool failed proves nothing about the tool itself. Until nothing changes: a tool that
                 fails so may be the setup of another one."""
