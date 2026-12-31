@@ -80,7 +80,8 @@ def test_tavily_sends_the_key_only_to_tavily_and_reads_results() -> None:
     assert all(r.url.host == "api.tavily.com" and r.headers["authorization"] == "Bearer tvly-k" for r in seen)
 
 
-@pytest.mark.parametrize("status,message", [(401, "refused the key"), (429, "over its limit"), (500, "HTTP 500")])
+@pytest.mark.parametrize("status,message", [(401, "refused the key"), (429, "over its limit"), (500, "HTTP 500"),
+                                            (432, "plan are used up"), (433, "plan are used up")])
 def test_tavily_errors_say_what_happened(status: int, message: str) -> None:
     t = search.Tavily("k", _client(lambda r: httpx.Response(status, json={})))
     with pytest.raises(search.SearchError, match=message):
@@ -146,6 +147,34 @@ def test_search_keys_are_checked_for_free() -> None:
     assert search.check_key("tavily", "k", _client(tavily)) == (True, "the key works (988 of 1000 searches left "
                                                                        "this month)")
     assert search.check_key("brave", "k", _client(lambda r: httpx.Response(422)))[0] is False
+
+
+def test_a_key_without_searches_left_says_so() -> None:
+    def says(**account: Any) -> str:
+        return search.check_key("tavily", "k", _client(lambda r: httpx.Response(200, json={"account": account})))[1]
+
+    assert says(plan_limit=1000, plan_usage=1001) == "the key works, but its 1000 searches of this month are used up"
+    assert "used up" in says(plan_limit=1000, plan_usage=1000, paygo_limit=50, paygo_usage=50)
+    assert says(plan_limit=1000, plan_usage=1001, paygo_limit=50) == "the key works (0 of 1000 searches left this month)"
+    assert says() == "the key works"
+
+
+def test_the_spare_searches_are_the_other_keys_then_duckduckgo(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert search.spares("tavily") == ["duckduckgo"] and search.spares("duckduckgo") == []
+    monkeypatch.setenv("BRAVE_API_KEY", "b")
+    assert search.spares("tavily") == ["brave", "duckduckgo"]
+    monkeypatch.setenv("NIGHTSKILL_SEARCH_PROVIDER", "tavily")  # chosen by the user: no search goes elsewhere
+    assert search.spares("tavily") == []
+
+
+@pytest.mark.parametrize("usage,words", [(12, "988 of 1000 searches left"), (1001, "used up; DuckDuckGo is used instead")])
+def test_doctor_tells_how_many_searches_are_left(monkeypatch: pytest.MonkeyPatch, usage: int, words: str) -> None:
+    monkeypatch.setenv("TAVILY_API_KEY", "t")
+    real = search.check_key
+    usage_client = _client(lambda r: httpx.Response(200, json={"account": {"plan_limit": 1000, "plan_usage": usage}}))
+    monkeypatch.setattr(search, "check_key", lambda name, key, client=None: real(name, key, usage_client))
+    out = " ".join(CliRunner().invoke(cli.app, ["doctor", "--local"]).output.split())
+    assert words in out
 
 
 # The research agent -------------------------------------------------------------------------------------
@@ -260,8 +289,43 @@ async def test_research_without_search_uses_what_the_model_knows(fake_llm: Any) 
     assert not r.searched and r.brief.sources == [] and "bot check" in r.note
     assert "(from the model's own knowledge, no web search)" in rs.brief_text(r)
 
+    fresh = FakeEngine()  # the search did not work that day: that brief is not kept
+    assert (await rs.research_app("gnote", provider=fresh, persist=False)).searched and fresh.queries
+
     off = await rs.research_app("gnote2", provider=None, persist=False)
     assert off.provider == "none" and not off.searched and fake_llm.calls[-1] == "researcher"
+
+
+@pytest.mark.parametrize("fails_at", ["search", "read"])
+async def test_research_goes_on_with_the_next_search_when_the_plan_is_used_up(
+        fake_llm: Any, monkeypatch: pytest.MonkeyPatch, fails_at: str) -> None:
+    fake_llm.answers["researcher"] = _answer
+    monkeypatch.setenv("TAVILY_API_KEY", "t")
+    full, spare = FakeEngine(), FakeEngine()
+    full.name, spare.name = "tavily", "duckduckgo"
+
+    def used_up(*_: Any) -> Any:
+        raise search._fail("Tavily", status=432)
+
+    monkeypatch.setattr(full, fails_at, used_up)
+    monkeypatch.setattr(search, "get_provider", lambda name=None, client=None: spare if name else full)
+    steps: list[str] = []
+    r = await rs.research_app("gnote", persist=False, refresh=True, on_step=steps.append)
+    assert r.searched and r.provider == "duckduckgo" and spare.read_urls and r.read
+    assert r.note == "the searches of your Tavily plan are used up (HTTP 432), so DuckDuckGo was used"
+    assert sum("going on with duckduckgo" in s for s in steps) == 1
+    if fails_at == "search":
+        assert spare.queries[0] == "Slack 4.41 help"  # the query that failed is asked again
+
+
+async def test_a_chosen_search_is_not_replaced(fake_llm: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_llm.answers["researcher"] = _answer
+    monkeypatch.setenv("NIGHTSKILL_SEARCH_PROVIDER", "tavily")
+    full = FakeEngine(fail="the searches of your Tavily plan are used up (HTTP 432)")
+    full.name = "tavily"
+    monkeypatch.setattr(search, "get_provider", lambda name=None, client=None: full)
+    r = await rs.research_app("gnote", persist=False, refresh=True)
+    assert not r.searched and len(full.queries) == 1 and "used up" in r.note
 
 
 def test_the_version_comes_from_the_spec_the_package_or_the_name(monkeypatch: pytest.MonkeyPatch) -> None:

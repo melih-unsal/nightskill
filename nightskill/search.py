@@ -93,6 +93,24 @@ def configured(env: dict[str, str] | None = None) -> str:
     return "duckduckgo"
 
 
+def spares(name: str, env: dict[str, str] | None = None) -> list[str]:
+    """The providers to go on with when `name` gives no more answers: another one with a key, then DuckDuckGo.
+    None when the user chose the provider (NIGHTSKILL_SEARCH_PROVIDER): searches go nowhere else then."""
+    env = os.environ if env is None else env
+    if (env.get("NIGHTSKILL_SEARCH_PROVIDER") or "").strip() or name not in PROVIDERS:
+        return []
+    return [n for n in ("tavily", "brave", "duckduckgo") if n != name and (n == "duckduckgo" or key_for(n, env))]
+
+
+def short_name(name: str) -> str:
+    return str(PROVIDERS[name]["label"]).split(" (")[0]
+
+
+def hopeless(why: str) -> bool:
+    """Whether the next search would fail the same way: a refused key, no searches left, a bot check."""
+    return any(w in why for w in ("refused the key", "used up", "over its limit", "bot check"))
+
+
 def get_provider(name: str | None = None, client: httpx.Client | None = None) -> Provider | None:
     """The search provider, or None when search is turned off (NIGHTSKILL_SEARCH_PROVIDER=none)."""
     name = name or configured()
@@ -123,6 +141,8 @@ def _text(value: Any) -> str:
 def _fail(provider: str, exc: Exception | None = None, status: int | None = None) -> SearchError:
     if status in (401, 403, 422):
         return SearchError(f"{provider} refused the key (HTTP {status})")
+    if status in (432, 433):  # Tavily: the searches of the plan, or of the pay as you go limit
+        return SearchError(f"the searches of your {provider} plan are used up (HTTP {status})")
     if status == 429:
         return SearchError(f"{provider} says the key is over its limit (HTTP 429)")
     if status is not None:
@@ -292,6 +312,12 @@ def clean_markdown(text: str) -> str:
     return "\n".join(ln for ln in lines if len(ln) > 2)
 
 
+def used_up_is_paid(account: dict[str, Any]) -> bool:
+    """Whether Tavily goes on after the plan's searches, paid as you go."""
+    limit = account.get("paygo_limit")
+    return bool(limit) and int(account.get("paygo_usage") or 0) < int(limit)
+
+
 def check_key(name: str, key: str, client: httpx.Client | None = None) -> tuple[bool, str]:
     """Whether a search key works. Tavily: its usage endpoint (free). Brave: one search (one of the free ones)."""
     c = client or httpx.Client(timeout=TIMEOUT)
@@ -300,11 +326,12 @@ def check_key(name: str, key: str, client: httpx.Client | None = None) -> tuple[
             r = c.get(f"{Tavily.URL}/usage", headers={"Authorization": f"Bearer {key}"})
             if r.status_code == 200:
                 acct = r.json().get("account") or {}
-                left = ""
-                if acct.get("plan_limit"):
-                    left = f" ({int(acct['plan_limit']) - int(acct.get('plan_usage') or 0)} of " \
-                           f"{acct['plan_limit']} searches left this month)"
-                return True, "the key works" + left
+                limit = int(acct.get("plan_limit") or 0)
+                left = limit - int(acct.get("plan_usage") or 0)
+                if limit and left <= 0 and not used_up_is_paid(acct):
+                    return True, f"the key works, but its {limit} searches of this month are used up"
+                return True, "the key works" + (f" ({max(0, left)} of {limit} searches left this month)" if limit
+                                                else "")
         elif name == "brave":
             r = c.get(Brave.URL, params={"q": "nightskill", "count": 1},
                       headers={"X-Subscription-Token": key, "Accept": "application/json"})

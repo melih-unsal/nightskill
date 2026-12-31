@@ -623,8 +623,14 @@ def research(
     if r.brief.sources:
         console.print("Sources: " + ", ".join(r.brief.sources[:6]), soft_wrap=True, highlight=False)
     if r.note:
-        show(console, f"search: {r.note}", "set TAVILY_API_KEY (free at https://app.tavily.com) with `nightskill "
-             "init`, or BRAVE_API_KEY")
+        fix = ("set TAVILY_API_KEY (free at https://app.tavily.com) with `nightskill init`, or BRAVE_API_KEY"
+               if "used up" not in r.note else "the free searches come back next month; BRAVE_API_KEY is used until then "
+               "when it is set")
+        if r.searched:
+            console.print(f"[yellow]note[/] search: {escape(r.note)}. {escape(fix[0].upper() + fix[1:])}.",
+                          soft_wrap=True, highlight=False)
+        else:
+            show(console, f"search: {r.note}", fix)
     console.print(f"[dim]{len(r.queries)} searches, {_usd(r.cost_usd)}, kept in {rs.cache_path(r.app)}[/dim]",
                   highlight=False)
 
@@ -1750,7 +1756,13 @@ def doctor(
                  "duckduckgo": "DuckDuckGo, no key: it often blocks scripts; a free Tavily key makes research "
                                "reliable (nightskill init)"}
         note = notes.get(engine) or f"{web.PROVIDERS[engine]['label']}, key set"
-        console.print(("[green]ok  [/green] " if engine in ("tavily", "brave") else "[yellow]note[/] ")
+        fine = engine in ("tavily", "brave")
+        if engine == "tavily" and web.key_for(engine):  # its check is free
+            works, why = web.check_key(engine, web.key_for(engine))
+            fine = works and "used up" not in why
+            spare = web.spares(engine)
+            note = f"Tavily: {why}" + (f"; {web.short_name(spare[0])} is used instead" if spare and not fine else "")
+        console.print(("[green]ok  [/green] " if fine else "[yellow]note[/] ")
                       + f"{'web research':<20} {note}", soft_wrap=True, highlight=False)
     except web.SearchError as exc:
         console.print(f"[yellow]note[/] {'web research':<20} {exc}", soft_wrap=True, highlight=False)
