@@ -477,7 +477,7 @@ def test_the_model_is_loaded_while_the_app_opens(tmp_path, monkeypatch) -> None:
         order.append("open")
         return ""
 
-    async def show(*_: object) -> None:
+    async def show(*_: object, **__: object) -> None:
         order.append("show")
         raise T.TeachError("enough")
 

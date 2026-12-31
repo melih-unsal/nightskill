@@ -3026,9 +3026,13 @@ def teach(
     after: Optional[list[str]] = typer.Option(None, "--after", metavar="'TOOL NAME=VALUE ...'", help="Call this tool of the "
                                               "app first (repeatable): a table to sort, a task to mark done. The tests of "
                                               "the new tool start with it too"),
+    no_research: bool = typer.Option(False, "--no-research", help="Do not read on the web first how the task is done in the app"),
     mcp: bool = typer.Option(False, "--mcp", help="Let your own agent do it: an MCP server (stdio) with the actions"),
 ) -> None:
     """An agent does a task in an app once, and it becomes a tested tool: description, plan and arguments included.
+
+    While the app opens it reads on the web how the task is done there. The searches are in general words: the names and texts
+    of your task are not in them.
 
     With --mcp your own agent does it, and no model key is needed: claude mcp add nightskill-teach -- nightskill teach --mcp
     """
@@ -3053,7 +3057,8 @@ def teach(
     try:
         out = asyncio.run(T.teach(target, task, outputs, budget, name,
                                   lambda line: console.print(f"  {escape(line)}", highlight=False, soft_wrap=True),
-                                  _login_ask(headed=False) if _interactive() else None, after, replace))
+                                  _login_ask(headed=False) if _interactive() else None, after, replace,
+                                  not no_research))
     except T.TeachError as exc:
         _fail(Problem(str(exc), exc.fix or "say the task in other words, or do it yourself once: nightskill record (web apps)"))
     except Exception as exc:  # noqa: BLE001
