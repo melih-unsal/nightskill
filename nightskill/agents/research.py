@@ -427,12 +427,13 @@ _GETS = re.compile(r"^(download|install|uninstall|upgrade|update|compile|build|r
 _SYSTEM = re.compile(r"\b(windows|macos|mac os|linux|fedora|ubuntu|debian|arch|opensuse|flatpak|snap|homebrew|apt|ppa|from source)\b", re.I)
 _AROUND = re.compile(
     r"\bcheck for (an? |the )?(new(er)? |latest |software )?(updates?|versions?)\b|\b(from|on|in|via|using|with|at) (the |a )?"
-    r"(command[- ]?line|terminal|shell|package manager)\b|^(report|file) (a )?bugs?\b|^donate\b", re.I)
+    r"(command[- ]?line|terminal|shell|package manager|(web )?browser)\b|^(report|file) (a )?bugs?\b|^donate\b", re.I)
 
 
 def in_the_app(name: str, title: str = "") -> bool:
-    """Whether a task is done in the app's own windows: not installing it, its command line or its bug tracker."""
-    if re.search(r"\b(command|terminal|shell|console|software|store|package)", title, re.I):
+    """Whether a task is done in the app's own windows: not installing it, its command line, a browser next to it or its
+    bug tracker."""
+    if re.search(r"\b(command|terminal|shell|console|software|store|package|browser)", title, re.I):
         return True  # what is around another app is in this one
     itself = bool(title.strip()) and title.strip().lower() in name.lower()
     return not (_AROUND.search(name) or _GETS.search(name.strip()) and (itself or _SYSTEM.search(name)))
