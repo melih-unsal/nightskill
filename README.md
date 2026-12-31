@@ -71,7 +71,7 @@ If the app has a good API or MCP server, use that. [More on this comparison](htt
 
 ## The hub
 
-20 apps are already learned, with 337 tools: GIMP, LibreOffice, Inkscape, HomeBank, OBS and [more](https://nightskill.web.app/docs/hub/).
+23 apps are already learned, with 369 tools: GIMP, LibreOffice, Inkscape, HomeBank, OBS and [more](https://nightskill.web.app/docs/hub/).
 
 ```bash
 nightskill install homebank --agent codex
@@ -96,8 +96,8 @@ nightskill run homebank_add_transaction --from bank.csv account="Cheque account"
 
 - **Windows and macOS are experimental.** Published learning runs are on Linux and the web. The Windows driver works on
   [Notepad, Calculator and Paint in CI](docs/platforms.md#what-is-proven), the macOS one is only tested against a simulated tree.
-- **The desktop apps in the hub are open source.** nightskill does not read their code, but it has not been proven on a
-  closed-source desktop app yet.
+- **Two closed-source desktop apps so far**: [Typora](outputs/typora/report.md) and [PDF Studio Viewer](outputs/pdf-studio-viewer/report.md).
+  The other desktop apps in the hub are open source. nightskill never reads code.
 - **Learning costs time and money.** GIMP took 2 h 16 min and $2.94. Small apps cost under $0.40. A run stops at its budget,
   $0.50 unless you change it.
 - **Tools are as slow as the app.** They click through it, so a call takes seconds.
