@@ -85,6 +85,12 @@ async def ensure_budget(ctx: CallContext) -> None:
         state = await control.get_state(ctx.run_id)
         if state.mode == "stopping":
             raise control.StopRequested()
+        if state.wrap_up:
+            # The run is ending because its budget is spent: it cannot wait for a new one again. Writing more tools is what
+            # costs; the small calls that end a group or check what was built go on.
+            if ctx.role in ("codegen", "task_codegen"):
+                raise BudgetExceeded(f"${cost:.3f} of ${budget:.2f} is spent")
+            return
         if not (state.mode == "paused" and state.reason == "budget"):
             async with get_engine().begin() as conn:
                 await conn.execute(

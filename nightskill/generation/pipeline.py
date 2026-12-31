@@ -43,7 +43,8 @@ from nightskill.log import get_logger
 from nightskill.runtime.ns_runtime import PICTURE_CHANGED
 from nightskill.memory import lessons as lesson_store
 from nightskill.memory.l2 import consolidate_all
-from nightskill.models.llm import CallContext, invoke
+from nightskill.models.llm import BudgetExceeded, CallContext, invoke, run_budget
+from nightskill.models.router import get_router
 from nightskill.prompts import render
 from nightskill.runtime.ns_runtime import CHECK_FAILED
 from nightskill.sandbox.pool import app_platform, get_pool
@@ -354,6 +355,27 @@ async def route_hints(app: str, ran: dict[str, Any]) -> dict[str, str]:
 
 
 CALL_ERROR_RX = re.compile(r"Error calling tool '(\w+)'")
+
+
+MORE_CALLS = 7  # after the first one: a second look, batches from the catalog, fixes
+
+
+def affordable_role(context: str, spent: float, budget: float) -> str:
+    """The model that writes the tools of a whole app: the one of `codegen` when what is left of the budget pays for a whole
+    generation with it, else the small one of `task_codegen`. A big app's context alone cost $0.10 on the bigger model, a
+    third of a $0.30 budget, and the run ended with the first tools it wrote."""
+    from nightskill.models.pricing import Usage, compute_cost
+
+    router, tokens = get_router(), len(context) // 3
+    model, small = router.resolve("codegen"), router.resolve("task_codegen")
+    if model.model_id == small.model_id:
+        return "codegen"
+    need = compute_cost(router.pricing, model.model_id, model.kind, Usage(
+        input_tokens=2500 * MORE_CALLS, output_tokens=1000 * (MORE_CALLS + 1), cache_write_tokens=tokens, cache_read_tokens=tokens * MORE_CALLS)).total
+    if need <= budget - spent:
+        return "codegen"
+    log.info("codegen_small", need=round(need, 3), left=round(budget - spent, 3), model=small.model_id)
+    return "task_codegen"
 
 
 def writes_files(t: ToolSpec) -> bool:
@@ -894,17 +916,21 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     )
 
     web = app.get("kind") == "web"
+    role = "task_codegen" if app.get("focused") else affordable_role(context, *(await run_budget(run_id)))
 
     async def codegen(names: list[str], failures: str, second_look: str = "", more: str = "",
                       from_caps: str = "", left_out: list[str] | None = None, retry: str = "", lost: str = "") -> list[ToolSpec]:
         task = render("codegen", only=", ".join(names), failures=failures, second_look=second_look, more=more,
                       batch=CODEGEN_BATCH, caps=from_caps, retry=retry, lost=lost)
-        _, parsed = await invoke(
-            CallContext(role="task_codegen" if app.get("focused") else "codegen", run_id=run_id, agent_id="codegen",
-                        tags=["generate"]),
-            [SystemMessage(content=context), HumanMessage(content=task)],
-            schema=CodegenOutput,
-        )
+        try:
+            _, parsed = await invoke(
+                CallContext(role=role, run_id=run_id, agent_id="codegen", tags=["generate"]),
+                [SystemMessage(content=context), HumanMessage(content=task)],
+                schema=CodegenOutput,
+            )
+        except BudgetExceeded as exc:  # what is written so far is tested and shipped
+            log.info("codegen_budget_spent", run_id=run_id, error=str(exc))
+            return []
         out = [name_the_contact(t) for t in (parsed.tools if parsed else [])[:CODEGEN_BATCH]]
         if parsed and not (names or more or from_caps):
             # Only the answers about the wanted capabilities (the first one, then its second look) say which are
