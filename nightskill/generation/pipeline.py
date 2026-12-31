@@ -446,9 +446,24 @@ def saw_buttons(seen: dict[str, set[str]], text: str) -> None:
             seen[role] |= asked_buttons(text)
 
 
+def steady_text(first: str, second: str) -> str:
+    """What two answers of the same tool have in common when the app answers differently each time (a game that plays its
+    next match, a clock), from the messages of two failed tests. "" when the answers are the same or there are not two."""
+    def parts(message: str) -> list[str]:
+        got = re.match(r"AssertionError: got (.*)", message or "", re.S)
+        return [p.strip(" \"'") for p in re.split(r"\\n|\n| \| ", got.group(1).split("\nassert ")[0])] if got else []
+
+    a, b = parts(first), parts(second)
+    if not a or not b or a == b:
+        return ""
+    same = [p for p in dict.fromkeys(a) if p in b and len(re.sub(r"[\W\d_]", "", p)) >= 4]
+    return ", ".join(repr(p[:60]) for p in same[-12:])
+
+
 def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[dict[str, Any]],
                     usable: list[ToolSpec] | None = None, routes: dict[str, str] | None = None,
-                    blocked: dict[str, tuple[str, str]] | None = None, diagnosis: dict[str, str] | None = None) -> str:
+                    blocked: dict[str, tuple[str, str]] | None = None, diagnosis: dict[str, str] | None = None,
+                    steady: dict[str, str] | None = None) -> str:
     """What each failed tool did, what its test expected and what it got, for one codegen fix. `blocked` names the
     tools whose test never ran them, because a setup call to another tool failed: (that tool, its failure).
     `diagnosis`: what the steps of each tool did in the app, step by step (see `diagnose`)."""
@@ -481,6 +496,9 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
                      "Choose args whose result differs from how the app starts: for a tool that opens, selects or "
                      "switches to something, another item than the one open at the start (another file, tab or row), "
                      "or a setup that first moves away from it.")
+        if same := (steady or {}).get(t.name):
+            hint += (f"\n  The app answers differently each time (two tests in a row did). What both answers had: {same}. Expect one of "
+                     "these, not a value that one answer had by chance. Whether the tool did anything is checked apart from that.")
         if (diagnosis or {}).get(t.name) and t.name not in blocked:
             hint += f"\n  What its steps did in the app: {diagnosis[t.name]}."
         if t.name in blocked:
@@ -1175,6 +1193,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 return ran
 
             pending = list(candidates)
+            answered: dict[str, str] = {}  # the last failed answer of each tool
             fix_rounds = FIX_ROUNDS + bool(app.get("focused"))  # a task you asked for gets one more try
             for round_ in range(fix_rounds + 1):
                 # Tools verified earlier ship with the test server too: tests use them to set up data.
@@ -1252,8 +1271,11 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # Step by step, what each failed tool did, for the ones whose own steps ran (not stopped by a setup).
                 diagnosis = {t.name: d for t in failing if t.name not in blocked and (
                     d := diagnose(own_calls(t.name, traces), survey_forms(run_settings)))}
+                said = {t.name: next((v["message"] for k, v in ran.items() if is_test_of(t.name, k) and not v["passed"]), "") for t in failing}
+                steady = {n: same for n, m in said.items() if (same := steady_text(answered.get(n, ""), m))}
+                answered |= said
                 notes = _test_fix_notes(failing, ran, results, list(others.values()), await route_hints(app_name, ran),
-                                        blocked, diagnosis)
+                                        blocked, diagnosis, steady)
                 built_from = [c for c in caps if any(t.capability == c["id"] for t in failing)]
                 if built_from:
                     notes += "\n\nThe capabilities these tools build, with their recorded routes:\n" + render_caps(built_from)

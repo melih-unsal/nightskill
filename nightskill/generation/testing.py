@@ -141,7 +141,7 @@ async def run_pytest(server_dir: Path, sandbox_url: str, timeout: float | None =
             bad = failure if failure is not None else error
             results[name] = {
                 "passed": bad is None and case.find("skipped") is None,
-                "message": (bad.get("message") or bad.text or "")[:800] if bad is not None else "",
+                "message": (bad.get("message") or bad.text or "")[:6000] if bad is not None else "",
             }
         return results
 
