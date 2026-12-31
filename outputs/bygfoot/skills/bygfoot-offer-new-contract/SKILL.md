@@ -1,11 +1,11 @@
 ---
 name: bygfoot-offer-new-contract
-description: Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer, which names the player the offer was made for. Works on Bygfoot Football Manager; returns the visible text after the offer, which holds the name of the player the offer was made for.
+description: Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer. Works on Bygfoot Football Manager; returns the visible text after the offer.
 ---
 
 # Bygfoot Offer New Contract
 
-Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer, which names the player the offer was made for.
+Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer.
 
 Learned automatically by nightskill from Bygfoot Football Manager (run `bygfoot-12310509-0397`, 2026-12-31).
 Status: **verified** (generated tests passed against a fresh app instance).
@@ -14,7 +14,7 @@ Status: **verified** (generated tests passed against a fresh app instance).
 
 Call `bygfoot_offer_new_contract` on the `nightskill-bygfoot` MCP server
 (`player_row`: the squad list row of the player, number and name as shown, e.g. '15 Luke Rainerio').
-It returns: the visible text after the offer, which holds the name of the player the offer was made for
+It returns: the visible text after the offer
 
 ## Steps (what the tool does in the app)
 

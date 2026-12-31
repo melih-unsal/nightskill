@@ -1,11 +1,11 @@
 ---
 name: bygfoot-rearrange-team
-description: Lets the game rearrange our team's players into its best lineup, changing the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts. Works on Bygfoot Football Manager; returns The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the team was rearranged, as JSON records.
+description: Uses the Rearrange team menu command of the game to rearrange our team's players, which changes the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts. Works on Bygfoot Football Manager; returns The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the rearrangement, as JSON records.
 ---
 
 # Bygfoot Rearrange Team
 
-Lets the game rearrange our team's players into its best lineup, changing the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts.
+Uses the Rearrange team menu command of the game to rearrange our team's players, which changes the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts.
 
 Learned automatically by nightskill from Bygfoot Football Manager (run `bygfoot-12310509-0397`, 2026-12-31).
 Status: **verified** (generated tests passed against a fresh app instance).
@@ -14,7 +14,7 @@ Status: **verified** (generated tests passed against a fresh app instance).
 
 Call `bygfoot_rearrange_team` on the `nightskill-bygfoot` MCP server
 (no arguments).
-It returns: The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the team was rearranged, as JSON records.
+It returns: The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the rearrangement, as JSON records.
 
 ## Steps (what the tool does in the app)
 
@@ -29,7 +29,7 @@ Passing tests ran these tools in this order, each on what the step before left i
 ### bygfoot_swap_players -> bygfoot_rearrange_team
 
 1. `bygfoot_swap_players` (Swaps two players of our squad by their names, for example a first-eleven player with a substitute): leaves the app ready for `bygfoot_rearrange_team`.
-2. `bygfoot_rearrange_team` (Lets the game rearrange our team's players into its best lineup, changing the starting eleven and...): returns The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the team was rearranged, as JSON records.
+2. `bygfoot_rearrange_team` (Uses the Rearrange team menu command of the game to rearrange our team's players, which changes...): returns The rows of the Player list 1 table (Name, CPos, Pos, CSk, Sk, Fit, Status, Age, Etal) after the rearrangement, as JSON records.
 
 Example, with the arguments of the test that passed:
 

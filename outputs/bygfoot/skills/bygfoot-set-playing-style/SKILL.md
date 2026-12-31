@@ -1,11 +1,11 @@
 ---
 name: bygfoot-set-playing-style
-description: Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the style the team table shows afterwards. Works on Bygfoot Football Manager; returns The visible text after the style was chosen.
+description: Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the visible text after the style was chosen. Works on Bygfoot Football Manager; returns The visible text after the style was chosen.
 ---
 
 # Bygfoot Set Playing Style
 
-Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the style the team table shows afterwards.
+Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the visible text after the style was chosen.
 
 Learned automatically by nightskill from Bygfoot Football Manager (run `bygfoot-12310509-0397`, 2026-12-31).
 Status: **verified** (generated tests passed against a fresh app instance).

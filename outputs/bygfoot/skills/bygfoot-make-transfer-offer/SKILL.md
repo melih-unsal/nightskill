@@ -1,11 +1,11 @@
 ---
 name: bygfoot-make-transfer-offer
-description: Makes a transfer offer for a player on the transfer list, with the given fee and wage, and confirms it. Returns the Manager message the game shows after the offer. Works on Bygfoot Football Manager; returns The visible texts of the main window after the offer, including the Manager message: 'Your offer will be considered next week.' when the offer is sent.
+description: Makes a transfer offer for a player on the transfer list, with the given fee and wage, and presses OK. Returns the visible texts of the main window after the offer, including the Manager message the game shows after the offer. Works on Bygfoot Football Manager; returns The visible texts of the main window after the offer, including the Manager message: 'Your offer will be considered next week.' when the offer is sent.
 ---
 
 # Bygfoot Make Transfer Offer
 
-Makes a transfer offer for a player on the transfer list, with the given fee and wage, and confirms it. Returns the Manager message the game shows after the offer.
+Makes a transfer offer for a player on the transfer list, with the given fee and wage, and presses OK. Returns the visible texts of the main window after the offer, including the Manager message the game shows after the offer.
 
 Learned automatically by nightskill from Bygfoot Football Manager (run `bygfoot-12310509-0397`, 2026-12-31).
 Status: **verified** (generated tests passed against a fresh app instance).

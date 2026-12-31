@@ -18,14 +18,14 @@
 | `bygfoot_swap_players` | first_player: string, second_player: string | Swaps two players of our squad by their names, for example a first-eleven player with a substitute. Returns the squad rows after the swap; call bygfoot_read_squad to see the full squad first. |
 | `bygfoot_read_transfer_list` | - | Opens the transfer list and returns every player on it with position, skill, age, team and league, so use it to see who is for sale before making an offer with bygfoot_make_transfer_offer. |
 | `bygfoot_put_on_transfer_list` | player: string | Puts one of our players on the transfer list by name. Returns the squad rows after the change. |
-| `bygfoot_rearrange_team` | - | Lets the game rearrange our team's players into its best lineup, changing the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts. |
+| `bygfoot_rearrange_team` | - | Uses the Rearrange team menu command of the game to rearrange our team's players, which changes the starting eleven and the substitutes. Returns the squad rows after the rearrangement, so read them to see who now starts. |
 | `bygfoot_set_formation` | formation: string | Sets the formation of our own team by its number, such as 442, 433 or 532 (the digits must sum to 10). Returns the squad list, where each player's CPos shows the position the new formation gives. |
-| `bygfoot_set_playing_style` | style: string | Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the style the team table shows afterwards. |
-| `bygfoot_play_week` | - | Plays the next week of the season by pressing Begin a new week and returns the Manager message and the week's result. |
-| `bygfoot_make_transfer_offer` | player: string, fee: integer, wage: integer | Makes a transfer offer for a player on the transfer list, with the given fee and wage, and confirms it. Returns the Manager message the game shows after the offer. |
+| `bygfoot_set_playing_style` | style: string | Sets the playing style of our own team by its name: All Out Defend, Defend, Balanced, Attack or All Out Attack. Returns the visible text after the style was chosen. |
+| `bygfoot_play_week` | - | Plays the next week of the season by pressing Begin a new week and returns the visible texts after the week was played, including the Manager message about the result of our match. |
+| `bygfoot_make_transfer_offer` | player: string, fee: integer, wage: integer | Makes a transfer offer for a player on the transfer list, with the given fee and wage, and presses OK. Returns the visible texts of the main window after the offer, including the Manager message the game shows after the offer. |
 | `bygfoot_remove_from_transfer_list` | player: string | Takes one of our players off the transfer list by name, so he is no longer for sale. Returns the transfer list after the change; call bygfoot_read_transfer_list to see the list again. |
-| `bygfoot_offer_new_contract` | player_row: string | Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer, which names the player the offer was made for. |
-| `bygfoot_set_boost` | boost: string | Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the chosen boost is set. |
+| `bygfoot_offer_new_contract` | player_row: string | Offers a new contract to one of our players, chosen by the row of the squad list that holds the player's name, such as '15 Luke Rainerio'. Returns the screen text after the offer. |
+| `bygfoot_set_boost` | boost: string | Sets the boost of your own team to On, Off or Anti through the Team menu. Returns 'checked' when the boost radio menu item is checked after the choice, 'unchecked' otherwise. |
 
 Marked destructive (`destructiveHint`, so MCP clients ask before running them):
 
