@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from nightskill.drivers import atspi
-from nightskill.drivers.base import resolve_selector
+from nightskill.drivers.base import Element, resolve_selector
 
 HEADERS = ["Maker", "Part number", "Power"]
 VIEW = (20, 200, 300, 60)  # three rows of 20 pixels
@@ -149,3 +149,25 @@ def test_a_cell_is_found_while_nothing_is_chosen_in_its_table():
     assert unseen(ORDERS, "Order 9, Invoice") is None
     assert unseen(ORDERS[:1], "Order 9, Delivery") == (0, 2)  # the only row, under another name
     assert unseen(ORDERS, "Order 8, Price") is None and unseen(ORDERS, "Order 8") is None
+
+
+def test_a_tool_says_that_it_read_a_part_of_the_list(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    monkeypatch.setattr(rt, "_warning", "")
+    grid = {"columns": ["Maker", "Power"], "rows": [["A", "1"], ["B", "2"]], "first": 4, "of": 800}
+    assert rt._records({"tables": [grid]}) == [{"maker": "A", "power": "1"}, {"maker": "B", "power": "2"}]
+    assert "rows 4 to 5 of a list of 800" in rt._warning
+    monkeypatch.setattr(rt, "_warning", "")
+    rt._records({"tables": [{**grid, "of": 2}]})
+    assert rt._warning == ""
+
+
+def test_a_row_is_found_by_a_part_of_its_name_when_only_one_row_has_it():
+    def row(name: str) -> Element:
+        return Element(id=name, role="table row", name=name, attrs={"cells": f"{name}\nmaker"})
+
+    rows = [row("40960O8000-P")]
+    assert resolve_selector(rows, {"role": "table row", "name": "O8000"}) is rows[0]
+    rows.append(row("20146O8000-P"))
+    assert resolve_selector(rows, {"role": "table row", "name": "O8000"}) is None

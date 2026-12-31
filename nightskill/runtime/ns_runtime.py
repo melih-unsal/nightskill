@@ -1142,6 +1142,7 @@ def _records(snap: dict[str, Any], column: str = "") -> list[dict[str, str]] | N
     players of a squad start and which sit on the bench.
     With `column` it is the table that has this column: a game shows the squad beside every list it opens, and the
     longest table of the screen is then always the squad."""
+    global _warning
     tables = [t for t in snap.get("tables") or [] if any(str(c).strip() for c in t.get("columns") or [])]
     if column:
         tables = [t for t in tables if column.strip().lower() in {str(c).strip().lower() for c in t["columns"]}]
@@ -1150,6 +1151,12 @@ def _records(snap: dict[str, Any], column: str = "") -> list[dict[str, str]] | N
     if not tables:
         return None
     table = max(tables, key=lambda t: len(t.get("rows") or []))
+    if (whole := int(table.get("of") or 0)) > len(table.get("rows") or []):
+        first = int(table.get("first") or 1)
+        said = (f"These are rows {first} to {first + len(table['rows']) - 1} of a list of {whole}: only what is in view is read. "
+                "Narrow the list with a search or a filter to see the others.")
+        if said not in _warning:
+            _warning = f"{_warning} {said}".strip()
     cols, seen = table["columns"], set()
     keys = [_key(c, i, seen) if c.strip() else None for i, c in enumerate(cols)]
     if keys and keys[0] is None and _numbered(table.get("rows") or []):
