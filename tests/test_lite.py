@@ -624,3 +624,59 @@ def test_every_user_gets_a_lock_folder_of_their_own(tmp_path, monkeypatch) -> No
     monkeypatch.setattr(lite.os, "geteuid", lambda: 1000, raising=False)
     lite.make_runtime_dir()
     assert (tmp_path / "run" / "python_PostgresServer").is_dir()
+
+
+def test_a_desktop_app_gets_more_desktops_only_where_two_copies_can_run(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(lite, "host_platform", lambda: "linux")
+    monkeypatch.setattr(lite.os, "cpu_count", lambda: 8)
+    opts = lite.LiteOptions(desktops=3)
+    assert lite.desktops_for(opts, True) == 3 and lite.desktops_for(opts, False) == 1
+    assert 1 <= lite.desktops_for(lite.LiteOptions(), True) <= 3
+    for own in ({"account": True}, {"sandbox": True}, {"repair": {"a": "b"}}):
+        assert lite.desktops_for(lite.LiteOptions(desktops=3, **own), True) == 1
+    monkeypatch.setattr(lite.os, "cpu_count", lambda: 1)
+    assert lite.desktops_for(lite.LiteOptions(), True) == 1
+
+    opens: list[str] = []
+    stopped: list[str] = []
+
+    class Driver:
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        async def launch(self, app) -> None:  # noqa: ANN001, ARG002
+            opens.append(self.url)
+            if len(opens) > only:
+                raise RuntimeError("it is open already")
+
+        async def snapshot(self):  # noqa: ANN202
+            return type("S", (), {"elements": [1]})()
+
+        async def close(self) -> None:
+            return None
+
+    monkeypatch.setattr("nightskill.drivers.remote.RemoteDriver", Driver)
+    monkeypatch.setattr("nightskill.config.get_app", lambda name: {"name": name})
+    monkeypatch.setattr(lite, "start_slot", lambda o, *a, number, **k: (f"d{number}", f"x{number}", ""))
+    monkeypatch.setattr(lite, "stop_slot", lambda daemon, desk: stopped.append(daemon))
+    only = 3
+    assert [d for d, _, _ in lite.more_slots(opts, tmp_path, "app", 3)] == ["d2", "d3"] and len(set(opens)) == 3
+    only = 1  # an app that opens once on a computer: one desktop, and what was started for the second one is stopped
+    opens.clear()
+    assert lite.more_slots(opts, tmp_path, "app", 3) == [] and stopped == ["d2"]
+
+
+def test_an_app_on_a_private_desktop_has_temporary_files_of_its_own(tmp_path, monkeypatch) -> None:
+    import tempfile
+
+    from nightskill.drivers.atspi import own_tmp
+
+    short = Path(tempfile.mkdtemp(prefix="ns-"))  # a socket's path is short: pytest's own folder is too long
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(short))
+    monkeypatch.delenv("NIGHTSKILL_OWN_HOME", raising=False)
+    assert own_tmp() == {}  # your own screen: nothing is changed
+    monkeypatch.setenv("NIGHTSKILL_OWN_HOME", str(short))
+    monkeypatch.setenv("HOME", str(short))
+    assert own_tmp() == {"TMPDIR": f"{short}/tmp"} and (short / "tmp").is_dir()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/x" * 60)
+    assert own_tmp() == {}
