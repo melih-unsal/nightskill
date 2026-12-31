@@ -85,7 +85,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 7, 'b': 5})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_add", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 7, 'b': 5}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -114,7 +118,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 9, 'b': 4})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_subtract", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 9, 'b': 4}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -143,7 +151,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 6, 'b': 3})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_multiply", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 6, 'b': 3}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -172,7 +184,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 8, 'b': 2})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_divide", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 8, 'b': 2}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -201,7 +217,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 9})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_square_root", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 9}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -230,7 +250,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 5})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_percent", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 5}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -257,7 +281,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_get_version", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -286,7 +314,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 1})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_cosine", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 1}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -315,7 +347,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 1})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_sine", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 1}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -344,7 +380,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 3})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_factorial", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 3}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -373,7 +413,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'a': 3})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("calculator_square", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'a': 3}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

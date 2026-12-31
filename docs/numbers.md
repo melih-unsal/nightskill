@@ -19,7 +19,7 @@ Most of these are single runs on one computer. Yours will differ.
 | Number | What it is | File |
 | --- | --- | --- |
 | $0.06 to $1.29, with screens, actions and tools | what one learning run of an app cost | `report.md` of each app, linked in the [table](examples.md) |
-| 369 tools in 23 apps | the tools in the hub | [`outputs/hub.json`](https://github.com/melih-unsal/nightskill/blob/main/outputs/hub.json) |
+| 372 tools in 23 apps | the tools in the hub | [`outputs/hub.json`](https://github.com/melih-unsal/nightskill/blob/main/outputs/hub.json) |
 | under $0.40 for 17 of the 23 apps | 13 learning runs and 4 apps that were taught tool by tool | the reports, [taught-apps.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/taught-apps.json) |
 | $2.94, 1005 screens, 2010 actions | the full run of GIMP | [report](https://github.com/melih-unsal/nightskill/blob/main/outputs/gimp-2-10/report.md) |
 | 2 h 16 min, 108 tools | the same run of GIMP: its time, and the tools that passed. The report has more tools, since those of an earlier run were added | [the commit with the run](https://github.com/melih-unsal/nightskill/commit/dbcaa26d98a37b0d8db3326e136c9c82e625e846) |

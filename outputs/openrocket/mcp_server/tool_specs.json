@@ -1005,7 +1005,7 @@
       {
         "args": [],
         "setup": [],
-        "expect_contains": "\"Wind direction\": \"0 \u00b0\"",
+        "expect_contains": "\"Wind direction\": \"0 °\"",
         "expect_equals": null,
         "check": null,
         "contrast": null,
@@ -2013,7 +2013,7 @@
       {
         "op": "click",
         "role": "menu item",
-        "name": "Save as\u2026",
+        "name": "Save as…",
         "text": null,
         "keys": null,
         "param": null,
@@ -2183,7 +2183,7 @@
       {
         "op": "click",
         "role": "menu item",
-        "name": "Save decal image\u2026",
+        "name": "Save decal image…",
         "text": null,
         "keys": null,
         "param": null,
@@ -2949,7 +2949,7 @@
       {
         "name": "component_material",
         "type": "string",
-        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm\u00b3)', 'Acrylic (1.19 g/cm\u00b3)', 'Aluminum (2.7 g/cm\u00b3)', 'Balsa (0.17 g/cm\u00b3)', 'Basswood (0.5 g/cm\u00b3)', 'Birch (0.67 g/cm\u00b3)', 'Blue tube (1.3 g/cm\u00b3)', 'Brass (8.6 g/cm\u00b3)'",
+        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'",
         "options": null,
         "optional": true,
         "default": null
@@ -2957,7 +2957,7 @@
       {
         "name": "component_finish",
         "type": "string",
-        "description": "Component finish on the General tab, one of 'Rough (500 \u00b5m)', 'Rough unfinished (250 \u00b5m)', 'Unfinished (150 \u00b5m)', 'Regular paint (60 \u00b5m)', 'Smooth paint (20 \u00b5m)', 'Optimum paint (5 \u00b5m)', 'Aircraft sheet-metal (2 \u00b5m)', 'Finished/polished surface (0.5 \u00b5m)', 'Mirror surface (0 \u00b5m)'",
+        "description": "Component finish on the General tab, one of 'Rough (500 µm)', 'Rough unfinished (250 µm)', 'Unfinished (150 µm)', 'Regular paint (60 µm)', 'Smooth paint (20 µm)', 'Optimum paint (5 µm)', 'Aircraft sheet-metal (2 µm)', 'Finished/polished surface (0.5 µm)', 'Mirror surface (0 µm)'",
         "options": null,
         "optional": true,
         "default": null
@@ -3693,7 +3693,7 @@
       {
         "name": "component_material",
         "type": "string",
-        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm\u00b3)', 'Acrylic (1.19 g/cm\u00b3)', 'Aluminum (2.7 g/cm\u00b3)', 'Balsa (0.17 g/cm\u00b3)', 'Basswood (0.5 g/cm\u00b3)', 'Birch (0.67 g/cm\u00b3)', 'Blue tube (1.3 g/cm\u00b3)', 'Brass (8.6 g/cm\u00b3)'",
+        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'",
         "options": null,
         "optional": true,
         "default": null
@@ -4528,7 +4528,7 @@
       {
         "name": "rotation",
         "type": "number",
-        "description": "Rotation on the General tab in \u00b0, e.g. 19",
+        "description": "Rotation on the General tab in °, e.g. 19",
         "options": null,
         "optional": true,
         "default": null
@@ -4536,7 +4536,7 @@
       {
         "name": "component_material",
         "type": "string",
-        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm\u00b3)', 'Acrylic (1.19 g/cm\u00b3)', 'Aluminum (2.7 g/cm\u00b3)', 'Balsa (0.17 g/cm\u00b3)', 'Basswood (0.5 g/cm\u00b3)', 'Birch (0.67 g/cm\u00b3)', 'Blue tube (1.3 g/cm\u00b3)', 'Brass (8.6 g/cm\u00b3)'",
+        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'",
         "options": null,
         "optional": true,
         "default": null
@@ -4544,7 +4544,7 @@
       {
         "name": "component_finish",
         "type": "string",
-        "description": "Component finish on the General tab, one of 'Rough (500 \u00b5m)', 'Rough unfinished (250 \u00b5m)', 'Unfinished (150 \u00b5m)', 'Regular paint (60 \u00b5m)', 'Smooth paint (20 \u00b5m)', 'Optimum paint (5 \u00b5m)', 'Aircraft sheet-metal (2 \u00b5m)', 'Finished/polished surface (0.5 \u00b5m)', 'Mirror surface (0 \u00b5m)'",
+        "description": "Component finish on the General tab, one of 'Rough (500 µm)', 'Rough unfinished (250 µm)', 'Unfinished (150 µm)', 'Regular paint (60 µm)', 'Smooth paint (20 µm)', 'Optimum paint (5 µm)', 'Aircraft sheet-metal (2 µm)', 'Finished/polished surface (0.5 µm)', 'Mirror surface (0 µm)'",
         "options": null,
         "optional": true,
         "default": null
@@ -5323,7 +5323,7 @@
       {
         "name": "approximate_density",
         "type": "number",
-        "description": "Approximate density on the General tab in g/cm\u00b3, e.g. 0.16",
+        "description": "Approximate density on the General tab in g/cm³, e.g. 0.16",
         "options": null,
         "optional": true,
         "default": null
@@ -5376,7 +5376,7 @@
       {
         "name": "radial_direction",
         "type": "number",
-        "description": "Radial direction on the Radial position tab in \u00b0, e.g. 0",
+        "description": "Radial direction on the Radial position tab in °, e.g. 0",
         "options": null,
         "optional": true,
         "default": null
@@ -6256,7 +6256,7 @@
       {
         "name": "component_material",
         "type": "string",
-        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm\u00b3)', 'Acrylic (1.19 g/cm\u00b3)', 'Aluminum (2.7 g/cm\u00b3)', 'Balsa (0.17 g/cm\u00b3)', 'Basswood (0.5 g/cm\u00b3)', 'Birch (0.67 g/cm\u00b3)', 'Blue tube (1.3 g/cm\u00b3)', 'Brass (8.6 g/cm\u00b3)'",
+        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'",
         "options": null,
         "optional": true,
         "default": null
@@ -6264,7 +6264,7 @@
       {
         "name": "component_finish",
         "type": "string",
-        "description": "Component finish on the General tab, one of 'Rough (500 \u00b5m)', 'Rough unfinished (250 \u00b5m)', 'Unfinished (150 \u00b5m)', 'Regular paint (60 \u00b5m)', 'Smooth paint (20 \u00b5m)', 'Optimum paint (5 \u00b5m)', 'Aircraft sheet-metal (2 \u00b5m)', 'Finished/polished surface (0.5 \u00b5m)', 'Mirror surface (0 \u00b5m)'",
+        "description": "Component finish on the General tab, one of 'Rough (500 µm)', 'Rough unfinished (250 µm)', 'Unfinished (150 µm)', 'Regular paint (60 µm)', 'Smooth paint (20 µm)', 'Optimum paint (5 µm)', 'Aircraft sheet-metal (2 µm)', 'Finished/polished surface (0.5 µm)', 'Mirror surface (0 µm)'",
         "options": null,
         "optional": true,
         "default": null
@@ -7097,7 +7097,7 @@
       {
         "name": "material",
         "type": "string",
-        "description": "Material on the General tab, one of 'Cellophane (18 g/m\u00b2)', 'Cr\u00eape paper (25 g/m\u00b2)', 'Mylar (21 g/m\u00b2)', 'Paper (office) (80 g/m\u00b2)', 'Polyethylene (heavy) (40 g/m\u00b2)', 'Polyethylene (thin) (15 g/m\u00b2)', 'Ripstop nylon (67 g/m\u00b2)', 'Silk (60 g/m\u00b2)', '(ud) Ripstop nylon (67 g/m\u00b2)'",
+        "description": "Material on the General tab, one of 'Cellophane (18 g/m²)', 'Crêpe paper (25 g/m²)', 'Mylar (21 g/m²)', 'Paper (office) (80 g/m²)', 'Polyethylene (heavy) (40 g/m²)', 'Polyethylene (thin) (15 g/m²)', 'Ripstop nylon (67 g/m²)', 'Silk (60 g/m²)', '(ud) Ripstop nylon (67 g/m²)'",
         "options": null,
         "optional": true,
         "default": null
@@ -7174,7 +7174,7 @@
       {
         "name": "radial_direction",
         "type": "number",
-        "description": "Radial direction on the Radial position tab in \u00b0, e.g. 0",
+        "description": "Radial direction on the Radial position tab in °, e.g. 0",
         "options": null,
         "optional": true,
         "default": null
@@ -8022,7 +8022,7 @@
       {
         "name": "radial_direction",
         "type": "number",
-        "description": "Radial direction on the Radial position tab in \u00b0, e.g. 0",
+        "description": "Radial direction on the Radial position tab in °, e.g. 0",
         "options": null,
         "optional": true,
         "default": null
@@ -8969,7 +8969,7 @@
       {
         "name": "fin_cant",
         "type": "number",
-        "description": "Fin cant on the General tab in \u00b0, e.g. 0",
+        "description": "Fin cant on the General tab in °, e.g. 0",
         "options": null,
         "optional": true,
         "default": null
@@ -9009,7 +9009,7 @@
       {
         "name": "sweep_angle",
         "type": "number",
-        "description": "Sweep angle on the General tab in \u00b0, e.g. 40.3",
+        "description": "Sweep angle on the General tab in °, e.g. 40.3",
         "options": null,
         "optional": true,
         "default": null
@@ -9050,7 +9050,7 @@
       {
         "name": "fin_rotation",
         "type": "number",
-        "description": "Fin rotation on the General tab in \u00b0, e.g. 0",
+        "description": "Fin rotation on the General tab in °, e.g. 0",
         "options": null,
         "optional": true,
         "default": null
@@ -9058,7 +9058,7 @@
       {
         "name": "component_material",
         "type": "string",
-        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm\u00b3)', 'Acrylic (1.19 g/cm\u00b3)', 'Aluminum (2.7 g/cm\u00b3)', 'Balsa (0.17 g/cm\u00b3)', 'Basswood (0.5 g/cm\u00b3)', 'Birch (0.67 g/cm\u00b3)', 'Blue tube (1.3 g/cm\u00b3)', 'Brass (8.6 g/cm\u00b3)'",
+        "description": "Component material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'",
         "options": null,
         "optional": true,
         "default": null
@@ -9066,7 +9066,7 @@
       {
         "name": "component_finish",
         "type": "string",
-        "description": "Component finish on the General tab, one of 'Rough (500 \u00b5m)', 'Rough unfinished (250 \u00b5m)', 'Unfinished (150 \u00b5m)', 'Regular paint (60 \u00b5m)', 'Smooth paint (20 \u00b5m)', 'Optimum paint (5 \u00b5m)', 'Aircraft sheet-metal (2 \u00b5m)', 'Finished/polished surface (0.5 \u00b5m)', 'Mirror surface (0 \u00b5m)'",
+        "description": "Component finish on the General tab, one of 'Rough (500 µm)', 'Rough unfinished (250 µm)', 'Unfinished (150 µm)', 'Regular paint (60 µm)', 'Smooth paint (20 µm)', 'Optimum paint (5 µm)', 'Aircraft sheet-metal (2 µm)', 'Finished/polished surface (0.5 µm)', 'Mirror surface (0 µm)'",
         "options": null,
         "optional": true,
         "default": null
@@ -9082,7 +9082,7 @@
       {
         "name": "fillet_material",
         "type": "string",
-        "description": "Fillet material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm\u00b3)', 'Acrylic (1.19 g/cm\u00b3)', 'Aluminum (2.7 g/cm\u00b3)', 'Balsa (0.17 g/cm\u00b3)', 'Basswood (0.5 g/cm\u00b3)', 'Birch (0.67 g/cm\u00b3)', 'Blue tube (1.3 g/cm\u00b3)', 'Brass (8.6 g/cm\u00b3)'",
+        "description": "Fillet material on the General tab, one of 33 such as 'ABS - 100% infill (1.05 g/cm³)', 'Acrylic (1.19 g/cm³)', 'Aluminum (2.7 g/cm³)', 'Balsa (0.17 g/cm³)', 'Basswood (0.5 g/cm³)', 'Birch (0.67 g/cm³)', 'Blue tube (1.3 g/cm³)', 'Brass (8.6 g/cm³)'",
         "options": null,
         "optional": true,
         "default": null
@@ -10302,5 +10302,785 @@
       "run all selected simulations"
     ],
     "first_page": null
+  },
+  "openrocket_find_motors": {
+    "name": "openrocket_find_motors",
+    "description": "Searches the motor list for a text and shows the motors that match, with their size, without choosing one. The list is that of one tube in one motor configuration.",
+    "params": [
+      {
+        "name": "search_text",
+        "type": "string",
+        "description": "text to find in the motor name (for example O8000)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "tube",
+        "type": "string",
+        "description": "the tube that holds the motor, by its column in the table (for example Inner Tube)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "configuration",
+        "type": "string",
+        "description": "the motor configuration, as its row in Motors & Configuration names it (for example [B4-4])",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Rocket design",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "tree item",
+        "name": "{tube}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Motors & Configuration",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "table row",
+        "name": "{configuration}, {tube}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Select motor",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Search",
+        "text": "{search_text}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "search_text",
+            "value": "C6"
+          },
+          {
+            "name": "tube",
+            "value": "Inner Tube"
+          },
+          {
+            "name": "configuration",
+            "value": "[B4-4]"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "C6",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false,
+        "fresh": false
+      },
+      {
+        "args": [
+          {
+            "name": "search_text",
+            "value": "D12"
+          },
+          {
+            "name": "tube",
+            "value": "Inner Tube"
+          },
+          {
+            "name": "configuration",
+            "value": "[C6-5]"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "D12",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false,
+        "fresh": false
+      }
+    ],
+    "evidence": [],
+    "again": false,
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": true,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open its page",
+      "select the tube so its motor list can be opened",
+      "open the Motors & Configuration tab that shows the motor list",
+      "select the row of the configuration, in the column of the tube",
+      "open the motor selection dialog for the tube",
+      "type the search text into the Search field to filter the motors"
+    ],
+    "first_page": null,
+    "leaves_open": null
+  },
+  "openrocket_choose_motor": {
+    "name": "openrocket_choose_motor",
+    "description": "Puts a motor, found by its name, into a tube of the rocket for one motor configuration. Returns the table of the motor configurations.",
+    "params": [
+      {
+        "name": "motor",
+        "type": "string",
+        "description": "the motor name to search for in the motor list (for example J350W)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "tube",
+        "type": "string",
+        "description": "the tube that holds the motor, by its column in the table (for example Inner Tube)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "configuration",
+        "type": "string",
+        "description": "the motor configuration, as its row in Motors & Configuration names it (for example [B4-4])",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Rocket design",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "tree item",
+        "name": "{tube}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Motors & Configuration",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "table row",
+        "name": "{configuration}, {tube}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Select motor",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "Search",
+        "text": "{motor}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "table row",
+        "name": "{motor}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "motor",
+            "value": "B6"
+          },
+          {
+            "name": "tube",
+            "value": "Inner Tube"
+          },
+          {
+            "name": "configuration",
+            "value": "[B4-4]"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "B6-4",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false,
+        "fresh": false
+      },
+      {
+        "args": [
+          {
+            "name": "motor",
+            "value": "C11"
+          },
+          {
+            "name": "tube",
+            "value": "Inner Tube"
+          },
+          {
+            "name": "configuration",
+            "value": "[A8-3]"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "C11",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false,
+        "fresh": false
+      }
+    ],
+    "evidence": [],
+    "again": false,
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open its page",
+      "open the {tube} to reach its motor settings",
+      "open the Motors & Configuration tab",
+      "select the {tube}'s motor row",
+      "open the motor selection dialog",
+      "search for the motor by name",
+      "select the motor row in the list",
+      "confirm the motor for the {tube}"
+    ],
+    "first_page": null,
+    "leaves_open": null
+  },
+  "openrocket_set_ignition_delay": {
+    "name": "openrocket_set_ignition_delay",
+    "description": "Sets how many seconds a motor waits after its ignition event before it ignites (for an upper stage that event is the burnout of the stage below), for one motor configuration. Returns the table of the motor configurations.",
+    "params": [
+      {
+        "name": "delay_seconds",
+        "type": "string",
+        "description": "seconds to wait after the ignition event (for example 5)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "tube",
+        "type": "string",
+        "description": "the tube that holds the motor, by its column in the table (for example Inner Tube)",
+        "options": null,
+        "optional": false,
+        "default": null
+      },
+      {
+        "name": "configuration",
+        "type": "string",
+        "description": "the motor configuration, as its row in Motors & Configuration names it (for example [B4-4])",
+        "options": null,
+        "optional": false,
+        "default": null
+      }
+    ],
+    "steps": [
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Rocket design",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "tree item",
+        "name": "{tube}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "page tab",
+        "name": "Motors & Configuration",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "table row",
+        "name": "{configuration}, {tube}",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "Select ignition",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "type",
+        "role": "text",
+        "name": "plus",
+        "text": "{delay_seconds}",
+        "keys": null,
+        "param": null,
+        "clear": true,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "click",
+        "role": "push button",
+        "name": "OK",
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": null,
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      },
+      {
+        "op": "read",
+        "role": null,
+        "name": null,
+        "text": null,
+        "keys": null,
+        "param": null,
+        "clear": false,
+        "seconds": null,
+        "source": "rows",
+        "state": null,
+        "css": null,
+        "row": null,
+        "optional": false,
+        "mode": null,
+        "when": null,
+        "record": null,
+        "any_row": null
+      }
+    ],
+    "returns": "what the app shows after the last step",
+    "tests": [
+      {
+        "args": [
+          {
+            "name": "delay_seconds",
+            "value": "5"
+          },
+          {
+            "name": "tube",
+            "value": "Inner Tube"
+          },
+          {
+            "name": "configuration",
+            "value": "[B4-4]"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "+ 5 s",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false,
+        "fresh": false
+      },
+      {
+        "args": [
+          {
+            "name": "delay_seconds",
+            "value": "12"
+          },
+          {
+            "name": "tube",
+            "value": "Inner Tube"
+          },
+          {
+            "name": "configuration",
+            "value": "[C6-5]"
+          }
+        ],
+        "setup": [],
+        "expect_contains": "+ 12 s",
+        "expect_equals": null,
+        "check": null,
+        "contrast": null,
+        "options": null,
+        "done": false,
+        "drawn": false,
+        "fresh": false
+      }
+    ],
+    "evidence": [],
+    "again": false,
+    "confidence": 1.0,
+    "confidence_why": "",
+    "capability": null,
+    "read_only": false,
+    "destructive": false,
+    "destructive_why": null,
+    "never": null,
+    "form": null,
+    "untested": null,
+    "direct": null,
+    "plan": [
+      "open its page",
+      "select the motor mount to reach its motor settings",
+      "open the Motors & Configuration tab",
+      "select the motor row of the mount in the configuration table",
+      "open the ignition settings for the selected motor",
+      "set the delay after the previous stage's burnout to the wanted seconds",
+      "confirm the ignition setting for this flight configuration"
+    ],
+    "first_page": null,
+    "leaves_open": null
   }
 }

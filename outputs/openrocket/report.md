@@ -9,7 +9,10 @@
 The run verified 27 tools. Afterwards a false alarm in the check for windows a tool left open was fixed (a changed
 document's title starts with `*`), and all tools were tested again without a model: the 27 passed again, and 4 more
 (`openrocket_read_rocket_optimization`, `openrocket_save_as_overwrite`, `openrocket_scale_design`,
-`openrocket_set_ignition`). This folder ships those 31. The survey found 420 settings on 19 forms and proved 132.
+`openrocket_set_ignition`). This folder ships those 31, and three more that
+`nightskill teach` made on 2026-12-31: `openrocket_find_motors`, `openrocket_choose_motor` and
+`openrocket_set_ignition_delay`. The tube and the motor configuration were then made parameters by hand, so that they work
+on any design, and the tests ran again on the example design without a model. The survey found 420 settings on 19 forms and proved 132.
 
 ## Verified tools
 

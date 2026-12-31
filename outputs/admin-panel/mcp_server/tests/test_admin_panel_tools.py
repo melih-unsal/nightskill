@@ -85,7 +85,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'order_id': '8', 'new_status': 'Paid'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_change_order_status", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'order_id': '8', 'new_status': 'Paid'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -114,7 +118,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'name': 'Ada Lovelace', 'status': 'Churned'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_change_customer_status", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'name': 'Ada Lovelace', 'status': 'Churned'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -143,7 +151,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'name': 'Test Customer', 'email': 'test@example.com', 'company': 'Test Co', 'city': 'Testville', 'status': 'Lead'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_add_customer", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'name': 'Test Customer', 'email': 'test@example.com', 'company': 'Test Co', 'city': 'Testville', 'status': 'Lead'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -170,7 +182,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'name': 'Ada'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_search_customers", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'name': 'Ada'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -197,7 +213,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'customer_name': 'Ada Lovelace'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_read_customer", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'customer_name': 'Ada Lovelace'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -224,7 +244,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'status': 'Paid'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_list_orders_by_status", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'status': 'Paid'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -251,7 +275,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'order_id': '8'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_read_order", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'order_id': '8'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -280,7 +308,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'name': 'Ada Lovelace', 'city': 'Paris'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_update_customer_city", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'name': 'Ada Lovelace', 'city': 'Paris'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -307,7 +339,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'status': 'Churned'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("admin_panel_filter_customers_by_status", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'status': 'Churned'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

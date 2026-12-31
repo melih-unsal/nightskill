@@ -85,7 +85,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'title': 'Spending in 2023', 'text_lines': 'Rent\nCar\nFood'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("libreoffice_impress_write_slide", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'title': 'Spending in 2023', 'text_lines': 'Rent\nCar\nFood'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -114,7 +118,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'title': 'Monthly budget in 2024', 'text_lines': 'Groceries\nTravel\nUtilities'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("libreoffice_impress_write_slide", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'title': 'Monthly budget in 2024', 'text_lines': 'Groceries\nTravel\nUtilities'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -143,7 +151,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'columns': '3', 'rows': '4'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("libreoffice_impress_insert_table", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'columns': '3', 'rows': '4'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -172,7 +184,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'columns': '4', 'rows': '5'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("libreoffice_impress_insert_table", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'columns': '4', 'rows': '5'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -303,7 +319,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'layout': 'Title and 2 Content'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("libreoffice_impress_set_layout", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'layout': 'Title and 2 Content'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -342,7 +362,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'layout': 'Title Only'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("libreoffice_impress_set_layout", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'layout': 'Title Only'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

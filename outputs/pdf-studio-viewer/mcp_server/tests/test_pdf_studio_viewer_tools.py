@@ -83,7 +83,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'term': 'Total'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("pdf_studio_viewer_search_text", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'term': 'Total'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -132,7 +136,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'zoom': 150})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("pdf_studio_viewer_set_zoom", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'zoom': 150}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -162,7 +170,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("pdf_studio_viewer_read_document_properties", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -194,7 +206,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("pdf_studio_viewer_rotate_right", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -222,7 +238,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'page_number': 2})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("pdf_studio_viewer_go_to_page", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'page_number': 2}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -252,7 +272,11 @@ async def test_pdf_studio_viewer_set_page_layout_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'layout': 'Cover Continuous'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("pdf_studio_viewer_set_page_layout", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'layout': 'Cover Continuous'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -282,7 +306,11 @@ async def test_pdf_studio_viewer_set_page_layout_2():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'layout': 'Facing'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("pdf_studio_viewer_set_page_layout", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'layout': 'Facing'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

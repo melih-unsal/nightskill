@@ -86,7 +86,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_read_finances", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -116,7 +120,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_read_fixtures", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -146,7 +154,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_read_league_table", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -166,7 +178,11 @@ async def test_bygfoot_read_next_opponent_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_read_next_opponent", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -196,7 +212,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_read_squad", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -228,7 +248,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_swap_players", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -258,7 +282,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_read_transfer_list", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -290,7 +318,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'player': 'Luke Rainerio'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_put_on_transfer_list", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'player': 'Luke Rainerio'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -339,7 +371,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'formation': '433'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_set_formation", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'formation': '433'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -368,7 +404,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'style': 'Attack'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_set_playing_style", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'style': 'Attack'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -399,7 +439,11 @@ async def test_bygfoot_play_week_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_play_week", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -429,7 +473,11 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_make_transfer_offer", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -474,7 +522,11 @@ async def test_bygfoot_offer_new_contract_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'player_row': 'Luke Rainerio'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_offer_new_contract", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'player_row': 'Luke Rainerio'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -503,7 +555,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'boost': 'On'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_set_boost", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'boost': 'On'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -532,7 +588,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'boost': 'Anti'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("bygfoot_set_boost", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'boost': 'Anti'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

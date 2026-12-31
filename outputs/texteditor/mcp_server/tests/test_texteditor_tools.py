@@ -85,7 +85,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'text': 'hello world'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("texteditor_write_text", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'text': 'hello world'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")

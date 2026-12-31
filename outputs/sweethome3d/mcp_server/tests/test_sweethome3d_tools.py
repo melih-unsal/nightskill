@@ -106,7 +106,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'sort_by': 'Abscissa'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_sort_furniture_by", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'sort_by': 'Abscissa'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -133,7 +137,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_zoom_plan_in", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -160,7 +168,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_zoom_plan_out", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -189,7 +201,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'mode': 'Virtual visit'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_set_view_mode", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'mode': 'Virtual visit'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -244,7 +260,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'language': 'English', 'unit': 'Centimeter', 'currency': 'USD $', 'new_walls_thickness': 10, 'new_walls_height': 250})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_set_preferences", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'language': 'English', 'unit': 'Centimeter', 'currency': 'USD $', 'new_walls_thickness': 10, 'new_walls_height': 250}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -273,7 +293,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'item': 'Coffee table €79.00'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_paste_furniture", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'item': 'Coffee table €79.00'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -302,7 +326,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'folder_name': 'NewFolder'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_new_folder_in_open", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'folder_name': 'NewFolder'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -322,7 +350,11 @@ async def test_sweethome3d_list_furniture_1():
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_list_furniture", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -351,7 +383,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_sort_furniture", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -394,7 +430,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'item': 'Armchair €199.00', 'angle_deg': 30})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_set_angle", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'item': 'Armchair €199.00', 'angle_deg': 30}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -423,7 +463,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'keyword': 'Acacia'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_add_catalog_piece", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'keyword': 'Acacia'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -467,7 +511,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'search_text': 'table'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_search_catalog", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'search_text': 'table'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -506,7 +554,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'name': 'my_home_test'})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_save_home_as", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'name': 'my_home_test'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
@@ -535,7 +587,11 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     except Exception as exc:  # noqa: BLE001
         if rt.REFUSED in str(exc):
             return  # it got as far as the first time, and the app says no to the same thing twice ("already exists")
-        raise
+        args = rt.renamed(result.data, {'keyword': 'Bar table', 'piece': 'Bar table', 'price': 120, 'x_cm': 300, 'y_cm': 200, 'angle': 30})
+        if args is None:
+            raise
+        async with Client(server.mcp) as client:  # the first call gave the row another name: again with that one
+            again = await client.call_tool("sweethome3d_add_furniture", args)
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'keyword': 'Bar table', 'piece': 'Bar table', 'price': 120, 'x_cm': 300, 'y_cm': 200, 'angle': 30}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
