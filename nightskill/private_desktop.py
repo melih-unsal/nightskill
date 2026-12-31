@@ -19,7 +19,6 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 import tomllib
 from pathlib import Path
@@ -29,6 +28,7 @@ PROGRAMS = {"Xvfb": "xvfb", "dbus-launch": "dbus-x11", "xdotool": "xdotool"}
 BUS_LAUNCHERS = ("/usr/libexec/at-spi-bus-launcher", "/usr/lib/at-spi2-core/at-spi-bus-launcher",
                  "/usr/lib/at-spi-bus-launcher", "/usr/lib64/at-spi-bus-launcher")
 SCREEN = "1280x800"
+DISPLAYS = "/tmp"  # noqa: S108 - where X keeps the numbers in use, whatever TMPDIR says: they are of the whole machine
 # What GTK, Qt, LibreOffice and Electron need to report their windows to the accessibility bus.
 A11Y_ENV = {
     "NO_AT_BRIDGE": "0", "GTK_MODULES": "gail:atk-bridge", "QT_ACCESSIBILITY": "1",
@@ -94,7 +94,7 @@ def fix_for(missing: list[str]) -> str:
 
 def free_display(start: int = 70) -> int:
     for n in range(start, start + 200):
-        if not os.path.exists(f"/tmp/.X11-unix/X{n}") and not os.path.exists(f"/tmp/.X{n}-lock"):
+        if not os.path.exists(f"{DISPLAYS}/.X11-unix/X{n}") and not os.path.exists(f"{DISPLAYS}/.X{n}-lock"):
             return n
     raise RuntimeError("no free X display number between :70 and :270")
 
@@ -157,7 +157,11 @@ class PrivateDesktop:
         start = 70
         while True:
             n = free_display(start)
-            lock = open(f"{tempfile.gettempdir()}/.nightskill-X{n}.lock", "w")  # noqa: SIM115 - held while it runs
+            try:
+                lock = open(f"{DISPLAYS}/.nightskill-X{n}.lock", "w")  # noqa: SIM115 - held while it runs
+            except PermissionError:  # another user's
+                start = n + 1
+                continue
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError:
@@ -184,7 +188,7 @@ class PrivateDesktop:
             self._spawn(["Xvfb", self.display, "-screen", "0", f"{self.screen}x24", "-nolisten", "tcp", "-ac",
                          "+extension", "RANDR"], log_dir / "xvfb.log", os.environ.copy())
         for _ in range(100):
-            if os.path.exists(f"/tmp/.X11-unix/X{n}"):
+            if os.path.exists(f"{DISPLAYS}/.X11-unix/X{n}"):
                 break
             time.sleep(0.1)
         else:
