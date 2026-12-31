@@ -1,6 +1,39 @@
 # Contributing to nightskill
 
-Thanks for your interest. This guide covers the setup, the tests and the conventions.
+Thanks for your interest. The first part needs no code. After it come the setup, the tests and the conventions.
+
+## Teach nightskill an app
+
+The most useful contribution needs no code. You need the app, a model key and half an hour or more, most of it waiting.
+
+```bash
+uv tool install "nightskill[lite]"
+nightskill init                              # pick a model and check its key
+nightskill learn APP --lite -t "a task" -t "another task"
+nightskill hub publish APP --dry-run         # what would be shared, and what is still wrong
+nightskill hub publish APP                   # opens the pull request
+```
+
+`APP` is an installed desktop app (`gedit`) or the address of a web app. The last command needs the
+[GitHub CLI](https://cli.github.com), logged in: it makes your fork, adds `outputs/APP`, writes the index and opens the pull
+request. Your GitHub name is kept with the tools you gave, and `nightskill install` thanks you by name. If the hub already has
+the app, your tools are combined with the ones there.
+
+Before you share:
+
+- **Use made up data.** `report.md` and `app_graph.json` hold words the run saw on the screens. Read them.
+- **Read the terms of a closed app.** Some forbid automation.
+- **Tools that failed their test are not shared.** Two tools that work are worth more than ten that might.
+
+What happens then: a check compares your files with what nightskill writes from the tool specs, so no program of yours has to
+be trusted or run, and looks for keys and logins. A maintainer reads the commands that start the app and the words an agent
+will see, and merges.
+
+No idea which app? [30 apps that are not in the hub yet](.github/app-ideas.md).
+
+When an app needs more than its name (a saved file to open, a way to reset it), add an entry to `config/apps.yaml` with how to
+launch, find and reset it, a learning goal and a tool hint. Desktop apps must show an accessibility tree (GTK, Qt, Java Swing,
+Electron, or a browser).
 
 ## Setup
 
@@ -37,24 +70,6 @@ Model calls in tests are faked by the `fake_llm` fixture; please keep it that wa
 - Docs: plain, clear English, and the docs page of a feature in the same pull request as the feature.
 - Errors the user sees say what happened and what to do next (`nightskill.errors.Problem`).
 - A command that installs, registers or deletes something asks first, unless `--yes`.
-
-## Sharing an app you learned
-
-The easiest contribution needs no code. Learn an app, then share it:
-
-```bash
-nightskill hub publish APP --dry-run     # only the checks: every part there, tests, no keys or sessions
-nightskill hub publish APP               # forks, adds outputs/APP, rebuilds the index, opens a pull request
-```
-
-Your GitHub name is saved in the app's `contributors.json` with the tools you gave, and `nightskill install`
-thanks you by name. If the hub already has the app, your tools are combined with the ones there.
-
-## Adding an app to learn
-
-Add an entry to `config/apps.yaml` with how to launch, find and reset it, a learning goal and a tool hint.
-Desktop apps must expose an accessibility tree (GTK, Qt with AT-SPI, or a browser). Open a pull request
-with the `report.md` nightskill produced for it.
 
 ## Issues
 
