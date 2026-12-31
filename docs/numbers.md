@@ -60,6 +60,7 @@ Most of these are single runs on one computer. Yours will differ.
 
 | Number | What it is | File |
 | --- | --- | --- |
+| 19 s and 342 MB | the [two commands of the quickstart](https://github.com/melih-unsal/nightskill#quickstart-no-api-key-no-account) on GitHub's Ubuntu, from nothing to the first answer of a tool. A bare Ubuntu 24.04 container took 35 s and 477 MB, a bare Python 3.12 container 33 s and 439 MB: there the demo first stops and prints one command that installs what is missing | [the run](https://github.com/melih-unsal/nightskill/actions/runs/52870656096), [workflow](https://github.com/melih-unsal/nightskill/blob/main/.github/workflows/quickstart.yml) |
 | 40 receipts in 12 s, 29 deals in 73 s, 28 deals in 2 minutes, 36 payments in 109 s, 27 prices in 110 s | [tables in the desktop app](app.md) | [app.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/app.json) |
 | 19 of 20 pictures, $0.0014 together | [text CAPTCHAs of our own test page](faq.md#does-it-get-past-captchas-and-bot-checks) | [captcha.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/captcha.json) |
 
