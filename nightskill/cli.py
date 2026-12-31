@@ -1980,7 +1980,7 @@ def run_cmd(
     encoding: Optional[str] = typer.Option(None, help="The encoding of a CSV that is not UTF-8 (cp1254: Turkish Excel)"),
     out: Optional[Path] = typer.Option(None, "--out", help="Where the table with the results goes. Default: beside the table"),
     keep_open: bool = typer.Option(False, "--keep-open", help="A job: go on with the desktop apps as they are open"),
-    fresh: bool = typer.Option(False, "--fresh", help="A job: open every desktop app anew; what is not saved there is lost"),
+    fresh: bool = typer.Option(False, "--fresh", help="Open the desktop app anew first (a job: every app of it); what is not saved there is lost"),
     show_browser: bool = typer.Option(False, "--show-browser", help="A job learned by watching: see the browser while it runs"),
     budget: float = typer.Option(0.05, min=0, help="In your own words: the most that the model may cost, in dollars"),
     no_compare: bool = typer.Option(False, "--no-compare", help="A job that saves something: do not open the record again to compare it with what was typed"),
@@ -2048,7 +2048,7 @@ def run_cmd(
         if dry_run:
             console.print(f"Would run {escape(A.shown(tool, params))}", highlight=False)
             return
-        said = asyncio.run(A.call(tool, params))
+        said = asyncio.run(A.call(tool, params, fresh=fresh))
         if "error" in said:
             _fail(Problem(said["error"], "nightskill audit shows the last calls"))
         console.print(escape(str(said.get("result", ""))), highlight=False)

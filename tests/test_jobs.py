@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import stat
 import time
@@ -9,6 +10,7 @@ import time
 import pytest
 from typer.testing import CliRunner
 
+from nightskill import assistant as A
 from nightskill import job_fill as F
 from nightskill import jobs as J
 from nightskill import safety
@@ -250,6 +252,18 @@ def apps(tmp_path, monkeypatch):
                                 "result": result, "opened": opened}) + "\n")
     (bank / "data.json").write_text(NEW)
     return bank, sheet
+
+
+def test_one_tool_can_open_its_app_anew(apps, tmp_path) -> None:
+    """In a script that builds a new version of the app, the tool read the window of the old one, which was still open."""
+    tool = A.learned_tools()["bank_report"]
+    log = tool.folder / "log"
+    (tool.folder / "data.json").write_text("{}")
+    assert asyncio.run(A.call(tool, {}))["result"] == "{}" and "close" not in log.read_text()
+    log.unlink()
+    assert asyncio.run(A.call(tool, {}, fresh=True))["result"] == "{}"
+    assert log.read_text().splitlines()[0] == "close"
+
 
 
 def cli(*args: str):

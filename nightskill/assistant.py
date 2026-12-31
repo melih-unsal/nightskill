@@ -32,6 +32,8 @@ sys.path.insert(0, sys.argv[1])
 import ns_runtime as rt
 job = json.load(sys.stdin)
 try:
+    if job.get("fresh"):
+        rt.close_app(job["app"])
     out = rt.call_tool(job["app"], job["spec"], job["params"])
 except Exception as exc:
     out = {"error": str(exc) or type(exc).__name__}
@@ -107,13 +109,13 @@ def arguments(tool: Tool, given: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-async def call(tool: Tool, params: dict[str, Any], env: dict[str, str] | None = None) -> dict[str, Any]:
-    """{"result", "explanation"?, "warning"?} of the call, or {"error"}."""
+async def call(tool: Tool, params: dict[str, Any], env: dict[str, str] | None = None, fresh: bool = False) -> dict[str, Any]:
+    """{"result", "explanation"?, "warning"?} of the call, or {"error"}. `fresh`: a desktop app that is open is closed first."""
     if tool.here:
         return await tool.here(params)
     proc = await asyncio.create_subprocess_exec(sys.executable, "-c", WORKER, str(tool.folder), stdin=subprocess.PIPE,
                                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
-    job = json.dumps({"app": tool.app, "spec": tool.spec, "params": params})
+    job = json.dumps({"app": tool.app, "spec": tool.spec, "params": params, "fresh": fresh})
     try:
         out, _ = await asyncio.wait_for(proc.communicate(job.encode()), CALL_S)
     except TimeoutError:
