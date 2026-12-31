@@ -497,7 +497,7 @@ def test_boxes_that_only_tell_something_are_closed_one_after_the_other_and_told(
     spec = {"name": "paint_play", "params": [], "steps": [{"op": "click", "role": "push button", "name": "Play"},
                                                           {"op": "read", "source": "window"}]}
     out = rt.run_tool(APP, spec, {})
-    assert app.windows == ["photo - Paint"] and "The app also said: " + " ".join(says) in out
+    assert app.windows == ["photo - Paint"] and out.startswith("The app said: " + " ".join(says) + "\n")
     assert not [a for a in app.actions if a["kind"] == "key"]
 
 

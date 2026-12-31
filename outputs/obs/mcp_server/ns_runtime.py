@@ -3427,7 +3427,9 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         if reads and reads[-1].get("source") == "texts" and app.get("kind") != "web":
             out = with_window(out)
         if _told:
-            out = f"{out}\nThe app also said: {' '.join(dict.fromkeys(_told))[:1200]}"
+            said = f"The app said: {' '.join(dict.fromkeys(_told))[:1200]}"
+            # Rows stay readable as data; before a screen's text the message comes first, where an agent does not miss it.
+            out = f"{out}\n{said}" if str(out)[:1] in ("[", "{") else f"{said}\n{out}"
         if files:
             out = f"{out}\n{saved_note(files)}"
         if _trace is not None:
