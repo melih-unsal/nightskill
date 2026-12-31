@@ -356,6 +356,20 @@ async def route_hints(app: str, ran: dict[str, Any]) -> dict[str, str]:
 CALL_ERROR_RX = re.compile(r"Error calling tool '(\w+)'")
 
 
+def writes_files(t: ToolSpec) -> bool:
+    """Whether the tool or its tests name a file in the folder of sample files, which the desktops of one computer share."""
+    return str(samples.samples_dir()) in t.model_dump_json()
+
+
+def shares(names: list[str], slots: int, files: set[str]) -> list[list[str]]:
+    """The tools each slot tests. Those that work with files go to the first one, which empties the folder before each test."""
+    out: list[list[str]] = [[n for n in names if n in files], *([] for _ in range(slots - 1))]
+    for n in names:
+        if n not in files:
+            min(out, key=len).append(n)
+    return out
+
+
 def blocked_by(reason: str, name: str, names: set[str]) -> str | None:
     """The tool of this server whose call in a test's `setup` failed, when that is why the test of `name` failed: the
     tool itself was never run, so there is nothing in it to fix, and its test runs again once that tool is fixed."""
@@ -1213,7 +1227,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                 after: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
                 """The tests of these tools on every slot at once, each on a fresh start of the app."""
                 assert server_dir is not None
-                shards = [names[i::len(slots)] for i in range(len(slots))]
+                shards = shares(names, len(slots), {t.name for t in candidates if writes_files(t)})
                 trace_file(server_dir).unlink(missing_ok=True)  # an earlier generation's calls are not this round's
                 if app.get("kind") == "web":
                     for d in drivers:

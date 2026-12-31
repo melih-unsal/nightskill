@@ -288,4 +288,11 @@ def get_app(name: str) -> dict[str, Any]:
     if name not in apps:
         known = ", ".join(sorted(apps))
         raise KeyError(f"Unknown app '{name}'. Known apps: {known}")
-    return {"name": name, **apps[name]}
+    app = {"name": name, **apps[name]}
+    if os.environ.get("NIGHTSKILL_WORKING_FILES") and app.get("kind") != "web" and app.get("goal"):
+        # A run on a private desktop of its own works on a scratch copy: a rule for your own copy would keep it from learning
+        # how something is deleted or set, which are among the first things people do.
+        from nightskill.agents.safety import DEFAULT_RULE, SCRATCH
+
+        app["goal"] = str(app["goal"]).replace(DEFAULT_RULE, SCRATCH)
+    return app
