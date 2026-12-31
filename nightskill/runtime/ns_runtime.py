@@ -659,7 +659,10 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
             _acted = _acted or action.get("kind") != "key" or str(action.get("keys")).lower() != "escape"
             return res
         if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
-            raise ToolError(f"{action.get('kind')} failed: {res.get('error')}")
+            sel, told = action.get("selector") or {}, str(res.get("error"))
+            if "not found" in told and sel.get("name") and str(sel["name"]) not in told:
+                told += f": {sel.get('role')} {str(sel['name'])!r}"
+            raise ToolError(f"{action.get('kind')} failed: {told}")
         if time.monotonic() > look:
             look = deadline + 1  # once
             if _close_news():

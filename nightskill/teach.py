@@ -76,6 +76,7 @@ class Shown:
     shot: bytes = b""
     was_shot: bytes = b""  # the picture before the action
     column: str = ""  # a cell of a table where a click chooses one: its column
+    tabs: list[str] = field(default_factory=list)  # the tabs that were open in its window
 
     def drew(self, last: Shown | None = None) -> bool:
         """Whether the picture changed from before this action to after `last` (this one): a turned shape or a page on its
@@ -275,6 +276,19 @@ def _sheet_inputs(shown: list[Shown], given: list[Input]) -> list[Input]:
     return out
 
 
+def _column_input(s: Shown) -> Input | None:
+    """The column of a cell that was chosen, as an input: the next time it is the price of the other shop. Named after the
+    word its columns share ("North shop", "South shop": shop)."""
+    row = (s.name or "").removesuffix(s.column)
+    columns = [o.removeprefix(row) for o in s.others if o.startswith(row) and o != s.name]
+    if not row or not columns:
+        return None
+    last = {c.split()[-1].lower() for c in [s.column, *columns]}
+    name = _snake(last.pop()) if len(last) == 1 else ""
+    return Input(name=name or "column", value=s.column, other=columns[0], description="which one, by its column in the table: "
+                 + ", ".join([s.column, *columns][:8]))
+
+
 def _plain(text: str | None) -> str:
     return re.sub(r"\s+", " ", text or "").strip().lower()
 
@@ -360,6 +374,9 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
         if s.op == "upload" and s.text and not any(i.value == s.text for i in given):
             given = [i for i in given if i.value not in (s.text or "")]
             given.append(_file_input(s.text, given))
+    for _, s in kept:
+        if s.column and not any(i.value == s.column for i in given) and (i := _column_input(s)):
+            given.append(i)
     for i in _sheet_inputs([s for _, s in kept], given):
         name = _snake(i.name) or "value"
         if any(u.value == i.value for u in used.values()) and sum(s.op == "type" and s.text == i.value for _, s in kept) < 2:
@@ -369,6 +386,12 @@ def build(app: str, notes: Notes, shown: list[Shown], skip: set[int], source: st
     values = {n: i.value for n, i in used.items()}
     whys = {p.action - 1: p.why for p in notes.plan}
     steps, plan = [], []
+    if kept[0][1].role not in ("page tab", "menu", "menu item", None):
+        # The app opens on its first page, and the next call finds it on another one: there "Pump" was a row of another
+        # list, and the tool unticked it.
+        for tab in kept[0][1].tabs:
+            steps.append(Step(op="click", role="page tab", name=tab))
+            plan.append("open its page")
     saves = False  # a file's full path was typed: the app asks about it only when that file is there already
     for n, s in kept:
         saves = saves or (s.op == "type" and Path(s.text or "").is_absolute())
@@ -430,7 +453,21 @@ def _shortest(result: str, inputs: list[Input]) -> str:
           and any(_within(v, w) for v in i.value.split())]
     if not at or not any(_within(i.value, result) for i in inputs if len(i.value) >= MIN_VALUE):
         return result
-    return " ".join(words[min(at):max(at) + 1])
+    return _without_loose_ends(" ".join(words[min(at):max(at) + 1]))
+
+
+def _without_loose_ends(text: str) -> str:
+    """Without what the place of a word put around it: "P-7]" is the last of "[P-3; P-7]", and P-7 may be the first there
+    the next time."""
+    while text:
+        first, last = text[0], text[-1]
+        if last in ",;" or (last in ")]}" and text.count(last) > text.count("([{"[")]}".index(last)])):
+            text = text[:-1].rstrip()
+        elif first in ",;" or (first in "([{" and text.count(first) > text.count(")]}"["([{".index(first)])):
+            text = text[1:].lstrip()
+        else:
+            break
+    return text
 
 
 def _another(i: Input, shown: list[Shown]) -> str:
@@ -915,9 +952,13 @@ class Lesson:
                                 text=text or None, keys=keys or None, why=why.strip(),
                                 changed=changed[:12], others=list(dict.fromkeys(same))[:400], before=was,
                                 after=signature(self.raw), shot=self.picture(), was_shot=pictured,
-                                column=(el.attrs.get("column") or "") if el else ""))
+                                column=(el.attrs.get("column") or "") if el else "",
+                                tabs=[e["name"] for e in before.get("elements") or [] if e.get("role") == "page tab" and e.get("name")
+                                      and "selected" in (e.get("states") or []) and e.get("window") == (el.window if el else None)]))
         if changed:
             return "; ".join(changed)[:600]
+        if self.shown[-1].after == was and el is not None and "selected" in el.states:
+            return "it was selected already: go on with the next step"
         return "the screen is the same as before" if self.shown[-1].after == was else "the screen changed"
 
     def called(self, el: Any, rows: list[dict[str, Any]]) -> tuple[str, list[str]] | None:

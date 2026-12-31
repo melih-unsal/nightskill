@@ -8,6 +8,8 @@ action in order with what it changed, and pictures of the screens.
 - `inputs`: what would be different the next time: a name that was typed, the entry that was opened, an amount, an
   option. `value` is copied exactly from the action. Not an input: menus, buttons, tabs and dialogs that are the same
   every time. An action on "Mark Buy milk as done" uses the input "Buy milk".
+  "Set the price of the blue chair to 40" has two: what is changed (the blue chair, chosen in a list or as a column of
+  a table) and what it gets (40).
   One thing is one input, also when it was typed into a search first and clicked in the list then.
 - `other`: a second value that works in the app as it is now. For something chosen from what the app has, take another
   one from "could also have chosen" or from the screens. For something new, make one up of the same kind.
