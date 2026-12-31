@@ -11,6 +11,8 @@ action in order with what it changed, and pictures of the screens.
   "Set the price of the blue chair to 40" has two: what is changed (the blue chair, chosen in a list or as a column of
   a table) and what it gets (40).
   One thing is one input, also when it was typed into a search first and clicked in the list then.
+  An entry that belongs to the file, the account or the example that was open (a layer, a part, a contact, a row) is an
+  input too, also when the task did not name it: the next file has others.
 - `other`: a second value that works in the app as it is now. For something chosen from what the app has, take another
   one from "could also have chosen" or from the screens. For something new, make one up of the same kind.
 - `plan`: one entry for each action, in order: why it was done. `needed` is false only for a detour, which the task
