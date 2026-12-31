@@ -979,3 +979,15 @@ def test_a_qt_entry_that_opens_a_menu_is_a_menu() -> None:
 
     assert atspi._has_submenu(Acc("menu item", Acc("popup menu", Acc("menu item"))))
     assert not atspi._has_submenu(Acc("menu item")) and not atspi._has_submenu(Acc("menu item", Acc("label")))
+
+
+def test_a_field_that_is_open_in_a_cell_shows_in_the_picture(monkeypatch) -> None:
+    from PIL import Image, ImageDraw
+
+    from nightskill.drivers import atspi
+
+    row = Image.new("RGB", (400, 20), (50, 130, 230))
+    monkeypatch.setattr(atspi, "_grab", lambda x, y, w, h: row.crop((x, y, x + w, y + h)))
+    assert not atspi._field_in_cell((100, 0, 100, 20))
+    ImageDraw.Draw(row).rectangle([122, 0, 199, 19], fill=(255, 255, 255))
+    assert atspi._field_in_cell((100, 0, 100, 20)) and not atspi._field_in_cell((260, 0, 60, 20))
