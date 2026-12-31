@@ -706,6 +706,36 @@ def fix_table_reads(spec: ToolSpec, screens: list[list[dict[str, Any]]]) -> None
             st.name = max(dict.fromkeys(columns), key=columns.count)
 
 
+def _by_param(spec: ToolSpec) -> dict[str, str]:
+    """{argument: role} of the arguments that pick a control by its name."""
+    out: dict[str, str] = {}
+    for st in spec.steps:
+        m = re.fullmatch(r"\s*\{(\w+)\}\s*", st.name or "") if st.op in ("click", "double_click") and st.role else None
+        if m:
+            out.setdefault(m.group(1), st.role.lower())
+    return out
+
+
+def fix_row_names(spec: ToolSpec, screens: list[list[dict[str, Any]]]) -> None:
+    """A test names a row by what it is about, not by its place: "6 Viktor Fenelon" is the row of "Viktor Fenelon",
+    who is number 7 as soon as somebody is sorted before them."""
+    rows = {name for name, role in _by_param(spec).items() if role == "table row"}
+    if not rows:
+        return
+    named: dict[str, str] = {}
+    for tables in screens:
+        for t in tables:
+            if (t.get("columns") or ["-"])[0]:
+                continue  # the first column has a name, so its number means something
+            for r in t.get("rows") or []:
+                if len(r) > 1 and str(r[0]).strip().isdigit() and str(r[1]).strip():
+                    named[f"{str(r[0]).strip()} {str(r[1]).strip()}"] = str(r[1]).strip()
+    for case in spec.tests:
+        for a in [*case.args, *(a for call in case.setup for a in call.args)]:
+            if a.name in rows:
+                a.value = named.get(a.value.strip(), a.value)
+
+
 def uses_seen_controls(spec: ToolSpec, seen: dict[str, set[str]] | None) -> bool:
     """Whether the tool clicks at least one control by a fixed name and every control it names was on the screens."""
     if not seen:
@@ -1275,11 +1305,7 @@ def grounding_problem(spec: ToolSpec, seen: dict[str, set[str]]) -> str | None:
         near = _close(st.name, names or every)
         return (f"the exploration never saw a {st.role} named '{st.name}'"
                 + (f"; close names it saw: {near}" if near else "") + ". Copy names exactly from the route and the screens")
-    by_param: dict[str, str] = {}
-    for st in spec.steps:
-        m = re.fullmatch(r"\s*\{(\w+)\}\s*", st.name or "") if st.op in ("click", "double_click") and st.role else None
-        if m:
-            by_param.setdefault(m.group(1), st.role.lower())
+    by_param = _by_param(spec)
     for case in spec.tests:
         if case.setup:
             continue  # the setup creates what the argument names

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from nightskill.agents.graph_store import kept_controls
+from nightskill.drivers.base import Element
 from nightskill.generation.pipeline import describe_tables
-from nightskill.generation.specs import ArgValue, Step, TestCase, ToolSpec, fix_roles, fix_table_reads, grounding_problem
+from nightskill.generation.specs import ArgValue, Step, TestCase, ToolSpec, fix_roles, fix_row_names, fix_table_reads, grounding_problem
 from nightskill.runtime import ns_runtime as rt
 
 SQUAD = {"columns": ["", "Name", "Pos", "Status"], "rows": [["1", "Ada Lopez", "G", "OK"], ["2", "Bo Chen", "D", "OK"],
@@ -61,3 +63,26 @@ def test_a_row_may_be_named_by_any_of_its_cells():
     assert grounding_problem(t, {"table row": {"2 Bo Chen D"}}) is None
     t.tests[0].args = [ArgValue(name="player", value="Chen B")]
     assert "no table row with that name" in grounding_problem(t, {"table row": {"2 Bo Chen D"}})
+
+
+def test_a_test_names_a_row_by_its_name_and_not_by_its_place():
+    def swap(value: str) -> ToolSpec:
+        t = spec([Step(op="click", role="table row", name="{player}")])
+        t.tests[0].args = [ArgValue(name="player", value=value)]
+        return t
+
+    t = swap("2 Bo Chen")
+    fix_row_names(t, [[SQUAD]])
+    assert t.tests[0].args[0].value == "Bo Chen"
+    orders = {"columns": ["No", "Customer"], "rows": [["2", "Bo Chen"]]}  # a number with a name is not a place
+    t = swap("2 Bo Chen")
+    fix_row_names(t, [[orders]])
+    assert t.tests[0].args[0].value == "2 Bo Chen"
+
+
+def test_the_buttons_of_a_dialog_are_kept_when_a_long_table_is_behind_it():
+    els = [Element(id=f"e{n}", role="table cell", name=f"cell {n}") for n in range(200)]
+    els += [Element(id="e200", role="spin button", name=""), Element(id="e201", role="push button", name="OK")]
+    kept = kept_controls(els)
+    assert len(kept) == 150 and "'OK'" in kept[-1] and "spin button" in kept[-2]
+    assert len(kept_controls(els[195:])) == 7

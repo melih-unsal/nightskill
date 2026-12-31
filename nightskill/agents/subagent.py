@@ -411,7 +411,7 @@ async def observe(state: ExplorerState, config: RunnableConfig) -> dict[str, Any
     shot = l3.save_screenshot(state["run_id"], state["agent_id"], state.get("step", 0), png)
     snap_ref = l3.save_snapshot(state["run_id"], h, snap.model_dump_json())
     is_new = await graph_store.upsert_state(
-        app, h, window=snap.window_title, elements=[e.short() for e in snap.actionable()][:150],
+        app, h, window=snap.window_title, elements=graph_store.kept_controls(snap.actionable()),
         run_id=state["run_id"], screenshot=shot, structure=struct,
     )
     view = volatile_view(snap)

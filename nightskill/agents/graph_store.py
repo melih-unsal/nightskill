@@ -14,6 +14,24 @@ from nightskill.db.engine import get_engine
 from nightskill.db.tables import app_edges, app_states
 
 
+KEPT_CONTROLS = 150  # of one screen
+DATA = ("table cell", "table row", "list item", "tree item")
+
+
+def kept_controls(elements: list[Any]) -> list[str]:
+    """The lines of a screen's controls that are kept, in their order. When there are too many, the cells and rows of
+    its tables go first: behind a table of 200 cells the OK button of the open dialog was cut off, and a tool can only
+    press what the screens show."""
+    over = len(elements) - KEPT_CONTROLS
+    out = []
+    for e in reversed(elements):
+        if over > 0 and e.role in DATA:
+            over -= 1
+            continue
+        out.append(e.short())
+    return out[::-1][:KEPT_CONTROLS]
+
+
 async def get_state(app: str, h: str) -> dict[str, Any] | None:
     async with get_engine().connect() as conn:
         r = (await conn.execute(select(app_states).where(and_(app_states.c.app == app, app_states.c.hash == h)))).first()

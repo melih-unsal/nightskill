@@ -523,7 +523,7 @@ class _survey_recorder:  # noqa: N801 - used as a function
         els = snap.actionable()
         if first:  # a dialog's controls before the main window's, so they are kept
             els = [e for e in els if e.window in first] + [e for e in els if e.window not in first]
-        await graph_store.upsert_state(self.app, h, window=snap.window_title, elements=[e.short() for e in els][:150],
+        await graph_store.upsert_state(self.app, h, window=snap.window_title, elements=graph_store.kept_controls(els),
                                        run_id=self.run_id, screenshot=None, structure=struct)
         return h
 
