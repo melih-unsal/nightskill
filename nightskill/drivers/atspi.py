@@ -259,7 +259,8 @@ NOWHERE = -(2**30)  # GTK places what it does not draw (a hidden column) at the 
 
 def _ticked(el: Element, acc: Any) -> str:
     """What a menu item with a mark says once it was clicked: its menu closes with the click, so the next screen does not
-    show that "Attack" is the playing style now. Empty for everything else."""
+    show that "Attack" is the playing style now. Empty for everything else, and for a check mark that did not change: an
+    app that builds its menu anew each time (Typora) still answers for the old one, with the mark it had before."""
     if el.role not in ("radio menu item", "check menu item"):
         return ""
     import pyatspi
@@ -271,6 +272,8 @@ def _ticked(el: Element, acc: Any) -> str:
         return ""
     if el.role == "radio menu item":
         return "it is the one chosen in its menu now" if on else ""
+    if on == ("checked" in el.states):
+        return ""
     return "it is ticked now" if on else "it is not ticked now"
 
 

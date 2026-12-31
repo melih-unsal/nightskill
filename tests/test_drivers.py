@@ -898,9 +898,11 @@ def test_a_menu_item_with_a_mark_says_that_it_is_the_one_now(monkeypatch) -> Non
 
     monkeypatch.setitem(sys.modules, "pyatspi", SimpleNamespace(STATE_CHECKED="checked"))
 
-    def item(role: str, *states: str) -> str:
-        return A._ticked(Element(id="e1", role=role, name="Attack"), SimpleNamespace(getState=lambda: SimpleNamespace(contains=states.__contains__)))
+    def item(role: str, *states: str, before: tuple[str, ...] = ()) -> str:
+        return A._ticked(Element(id="e1", role=role, name="Attack", states=list(before)), SimpleNamespace(getState=lambda: SimpleNamespace(contains=states.__contains__)))
     assert item("radio menu item", "checked") == "it is the one chosen in its menu now"
     assert item("radio menu item") == ""
-    assert item("check menu item") == "it is not ticked now"
+    assert item("check menu item", before=("checked",)) == "it is not ticked now"
+    assert item("check menu item", "checked") == "it is ticked now"
+    assert item("check menu item") == ""  # its menu was built anew: this is the old one, with the old mark
     assert item("menu item", "checked") == ""
