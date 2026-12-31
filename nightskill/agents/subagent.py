@@ -58,6 +58,7 @@ from nightskill.config import get_settings
 from nightskill.control import AgentGate
 from nightskill.db.engine import get_engine
 from nightskill.db.tables import task_groups
+from nightskill.drivers import in_the_way
 from nightskill.drivers.base import Action, Element, Snapshot, UIDriver, account_mode
 from nightskill.drivers.statehash import describe_effect, effect_text, hash_of, structure, volatile_view
 from nightskill.events import emit
@@ -172,6 +173,7 @@ class ExplorerState(TypedDict, total=False):
     access_runs: int  # how often the access agent ran in this group (agents/access.py)
     captcha_tries: dict[str, int]  # page -> how often the CAPTCHA solver ran on it in this group
     prev_controls: list[str]
+    front: str  # the window that stopped the last click on a control behind it (behind)
     typed: dict[str, int]  # field and text -> how often this group typed it (see TYPED_MAX)
     toolkit: str  # the lessons key of the app's toolkit (memory/lessons.py)
     done: bool
@@ -842,7 +844,22 @@ async def _track_todo(state: ExplorerState, rt: Runtime, snap: Snapshot, h: str,
     return tracking
 
 
-def _todo_here(snap: Snapshot, h: str, tracking: dict[str, Any]) -> dict[str, Any] | None:
+_IN_THE_WAY = re.compile(r'a popup is in the way: "(.+?)" \(its buttons: ')
+
+
+def in_front(error: str) -> str:
+    """The window that kept a click from its control, as the driver's error names it; "" for any other error."""
+    found = _IN_THE_WAY.search(error or "")
+    return found[1] if found else ""
+
+
+def behind(snap: Snapshot, el: Element, front: str) -> bool:
+    """Whether the control lies behind the window that stopped the last click, and that window is still open."""
+    title = next((w for w in snap.windows if in_the_way.title({"text": w}, 200) == front), "") if front else ""
+    return bool(title and el.window and el.window != title)
+
+
+def _todo_here(snap: Snapshot, h: str, tracking: dict[str, Any], front: str = "") -> dict[str, Any] | None:
     """The best todo item whose element is on this screen, as a click. Items this screen brought
     (the entries of the menu or dialog just opened) go first: finishing an open menu is cheaper
     than coming back to it later."""
@@ -858,7 +875,7 @@ def _todo_here(snap: Snapshot, h: str, tracking: dict[str, Any]) -> dict[str, An
     ordered = sorted(tracking["todo"], key=lambda i: (i["h"] != h, i["prio"]))
     for item in ordered:
         el = todo.find(snap, item)
-        if el is None:
+        if el is None or behind(snap, el, front):  # it waits until that window is answered or closed
             continue
         tries[item["key"]] = tries.get(item["key"], 0) + 1  # an item whose click fails is dropped after MAX_TRIES
         return {"tool": "click", "element_id": el.id, "reason": f"todo: explore {item['describe']}"}
@@ -869,7 +886,7 @@ def _todo_here(snap: Snapshot, h: str, tracking: dict[str, Any]) -> dict[str, An
         if len(route) < 2 or nav.get(f"route|{item['key']}", 0) > len(route):
             continue
         el = todo.route_step(snap, route)
-        if el is None or nav.get(f"blocked|{el.path}|{h}"):
+        if el is None or behind(snap, el, front) or nav.get(f"blocked|{el.path}|{h}"):
             continue
         nav[f"route|{item['key']}"] = nav.get(f"route|{item['key']}", 0) + 1
         nav[f"last|{el.path}|{h}"] = 1
@@ -967,13 +984,13 @@ async def _choose(state: ExplorerState, rt: Runtime, snap: Snapshot, tracking: d
                         "review": task and not rest and first["tool"] in ACTION_TOOLS}
         # What the model just flagged as dangerous is off the list before anything is clicked from it.
         tracking["todo"], _ = todo.prune(tracking["todo"], await todo.done_keys(state["app"]), tracking["todo_tries"])
-        here = _todo_here(snap, h, tracking)
+        here = _todo_here(snap, h, tracking, state.get("front") or "")
         if here:
             return {**update, "pending": here, "queue": [], "queue_hash": h, "idle": 0}
         return {**update, **(await _navigation(state, rt, tried_map, tracking))}
 
     # 5. The todo list: an untried menu, tab or button on this screen (free).
-    here = _todo_here(snap, h, tracking)
+    here = _todo_here(snap, h, tracking, state.get("front") or "")
     if here:
         return {"pending": here, "queue": [], "queue_hash": h, "idle": 0}
 
@@ -1171,6 +1188,17 @@ async def act(state: ExplorerState, config: RunnableConfig) -> dict[str, Any]:
         if result.ok else None,
     )
     if not result.ok:
+        if front := in_front(result.error or ""):
+            # Every other control behind that window fails the same way: work in the window first, and let the model say how
+            # once. The control itself keeps its turn for when the way is free.
+            if front != state.get("front"):
+                update["rethink"] = True
+            update.update(front=front, queue=[], nav=[], tried=state.get("tried", {}))
+            tries = dict(state.get("todo_tries", {}))
+            key = f"{(action.selector or {}).get('role')}|{((action.selector or {}).get('name') or '').strip()}"
+            if tries.get(key):
+                tries[key] -= 1
+                update["todo_tries"] = tries
         update["recent"] = [*state.get("recent", []), f"{describe} -> FAILED: {result.error}"][-8:]
     return update
 
