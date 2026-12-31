@@ -171,3 +171,14 @@ def test_a_row_is_found_by_a_part_of_its_name_when_only_one_row_has_it():
     assert resolve_selector(rows, {"role": "table row", "name": "O8000"}) is rows[0]
     rows.append(row("20146O8000-P"))
     assert resolve_selector(rows, {"role": "table row", "name": "O8000"}) is None
+
+
+def test_a_row_that_is_not_there_is_told_with_the_rows_that_are(monkeypatch):
+    from nightskill.runtime import ns_runtime as rt
+
+    tree = [{"role": "tree item", "name": n} for n in ("Pump", "Valve", "Pump")] + [{"role": "push button", "name": "Edit"}]
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": tree})
+    assert rt._others_there({"role": "tree item", "name": "Motor"}) == ". There are: 'Pump', 'Valve'"
+    assert rt._others_there({"role": "push button", "name": "Motor"}) == ""
+    tree += [{"role": "tree item", "name": f"Part {i}"} for i in range(30)]
+    assert rt._others_there({"role": "tree item", "name": "Motor"}).endswith("and 12 more")

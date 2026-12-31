@@ -662,6 +662,8 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
             sel, told = action.get("selector") or {}, str(res.get("error"))
             if "not found" in told and sel.get("name") and str(sel["name"]) not in told:
                 told += f": {sel.get('role')} {str(sel['name'])!r}"
+            if "not found" in told:
+                told += _others_there(sel)
             raise ToolError(f"{action.get('kind')} failed: {told}")
         if time.monotonic() > look:
             look = deadline + 1  # once
@@ -669,6 +671,19 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
                 deadline = time.monotonic() + patience
                 continue
         time.sleep(0.5)
+
+
+def _others_there(sel: dict[str, Any], most: int = 20) -> str:
+    """The rows that are there in place of one that is not: whoever calls the tool then takes the right name the next time.
+    The tool was learned with one document open and knows only that one's names."""
+    if sel.get("role") not in ("tree item", "list item", "table row") or not sel.get("name"):
+        return ""
+    try:
+        there = [str(e["name"])[:60] for e in snapshot().get("elements") or [] if e.get("role") == sel["role"] and e.get("name")]
+    except Exception:  # noqa: BLE001 - only a hint
+        return ""
+    there = list(dict.fromkeys(there))
+    return f". There are: {', '.join(map(repr, there[:most]))}{f' and {len(there) - most} more' if len(there) > most else ''}" if there else ""
 
 
 def _close_news() -> bool:
