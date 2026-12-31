@@ -6,7 +6,7 @@ import pytest
 
 from nightskill.agents.graph_store import kept_controls
 from nightskill.drivers.base import Element
-from nightskill.generation.pipeline import describe_tables, steady_text
+from nightskill.generation.pipeline import describe_tables, diagnose, steady_text
 from nightskill.generation.specs import ArgValue, Step, TestCase, ToolSpec, fix_roles, fix_row_names, fix_table_reads, grounding_problem
 from nightskill.runtime import ns_runtime as rt
 
@@ -99,6 +99,7 @@ def test_what_two_different_answers_have_in_common():
     one = 'AssertionError: got "Season | 1 | Week | 10 | Cup\\nYour next opponent | Rovers"\nassert False'
     two = 'AssertionError: got "Season | 1 | Week | 11 | League\\nYour next opponent | United"\nassert False'
     assert steady_text(one, two) == "'Season', 'Week', 'Your next opponent'"
+    assert steady_text(one, two, ["Begin a new week (Space)"]) == "'Season', 'Your next opponent'"
     assert steady_text(one, one) == "" and steady_text("", two) == "" and steady_text(one, "ToolError: no") == ""
 
 
@@ -107,3 +108,10 @@ def test_a_tool_closes_the_menu_it_only_read():
     assert rt._leaves_menu([*path, {"op": "read", "role": "radio menu item", "name": "On", "source": "state"}])
     assert not rt._leaves_menu([*path, {"op": "key", "keys": "Escape"}, {"op": "read", "source": "texts"}])
     assert not rt._leaves_menu([{"op": "click", "role": "push button", "name": "OK"}])
+
+
+def test_a_fix_is_told_where_the_effect_showed():
+    ran = {"steps": [{"n": 1, "step": "click OK", "ran": True}], "seen": [], "error": "", "changed": "9: CPos M -> F"}
+    assert "9: CPos M -> F" in diagnose([ran]) and "Read the place" in diagnose([ran])
+    assert "screen changed" not in diagnose([{**ran, "changed": "nothing on the screen is different"}])
+    assert "screen changed" not in diagnose([{**ran, "error": "click failed"}])

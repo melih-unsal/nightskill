@@ -425,6 +425,10 @@ def diagnose(calls: list[dict[str, Any]], forms: list[Any] | None = None) -> str
         lines.append(f"step {failed['n']} ({failed.get('step')}) failed: {str(failed.get('error') or '')[:160]}")
     elif not lines and steps and seen:
         lines.append(f"all {len(steps)} steps ran; at the end the window was {seen[-1].get('window') or ''!r}")
+    # What was different on the screen after the call is what a test can look for: a formation that is set shows as the
+    # position of one player in the squad, and the tool that read another part of the screen "did nothing".
+    if not call.get("error") and (changed := str(call.get("changed") or "")) and ("->" in changed or "new row" in changed):
+        lines = [*lines[:1], f"the screen changed: {changed[:400]}. Read the place where this shows and expect a text of it"]
     return "; ".join(lines[:2])
 
 
@@ -446,9 +450,10 @@ def saw_buttons(seen: dict[str, set[str]], text: str) -> None:
             seen[role] |= asked_buttons(text)
 
 
-def steady_text(first: str, second: str) -> str:
+def steady_text(first: str, second: str, clicked: Iterable[str] = ()) -> str:
     """What two answers of the same tool have in common when the app answers differently each time (a game that plays its
-    next match, a clock), from the messages of two failed tests. "" when the answers are the same or there are not two."""
+    next match, a clock), from the messages of two failed tests. Not the words of a control it `clicked`: they show whatever
+    the tool did. "" when the answers are the same or there are not two."""
     def parts(message: str) -> list[str]:
         got = re.match(r"AssertionError: got (.*)", message or "", re.S)
         return [p.strip(" \"'") for p in re.split(r"\\n|\n| \| ", got.group(1).split("\nassert ")[0])] if got else []
@@ -456,7 +461,8 @@ def steady_text(first: str, second: str) -> str:
     a, b = parts(first), parts(second)
     if not a or not b or a == b:
         return ""
-    same = [p for p in dict.fromkeys(a) if p in b and len(re.sub(r"[\W\d_]", "", p)) >= 4]
+    same = [p for p in dict.fromkeys(a) if p in b and len(re.sub(r"[\W\d_]", "", p)) >= 4
+            and not any(p.lower() in c.lower() for c in clicked)]
     return ", ".join(repr(p[:60]) for p in same[-12:])
 
 
@@ -1275,7 +1281,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 diagnosis = {t.name: d for t in failing if t.name not in blocked and (
                     d := diagnose(own_calls(t.name, traces), survey_forms(run_settings)))}
                 said = {t.name: next((v["message"] for k, v in ran.items() if is_test_of(t.name, k) and not v["passed"]), "") for t in failing}
-                steady = {n: same for n, m in said.items() if (same := steady_text(answered.get(n, ""), m))}
+                clicks = {t.name: [st.name for st in t.steps if st.op == "click" and st.name] for t in failing}
+                steady = {n: same for n, m in said.items() if (same := steady_text(answered.get(n, ""), m, clicks[n]))}
                 answered |= said
                 notes = _test_fix_notes(failing, ran, results, list(others.values()), await route_hints(app_name, ran),
                                         blocked, diagnosis, steady)
