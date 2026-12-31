@@ -422,6 +422,22 @@ def merged_menus(notes: list[tuple[Source, PageNotes]], extra: list[MenuNote] | 
     return list(out.values())
 
 
+# Work around the app, not in it: a run that only has the app's window cannot do it, and spent its time looking for it.
+_GETS = re.compile(r"^(download|install|uninstall|upgrade|update|compile|build|run)\b", re.I)
+_SYSTEM = re.compile(r"\b(windows|macos|mac os|linux|fedora|ubuntu|debian|arch|opensuse|flatpak|snap|homebrew|apt|ppa|from source)\b", re.I)
+_AROUND = re.compile(
+    r"\bcheck for (an? |the )?(new(er)? |latest |software )?(updates?|versions?)\b|\b(from|on|in|via|using|with|at) (the |a )?"
+    r"(command[- ]?line|terminal|shell|package manager)\b|^(report|file) (a )?bugs?\b|^donate\b", re.I)
+
+
+def in_the_app(name: str, title: str = "") -> bool:
+    """Whether a task is done in the app's own windows: not installing it, its command line or its bug tracker."""
+    if re.search(r"\b(command|terminal|shell|console|software|store|package)", title, re.I):
+        return True  # what is around another app is in this one
+    itself = bool(title.strip()) and title.strip().lower() in name.lower()
+    return not (_AROUND.search(name) or _GETS.search(name.strip()) and (itself or _SYSTEM.search(name)))
+
+
 def merged_targets(brief_targets: list[Target], notes: list[tuple[Source, PageNotes]], limit: int = 40) -> list[Target]:
     """The brief's tasks, then every task a page explained that the brief left out (it keeps its 'how' from the
     page). A task counts as covered when most of its words are in one the brief has."""
@@ -634,6 +650,7 @@ async def research_app(
         brief.menus = merged_menus(notes, brief.menus)
         if not targets:  # with the user's targets the brief stays on them
             brief.targets = merged_targets(brief.targets, notes)
+    brief.targets = [t for t in brief.targets if in_the_app(t.name, info["title"])]
     brief = _merge_targets(targets, brief)
     read_urls = [src.url for src, _ in notes]
     if notes:
