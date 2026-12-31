@@ -32,7 +32,7 @@ from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput
                                          fix_row_names, fix_table_reads, grounding_problem, mark_untested, name_the_contact,
                                          simplify_batch,
                                          seen_controls, repeats_other_tool, same_steps, setup_problem,
-                                         add_contrast, ground_options, seen_toggles, validate_spec)
+                                         add_contrast, expect_new_words, ground_options, seen_toggles, validate_spec)
 from nightskill.drivers.base import account_mode
 from nightskill.generation.testing import claude_e2e, e2e_case, removed_rows, run_pytest, step_traces, trace_file
 from nightskill.log import get_logger
@@ -501,6 +501,9 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
         if "not repeatable: called again right after the first call it returned" in mine:
             hint += ("\n  The second call worked too and answered in other words (\"updated\" where the first said \"made\"). Expect a "
                      "text both answers hold, such as the row or the value the call is about.")
+        if "not new" in mine:
+            hint += ("\n  Expect words that only its effect brings to the screen, and read them where they show: the open dialog before "
+                     "it is closed, the mark of the menu item (source state), a field's value, or the picture's texts (source drawn).")
         if "inconclusive" in mine:
             hint += ("\n  The test read the same before and after the tool: the fresh app already shows what it expected. "
                      "Choose args whose result differs from how the app starts: for a tool that opens, selects or "
@@ -929,6 +932,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         for t in ok:
             ground_options(t, seen_ui)  # an enum only for a set of controls the exploration saw
             add_contrast(t, siblings)
+            if not web:
+                expect_new_words(t)
             annotate(t, flagged)
         # A test that sets up with a tool rejected just above cannot run: it goes back with the others.
         changed = True
@@ -980,6 +985,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         # Tools verified by an earlier run come back: tested again with this run's tools and kept if they still
         # pass, so what a run learns adds up night after night instead of being written again from scratch.
         for t in await _previous_verified(app_name):
+            if not web:
+                expect_new_words(t)
             twin = {same_steps(t)}
             candidates = [c for c in candidates if c.name != t.name and same_steps(c) not in twin] + [annotate(t, flagged)]
             specs = [x for x in specs if x.name != t.name and same_steps(x) not in twin] + [t]

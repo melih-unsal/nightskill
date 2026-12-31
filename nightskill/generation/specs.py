@@ -115,6 +115,8 @@ class TestCase(Lean):
     done: SkipJsonSchema[bool] = False
     # What the tool does is only drawn (a sound wave, a shape) and no text tells it: the picture must change.
     drawn: SkipJsonSchema[bool] = False
+    # What the test expects must not be on the screen before the tool acts: "of 3" stands there whatever a layout tool did.
+    fresh: SkipJsonSchema[bool] = False
 
 
 class ToolSpec(Lean):
@@ -125,6 +127,8 @@ class ToolSpec(Lean):
     returns: str = Field(description="what the tool returns")
     tests: list[TestCase] = Field(default_factory=list)
     evidence: list[int] = Field(default_factory=list, description="L2 ids that support the tool")
+    again: bool = Field(False, description="true only when every call is meant to act once more: rotate by 90 degrees, next "
+                        "page, undo, zoom in. Never for a tool that sets, opens, adds or reads something")
     confidence: float = Field(0.8, description="0 to 1: how sure you are the steps do the task in the real app. "
                               "It decides alone whether a tool that acts for real (send, post, delete in an "
                               "account) ships, since such a tool is never tested")
@@ -422,6 +426,13 @@ def add_contrast(spec: ToolSpec, siblings: Callable[[str], list[str]]) -> None:
                 case.contrast = [ArgValue(name=x.name, value=other if x.name == a.name else x.value) for x in case.args]
                 case.options = [a.value, other] if kind == "option" else None
                 break
+
+
+def expect_new_words(spec: ToolSpec) -> None:
+    """Marks the tests whose expected words have to be new on the screen. Not with a setup (the other task is still there after
+    one was deleted), nor for a lookup: its row was on the screen before, and a second input shows that it is chosen."""
+    for case in spec.tests:
+        case.fresh = bool(case.expect_contains and not case.setup and not case.contrast and not case.check and not spec.destructive)
 
 
 def clean_name(name: str, prefix: str) -> str:
@@ -833,6 +844,9 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             st.role, st.name = last_target.role, last_target.name
         if st.op == "read" and st.source == "state" and not st.role and last_target is not None and last_target.op == "click":
             st.role, st.name = last_target.role, last_target.name  # the toggle it just clicked
+        if st.op == "read" and st.source == "element" and st.role in NOT_READABLE_ROLES and not shows_value(st) and desktop \
+                and last_target is not None and last_target.op == "type" and last_target.role not in QUERY_ROLES:
+            st.role, st.name = last_target.role, last_target.name  # the field it filled in last, not the result shown elsewhere
         if st.op == "read" and st.source == "element" and where and (not st.role or (st.role in NOT_READABLE_ROLES and not shows_value(st))):
             st.role, st.name = where["role"], where["name"]
         if st.op == "read" and st.source == "element" and status_text and (st.role, st.name) in typed_queries:

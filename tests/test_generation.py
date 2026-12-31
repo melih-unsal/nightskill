@@ -4,6 +4,7 @@ import importlib.util
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastmcp import Client
@@ -2933,3 +2934,80 @@ def test_a_tool_that_ticks_a_box_does_not_untick_it_the_second_time(name, expect
     spec.evidence = [1]
     assert validate_spec(spec, {1}) is None
     assert spec.steps[0].state == state and spec.steps[1].source == "state"
+
+
+def _layout(expected: str, **more) -> S.ToolSpec:  # noqa: ANN003
+    return S.ToolSpec.model_validate({
+        "name": "pdf_set_layout", "description": "Use to set the layout.", "returns": "text", "params": [],
+        "steps": [{"op": "click", "role": "push button", "name": "Layout"}, {"op": "read", "source": "texts"}],
+        "tests": [{"args": [], "expect_contains": expected}], "evidence": [1], **more})
+
+
+async def _run_rendered(tmp_path, monkeypatch, spec, screens):  # noqa: ANN001, ANN202
+    """Renders the tool's test and runs it against a tool that answers with these screens, the first one before it acts."""
+    import importlib.util
+
+    from nightskill.config import get_settings
+    from nightskill.generation import render as R
+
+    monkeypatch.setattr(type(get_settings()), "outputs_dir", tmp_path, raising=False)
+    app = {"name": "pdf", "title": "PDF", "kind": "desktop", "launch": "x"}
+    d = R.render_server(app, [spec], "r1")
+    text = (d / "tests" / "test_pdf_tools.py").read_text()
+    left = list(screens)
+    rt = SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: left.pop(0), rows_now=lambda: None, note_removed=lambda *a: None,
+                         refused_twice=lambda *a: False, REFUSED="refused")
+
+    class Client:
+        def __init__(self, mcp) -> None: ...  # noqa: ANN001
+        async def __aenter__(self): return self  # noqa: ANN204
+        async def __aexit__(self, *a): ...  # noqa: ANN002, ANN204
+        async def call_tool(self, name, args): return SimpleNamespace(data=left.pop(0), content=[])  # noqa: ANN001, ANN201
+
+    monkeypatch.setitem(sys.modules, "ns_runtime", rt)
+    monkeypatch.setitem(sys.modules, "server", SimpleNamespace(APP={}, SPECS={spec.name: {}}, mcp=None))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("made", loader=None))
+    module.__file__ = str(d / "tests" / "test_pdf_tools.py")
+    exec(compile(text, "made", "exec"), module.__dict__)  # noqa: S102
+    module.Client = Client
+    await getattr(module, f"test_{spec.name}_1")()
+
+
+async def test_a_test_whose_words_were_on_the_screen_before_proves_nothing(tmp_path, monkeypatch):
+    spec = _layout("of 3")
+    S.expect_new_words(spec)
+    with pytest.raises(AssertionError, match="not new"):
+        await _run_rendered(tmp_path, monkeypatch, spec, ["1 of 3 | (7.1, 0.2)", "1 of 3 | (0.4, 0.1)", "1 of 3"])
+    spec = _layout("Facing")
+    S.expect_new_words(spec)
+    await _run_rendered(tmp_path, monkeypatch, spec, ["1 of 3", "1 of 3 | Facing", "1 of 3 | Facing"])
+
+
+def test_words_of_a_lookup_or_a_setup_may_have_been_there():
+    spec = _layout("milk")
+    spec.tests[0].contrast = []
+    spec.tests[0].setup = [S.SetupCall.model_validate({"tool": "pdf_add", "args": []})]
+    S.expect_new_words(spec)
+    assert not spec.tests[0].fresh
+
+
+async def test_a_tool_whose_every_call_acts_again_has_to_act_again(tmp_path, monkeypatch):
+    turned = _layout("95.2%", again=True)
+    S.expect_new_words(turned)
+    await _run_rendered(tmp_path, monkeypatch, turned, ["134.6%", "95.2%", "134.6%"])
+    with pytest.raises(AssertionError, match="act once more"):
+        await _run_rendered(tmp_path, monkeypatch, turned, ["134.6%", "95.2%", "95.2%"])
+    with pytest.raises(AssertionError, match="not repeatable"):  # a tool that says nothing of it is held to its first answer
+        await _run_rendered(tmp_path, monkeypatch, _layout("95.2%"), ["134.6%", "95.2%", "134.6%"])
+
+
+def test_a_read_that_names_a_button_reads_the_field_the_tool_filled_in_last():
+    spec = S.ToolSpec.model_validate({
+        "name": "pdf_go_to_page", "description": "Use to go to a page.", "returns": "text",
+        "params": [{"name": "page", "type": "string", "description": "p"}],
+        "steps": [{"op": "type", "role": "text", "name": "Page Number", "text": "{page}"}, {"op": "key", "keys": "Return"},
+                  {"op": "read", "source": "element", "role": "push button", "name": "Page Number"}],
+        "tests": [{"args": [{"name": "page", "value": "2"}], "expect_equals": "2"}], "evidence": [1]})
+    zoom = [{"role": "text", "name": "Zoom To", "count": 9, "examples": []}]
+    assert S.validate_spec(spec, {1}, zoom, desktop=True) is None
+    assert (spec.steps[-1].role, spec.steps[-1].name) == ("text", "Page Number")

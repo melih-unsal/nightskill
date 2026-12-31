@@ -155,6 +155,7 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
                 "contrast": test_args(t, TestCase(args=case.contrast)) if case.contrast else None,
                 # ... and, for an option, its list of records must not hold a record of the other option only.
                 "options": case.options, "done": case.done, "drawn": case.drawn,
+                "fresh": case.fresh, "again": t.again,
                 # A writing tool not known to be destructive: its test watches whether rows disappear.
                 "watch": not t.read_only and not t.destructive,
             })
