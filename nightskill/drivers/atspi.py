@@ -1139,6 +1139,8 @@ class LinuxAtspiDriver(UIDriver):
                 if el is not None and options:
                     el.value = shown or el.value
                     el.attrs["options"] = " | ".join(options[:60])
+                if el is not None and role == "menu item" and _has_submenu(acc):
+                    el.role = "menu"  # Qt calls the menus of its menu bar, and the entries that open another menu, items too
                 if role in ("menu", "popup menu"):
                     menu_paths.add(path)
                 if name and depth and len(name) <= 40 and role in GROUP_ROLES:
@@ -2964,6 +2966,14 @@ class _Popups:
 
     def contain(self, x: float, y: float) -> bool:
         return any(rx <= x < rx + rw and ry <= y < ry + rh for rx, ry, rw, rh in self.rects())
+
+
+def _has_submenu(acc: Any) -> bool:
+    """Whether a menu item opens another menu: a Qt item then has that menu as its child, also while it is closed."""
+    try:
+        return any(acc.getChildAtIndex(i).getRoleName() in ("popup menu", "menu") for i in range(min(acc.childCount, 2)))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _open_menu_item(acc: Any, state_set: Any, popups: _Popups) -> bool:

@@ -961,3 +961,21 @@ def test_a_box_with_a_short_text_is_a_button_of_an_electron_app(monkeypatch) -> 
     assert button(node("section", "", 700, 26, node("static", "Faster search", 100, 23))) == ""  # a line of text
     assert button(node("section", "", 46, 18, node("static", "Replace", 44, 18))) == ""  # no room around it: a text
     assert button(node("section", "", 54, 27, node("static", "All", 14, 18), states=("editable",))) == ""
+
+
+def test_a_qt_entry_that_opens_a_menu_is_a_menu() -> None:
+    """Qt calls the menus of its menu bar items: the survey of the menus saw none of them in KeePassXC and SpeedCrunch."""
+    from nightskill.drivers import atspi
+
+    class Acc:
+        def __init__(self, role: str, *kids: "Acc") -> None:
+            self.role, self.kids, self.childCount = role, kids, len(kids)
+
+        def getRoleName(self) -> str:  # noqa: N802
+            return self.role
+
+        def getChildAtIndex(self, i: int) -> "Acc":  # noqa: N802
+            return self.kids[i]
+
+    assert atspi._has_submenu(Acc("menu item", Acc("popup menu", Acc("menu item"))))
+    assert not atspi._has_submenu(Acc("menu item")) and not atspi._has_submenu(Acc("menu item", Acc("label")))
