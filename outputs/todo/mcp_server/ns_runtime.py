@@ -2121,7 +2121,12 @@ _WRONG_WORDS = re.compile(r"\b(error|failed|failure|couldn'?t|could not|cannot|c
 _NOT_AGAIN = re.compile(r"(don'?t|do not|never) (show|display|tell|remind)|show (this )?(again|at start)", re.I)
 
 
-def only_tells(window: str) -> tuple[str, str] | None:
+def only_tells(window: str) -> bool:
+    """Whether a window that is still open only says something (the news after a match in Bygfoot)."""
+    return _its_close(window) is not None
+
+
+def _its_close(window: str) -> tuple[str, str] | None:
     """The one button (role and name) of a window that only says something, else None: that button is Close, and there is
     nothing to fill in or choose (the news after a match in Bygfoot). The tool is done and closes it. An OK alone may be an
     error's."""
@@ -2176,7 +2181,7 @@ def close_opened(before: tuple[list[str], str] | None) -> bool:
         return False
     for _ in range(12):
         was = _look() or {}
-        if tells := only_tells(str(was.get("window_title") or "")):
+        if tells := _its_close(str(was.get("window_title") or "")):
             with contextlib.suppress(Exception):  # the keys below are tried next
                 _act({"kind": "click", "selector": {"role": tells[0], "name": tells[1]}})
                 time.sleep(0.4)
