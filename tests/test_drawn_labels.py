@@ -137,6 +137,8 @@ def test_a_nameless_field_with_nothing_beside_it_is_called_what_stands_above_it(
     assert (fee.name, wage.name) == ("Fee", "Wage")
     assert resolve_selector([fee, wage], {"role": "spin button", "name": "Wage"}) is wage
     assert resolve_selector([fee, wage], {"role": "spin button", "name": ""}) is fee  # how a tool learned before calls it
+    wage.states.append("focused")  # Tab went on to it
+    assert resolve_selector([fee, wage], {"role": "spin button", "name": ""}) is wage
 
 
 def test_a_column_of_labels_is_a_side_menu_and_a_form_is_not():

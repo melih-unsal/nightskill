@@ -604,8 +604,9 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
             if e.path == path and not (name and e.attrs.get("detail")):  # another entry took the place: not this one
                 return e
     if role and not name and not path:
-        # Unnamed element (e.g. the main text area): the first one with that role.
+        # Unnamed element (e.g. the main text area): the one the keyboard is in, else the first one with that role. After a
+        # Tab the next value goes into the next field: three spin buttons of a GIMP filter were all typed into the first.
         same = [e for e in elements if e.role == role and (not e.name or e.attrs.get("nameless"))]
         if same:
-            return same[0]
+            return next((e for e in same if "focused" in e.states), same[0])
     return None
