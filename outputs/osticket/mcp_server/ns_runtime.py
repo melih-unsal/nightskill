@@ -2099,7 +2099,7 @@ def _asks(window: str) -> str:
     return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
 
 
-_WAITS = re.compile(r"^_?(ok|apply|save|cancel|dismiss|yes|no|continue|next|finish|discard|replace|overwrite|open|create|"
+_WAITS = re.compile(r"^_?(ok|apply|save|cancel|dismiss|yes|no|continue|next(?!\s+\w)|finish|discard|replace|overwrite|open|create|"
                     r"insert|import|export|add|delete|print|submit|send|run|start|go|rename|convert)\b", re.I)
 
 
@@ -2357,7 +2357,7 @@ def check_done(spec: dict[str, Any], before: tuple[list[str], str] | None, files
     window = waited = left_open(before)
     if window and _bare(window) in _closed_by and not files and only_looked(spec) and not _said(window, spec) and close_opened(before):
         return False
-    if window and is_a_document(window):
+    if window and (is_a_document(window) or spec.get("leaves_open") and sets_at_once(window)):
         return False
     while window and time.monotonic() < deadline:
         time.sleep(0.3)
@@ -2489,7 +2489,9 @@ def read_before(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
     try:
         if reads[-1].get("source") == "state" and "menu item" in (reads[-1].get("role") or ""):
             return _menu_mark(spec["steps"][:spec["steps"].index(reads[-1]) + 1], params)
-        return _read(reads[-1], params)
+        out = _read(reads[-1], params)
+        # An answer of texts begins with the window's title: it was there before, so it is no effect of the tool.
+        return with_window(out) if reads[-1].get("source") == "texts" and app.get("kind") != "web" else out
     except Exception:  # noqa: BLE001 - the control appears only after the tool acts
         return None
 
