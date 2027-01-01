@@ -574,6 +574,7 @@ class LinuxAtspiDriver(UIDriver):
         self.app: dict[str, Any] = {}
         self.proc: subprocess.Popen | None = None
         self._last: list[tuple[Element, Any]] = []  # elements of the last snapshot with their accessibles
+        self._told_names: dict[tuple[str, str], str] = {}  # the names nameless fields had, by window and path
         self._last_ts = 0.0
         self._tables: list[tuple[Any, str, str]] = []  # spreadsheet tables of the last snapshot: (accessible, path, window)
         self._click_mode = os.environ.get("NIGHTSKILL_CLICK_MODE", "mouse")  # mouse | action
@@ -1051,6 +1052,7 @@ class LinuxAtspiDriver(UIDriver):
         groups: dict[str, str] = {}  # the named panels of the windows, by their paths
         dialogs: set[str] = set()
         said: list[tuple[str, tuple[int, int, int, int]]] = []  # short texts and where they are (_name_fields)
+        changing: set[str] = set()  # those that are no label: a page, a list of results
         loose: list[tuple[Element, Any]] = []  # labels of a Java window, some of which may be entries to click (_entries)
         menu_paths: set[str] = set()
         window_keys: dict[int, tuple] = {}
@@ -1192,6 +1194,8 @@ class LinuxAtspiDriver(UIDriver):
                             loose.append((el, acc))
                         if el.bbox and len(txt) <= 40:
                             said.append((txt, el.bbox))
+                            if role != "label":
+                                changing.add(txt)
                         if box is not None and txt not in box:
                             box.append(txt)
                         if txt not in texts:
@@ -1247,6 +1251,7 @@ class LinuxAtspiDriver(UIDriver):
                         if child is not None:
                             stack.append((child, f"{path}.{ci}", depth + 1, role, inner, tree, table))
         _name_fields([p[0] for p in pairs], said)
+        _keep_names([p[0] for p in pairs], self.__dict__.setdefault("_told_names", {}), changing)
         for el, acc in _entries(loose, [p[0] for p in pairs]):
             counter += 1
             el.id, el.actions = f"e{counter}", ["click"]
@@ -1271,6 +1276,7 @@ class LinuxAtspiDriver(UIDriver):
                 counter += 1
                 el.id = f"e{counter}"
                 pairs.append((el, None))
+        pairs = _without_frame(pairs)
         snap.elements = [p[0] for p in pairs]
         _number_boxes(snap.elements)
         name_apart(snap.elements, groups)
@@ -2939,6 +2945,29 @@ def _name_fields(elements: list[Element], said: list[tuple[str, tuple[int, int, 
         if near and re.search(r"[^\W\d_]{2,}", name := near[1].strip().rstrip(": ")):
             el.name = name
             el.attrs["nameless"] = "1"  # a tool learned before knows it as the field without a name
+
+
+def _without_frame(pairs: list[tuple[Element, Any]]) -> list[tuple[Element, Any]]:
+    """The screen without the buttons that make a window small or large, as on Windows and the Mac. A GTK app draws its own title
+    bar, so they are in the tree: an agent pressed "Minimize" to see what it does, and then saw no window. Close stays: some
+    dialogs have nothing else to close them."""
+    size = {"Minimize", "Maximize", "Restore"}
+    bars = {(e.window, e.path.rpartition(".")[0]) for e, _ in pairs if e.role == "push button" and e.name == "Minimize"}
+    return [p for p in pairs if not (p[0].role == "push button" and p[0].name in size and (p[0].window, p[0].path.rpartition(".")[0]) in bars)]
+
+
+def _keep_names(elements: list[Element], told: dict[tuple[str, str], str], changing: set[str]) -> None:
+    """A field named after the text above it loses that name when the text changes: "Type an expression here" stands over the
+    input of SpeedCrunch until the first result is there. The same field at the same place keeps the name, or is found by it."""
+    for el in elements:
+        if el.role not in FORM_FIELD_ROLES or el.name and not el.attrs.get("nameless"):
+            continue
+        key = (el.window.lstrip("*"), el.path)
+        was = told.setdefault(key, el.name) if el.name else told.get(key, "")
+        if was and (not el.name or any(t.strip().rstrip(": ") == el.name for t in changing)):
+            el.name, el.attrs["nameless"] = was, "1"
+        elif was and was != el.name:
+            el.attrs.setdefault("tooltip", was)
 
 
 def _entries(labels: list[tuple[Element, Any]], controls: list[Element]) -> list[tuple[Element, Any]]:

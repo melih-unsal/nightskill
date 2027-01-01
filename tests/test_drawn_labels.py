@@ -195,3 +195,34 @@ def test_a_window_that_only_tells_something(monkeypatch, controls, tells):
 
     monkeypatch.setattr(rt, "snapshot", lambda: {"elements": [{"role": r, "name": n, "states": s, "window": "News"} for r, n, s in controls]})
     assert rt.only_tells("News") is tells
+
+
+def test_a_field_keeps_the_name_it_had_from_the_text_above_it():
+    from nightskill.drivers.atspi import _keep_names
+
+    def field(name: str = "", **attrs: str) -> Element:
+        return Element(id="e1", role="text", name=name, states=["editable"], bbox=(321, 638, 640, 22), path="0.1.1", window="Calc", attrs=attrs)
+    told: dict = {}
+    _keep_names([field("Type an expression here", nameless="1")], told, {"Type an expression here"})
+    after = field()
+    _keep_names([after], told, set())
+    assert after.name == "Type an expression here"
+    result = field("ans = 5", nameless="1")  # the list of results says something else now
+    _keep_names([result], told, {"ans = 5"})
+    assert result.name == "Type an expression here"
+    label = field("Unit", nameless="1")  # another label beside it: another page of the window
+    _keep_names([label], told, set())
+    assert label.name == "Unit" and label.attrs["tooltip"] == "Type an expression here"
+    own = field("Search")
+    _keep_names([own], told, set())
+    assert own.name == "Search"
+
+
+def test_the_buttons_of_the_window_frame_are_no_controls_of_the_app():
+    from nightskill.drivers.atspi import _without_frame
+
+    def button(name: str, path: str) -> tuple:
+        return Element(id="e", role="push button", name=name, path=path, window="Notes"), None
+    bar = [button(n, f"0.0.{i}") for i, n in enumerate(("Minimize", "Maximize", "Close"))]
+    other = button("Restore", "0.4.1")
+    assert [p[0].name for p in _without_frame([*bar, other])] == ["Close", "Restore"]
