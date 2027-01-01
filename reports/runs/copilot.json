@@ -855,8 +855,8 @@
    "ok": false,
    "bad": 2,
    "first_bad": [
-    "tests.pyreverse.test_main::test_project_root_in_sys_path[/var/tmp/lb/cp/work/check-held/pylint/p/tests]",
-    "tests.pyreverse.test_main::test_project_root_in_sys_path[/var/tmp/lb/cp/work/check-held/pylint/p/tests/data]"
+    "tests.pyreverse.test_main::test_project_root_in_sys_path[(folder)/tests]",
+    "tests.pyreverse.test_main::test_project_root_in_sys_path[(folder)/tests/data]"
    ],
    "cost, same cache": 0.084983
   },
@@ -1270,8 +1270,8 @@
    "ok": false,
    "bad": 2,
    "first_bad": [
-    "tests.pyreverse.test_main::test_project_root_in_sys_path[/var/tmp/lb/cp/work/check-held/pylint/p/tests]",
-    "tests.pyreverse.test_main::test_project_root_in_sys_path[/var/tmp/lb/cp/work/check-held/pylint/p/tests/data]"
+    "tests.pyreverse.test_main::test_project_root_in_sys_path[(folder)/tests]",
+    "tests.pyreverse.test_main::test_project_root_in_sys_path[(folder)/tests/data]"
    ],
    "cost, same cache": 0.127919
   },
