@@ -132,7 +132,7 @@ def test_what_is_there_is_saved_when_the_actions_are_used_up(tmp_path, monkeypat
 
         async def snapshot(self) -> Snapshot:
             field = [Element(id="e1", role="text", name="Name:", window="Save as")]
-            return Snapshot(app="a", window_title="Save as", windows=["a", "Save as"], elements=field) if "ctrl+s" in did else Snapshot(app="a", window_title="a", windows=["a"])
+            return Snapshot(app="a", driver="d", window_title="Save as", windows=["a", "Save as"], elements=field) if "ctrl+s" in did else Snapshot(app="a", driver="d", window_title="a", windows=["a"])
 
         async def act(self, action) -> None:  # noqa: ANN001
             did.append(action.keys or action.text)
