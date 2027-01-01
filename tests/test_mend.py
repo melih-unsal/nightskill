@@ -367,3 +367,37 @@ def test_a_window_is_closed_by_the_button_it_has() -> None:
     u = tool("app_add_task", [dict(op="click", role="push button", name="Insert"), dict(op="click", role="push button", name="Close")])
     assert correct(u, "every step ran, but the window 'Insert Task' is still open, with the buttons 'Cancel', 'Insert' and the fields 'Work'")
     assert u.steps[1].name == "Cancel"
+
+
+SAME = "AssertionError: inconclusive: the tool read 'plan - Planner', the same as before it acted, so the test cannot tell"
+
+
+def test_a_setting_is_proven_by_opening_its_window_again() -> None:
+    t = tool("app_set_owner", [dict(op="click", role="menu", name="Project"), dict(op="click", role="menu item", name="Properties"),
+                               dict(op="type", role="text", name="Owner", text="{owner}"), dict(op="click", role="push button", name="Close"),
+                               dict(op="read", source="window")], ("owner",), args=[S.ArgValue(name="owner", value="Nora")], expect_contains="Planner")
+    assert M.correct(t, SAME)
+    assert [(s.op, s.name) for s in t.steps[3:]] == [("click", "Close"), ("click", "Project"), ("click", "Properties"), ("read", "Owner"), ("key", None)]
+    assert t.tests[0].expect_contains == "Nora" and not M.open_it_again(t, SAME)
+    fixed = tool("app_zoom", [dict(op="type", role="text", name="Zoom", text="50"), dict(op="click", role="push button", name="OK")])
+    assert not M.open_it_again(fixed, SAME)  # no argument and no window: nothing to compare
+
+
+def test_a_removed_row_is_proven_by_its_absence() -> None:
+    t = tool("app_remove_task", [dict(op="click", role="table cell", name="{task}"), dict(op="click", role="push button", name="Remove")],
+             ("task",), args=[S.ArgValue(name="task", value="Example three")], expect_contains="Example one")
+    why = "inconclusive: app_read_tasks already returned 'Example one' before the tool acted"
+    assert M.correct(t, why) and t.tests[0].expect_contains == "'Example three' is gone (checked by nightskill)."
+    assert not M.prove_it_is_gone(t, why)
+
+
+def test_a_window_for_the_next_entry_is_closed() -> None:
+    t = tool("app_add_task", [dict(op="type", role="text", name="Name", text="x"), dict(op="click", role="push button", name="Insert"), dict(op="read", source="rows")])
+    why = "every step ran, but the window 'Insert Task' is still open, with the buttons 'Cancel', 'Insert' and the fields 'Name'"
+    assert M.correct(t, why) and [s.name for s in t.steps] == ["Name", "Insert", "Cancel", None]
+
+
+def test_the_entry_is_read_and_not_its_menu() -> None:
+    t = tool("app_show_lines", [dict(op="click", role="menu", name="View"), dict(op="click", role="check menu item", name="Lines"),
+                                dict(op="read", source="state", role="menu", name="View")], expect_equals="checked", expect_contains=None)
+    assert M.correct(t, "got 'unchecked', the same as before it acted") and (t.steps[-1].role, t.steps[-1].name) == ("check menu item", "Lines")

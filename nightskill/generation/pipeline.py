@@ -1350,6 +1350,9 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 shown = [t for t in failing if correct(t, reasons.get(t.name, ""), way) or PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
                          or re.search("got '|not new:", reasons.get(t.name, "")) and read_own_number(t, reasons[t.name])
                          or words_of_both(t, reasons.get(t.name, "")) or leave_open(t, reasons.get(t.name, ""))]
+                # A tool that could not start because of a setup tool runs again with it, unchanged.
+                helped, names_here = {t.name for t in shown}, {t.name for t in testable}
+                shown += [t for t in failing if t not in shown and blocked_by(reasons.get(t.name, ""), t.name, names_here) in helped]
                 failing = [t for t in failing if t not in shown]
                 if round_ == fix_rounds and not closer and any("the check with " in reasons.get(t.name, "") for t in failing):
                     # Its own answer is right now and only the second look is left: a fix that got this far gets one more.
@@ -1365,7 +1368,6 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                 # after its fix, the waiting test is fixed too, to a setup without it where it can: in a real
                 # OpenRocket run one setup tool (open_design) never worked, and the four tools whose tests called it
                 # never ran at all.
-                names_here = {t.name for t in testable}
                 # Only a call to a tool that failed its own test: a verified tool that failed in this test (a check
                 # that found nothing after the tool acted) says something about this tool.
                 waiting = {t.name: b for t in failing if (b := blocked_by(reasons.get(t.name, ""), t.name, names_here))

@@ -114,6 +114,66 @@ def it_is_gone(spec: ToolSpec, failure: str) -> bool:
     return True
 
 
+def prove_it_is_gone(spec: ToolSpec, failure: str) -> bool:
+    """A tool that deletes a row, and a test that looks for the rows that stay: they stood there before. The row that went is the proof."""
+    if not re.search(r"inconclusive: ", failure or "") or not REMOVES.search(spec.name.replace("_", " ")) or len(spec.tests) != 1:
+        return False
+    case = spec.tests[0]
+    rows = [st.name for st in spec.steps if st.op == "click" and st.role in ("table cell", "table row", "tree item", "list item")]
+    given = [a.value for a in case.args if f"{{{a.name}}}" in rows]
+    want = f"{given[0]!r} is gone (checked by nightskill)." if len(given) == 1 and given[0] else ""
+    if not want or case.expect_contains == want:
+        return False
+    case.expect_contains, case.expect_equals, case.check, case.drawn, case.fresh = want, None, None, False, not case.setup
+    return True
+
+
+CLOSES = re.compile(r"_?(ok|close|done|save|apply)\b", re.I)
+
+
+def open_it_again(spec: ToolSpec, failure: str) -> bool:
+    """A tool that fills in a field of a window and closes it ("Organization" of the project's properties) changes nothing a person
+    still sees. It opens the window again and answers with what the field holds, so the answer is what the app kept."""
+    if not re.search(r"inconclusive: the tool read|the same as before it acted", failure or "") or len(spec.tests) != 1:
+        return False
+    acts, case = [st for st in spec.steps if st.op not in ("read", "wait")], spec.tests[0]
+    sets = [n for n, st in enumerate(acts) if st.op in ("type", "select")]
+    if not sets or len(acts) < 3 or len(acts) - 1 != sets[-1] + 1 or not CLOSES.match(acts[-1].name or "") or acts[-1].op != "click":
+        return False
+    opening, field = acts[:sets[0]], acts[sets[-1]]
+    param = re.fullmatch(r"\{(\w+)\}", field.text or "")
+    value = next((a.value for a in case.args if param and a.name == param[1]), "")
+    if not opening or not value or not field.name or any(st.op != "click" or "{" in (st.name or "") for st in opening):
+        return False
+    spec.steps = [*acts, *(st.model_copy() for st in opening), Step(op="read", role=field.role, name=field.name), Step(op="key", keys="Escape")]
+    spec.returns = f"What {field.name} holds when its window is opened again."
+    case.expect_contains, case.expect_equals, case.check, case.contrast, case.options = value, None, None, None, None
+    case.drawn, case.fresh = False, False
+    return True
+
+
+def close_after_adding(spec: ToolSpec, failure: str) -> bool:
+    """A window that stays open for the next entry after its Insert: it is closed by its own button, and the entry is there."""
+    waits = WAITS.search(failure or "")
+    acts = [st for st in spec.steps if st.op != "read"]
+    names = quoted(waits[3]) if waits else []
+    away = [b for b in names if re.fullmatch(r"_?(cancel|close|done)", b, re.I)]
+    if not acts or len(away) != 1 or acts[-1].name not in names or not re.match(r"_?(insert|add|create)\b", acts[-1].name or "", re.I):
+        return False
+    spec.steps.insert(next(n for n, st in enumerate(spec.steps) if st is acts[-1]) + 1, Step(op="click", role="push button", name=away[0]))
+    return True
+
+
+def read_the_entry_not_its_menu(spec: ToolSpec, failure: str) -> bool:
+    """A menu has no mark of its own: a tool that ticks an entry and then reads the menu answers "unchecked" always."""
+    reads = [st for st in spec.steps if st.op == "read"]
+    ticked = [st for st in spec.steps if st.op == "click" and st.role in ("check menu item", "radio menu item") and st.name]
+    if not re.search(r"got 'unchecked'|read 'unchecked'", failure or "") or not reads or reads[-1].role != "menu" or not ticked:
+        return False
+    reads[-1].role, reads[-1].name, reads[-1].source = ticked[-1].role, ticked[-1].name, "state"
+    return True
+
+
 def acts_each_time(spec: ToolSpec, failure: str) -> bool:
     """A button that sets a format and takes it away again, in an app that shows no mark at it: the second call undoes the first.
     That is what the tool does, and its description says so; the test then expects each call to change something."""
@@ -339,8 +399,10 @@ def close_by_its_name(spec: ToolSpec, failure: str) -> bool:
 def correct(spec: ToolSpec, failure: str, way: Way | None = None) -> bool:
     if way is not None and go_to_its_view(spec, failure, way):
         return True
-    return any(rule(spec, failure) for rule in (close_by_its_name, name_the_file, give_the_full_path, say_yes, it_is_gone, on_or_off, read_where_it_shows,
-                                                acts_each_time, read_the_mark, read_the_screen, press_the_button_there, a_row_that_is_there, press_on))
+    return any(rule(spec, failure) for rule in (
+        close_by_its_name, name_the_file, give_the_full_path, say_yes, it_is_gone, prove_it_is_gone, on_or_off, read_where_it_shows, open_it_again,
+        read_the_entry_not_its_menu, acts_each_time, read_the_mark, read_the_screen, press_the_button_there, a_row_that_is_there, close_after_adding,
+        press_on))
 
 
 def type_what_is_given(spec: ToolSpec) -> None:
