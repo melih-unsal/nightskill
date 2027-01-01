@@ -338,3 +338,26 @@ def test_the_command_line_knows_it(project, monkeypatch):
 def test_a_value_is_found_in_the_ways_it_is_written():
     got = P.swap("add-home-welcome-text, home.welcome, home_welcome, HOME.WELCOME, homewelcome", {"key": "home.welcome"}, {"key": "nav.back"})
     assert got == "add-nav-back-text, nav.back, nav_back, NAV.BACK, homewelcome"
+
+
+@pytest.mark.parametrize("how", ["pth", "finder"])
+def test_a_copy_runs_its_own_code_after_an_editable_install(project, how):
+    site = project / ".venv/lib/python3.12/site-packages"
+    site.mkdir(parents=True)
+    (project / "src/demo").mkdir(parents=True)
+    (project / "src/demo/__init__.py").write_text("")
+    (project / ".git/info/exclude").write_text(".venv\n")
+    sh(project, "add", "-A")
+    sh(project, "commit", "-qm", "The package")
+    if how == "pth":
+        (site / "demo.pth").write_text(f"import something\n{project / 'src'}\n/usr/lib\n{site}\n")
+    else:
+        (site / "__editable___demo_finder.py").write_text(f"MAPPING: dict = {{'demo': {str(project / 'src/demo')!r}}}\nNAMESPACES: dict = {{}}\n")
+    old_release(project, "1.2.0")
+    assert P._own_code(project) == []
+    release(project, "1.3.0")
+    d = P.copy(P.change(asked(project)))
+    try:
+        assert P._own_code(d) == [str(d / "src")] and P._env(d)["PYTHONPATH"] == str(d / "src")
+    finally:
+        P.drop(d)

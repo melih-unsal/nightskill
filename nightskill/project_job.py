@@ -29,6 +29,7 @@ import yaml
 from pydantic import BaseModel, Field, field_validator
 
 WORDED = 300  # characters of a text that the agent words anew each time
+RESULT = 700  # characters of the start and of the end of what a command said
 TRIES = 4
 RUN_S = 600.0
 SHOWN = 45000  # characters of the steps a model reads
@@ -200,26 +201,28 @@ class Work:
         return [str(i.get("command", "")) for name, i, _ in self.steps if name in ("Bash", "PowerShell")]
 
 
+def _ends(text: str) -> str:
+    return text if len(text) <= 2 * RESULT else f"{text[:RESULT]}\n...\n{text[-RESULT:]}"
+
+
 def works(file: Path) -> list[Work]:
     """The requests of a Claude Code session that ended in a commit."""
-    from nightskill.watch import _said, _stamp
+    from nightskill.watch import _said, _stamp, entries
 
     out: list[Work] = []
     waits: dict[str, tuple[str, dict[str, Any]]] = {}
-    for raw in file.read_text(encoding="utf-8", errors="replace").splitlines():
-        try:
-            entry = json.loads(raw)
-        except ValueError:
-            continue
+    for entry in entries(file):
         message = entry.get("message") or {}
         content, at = message.get("content"), _stamp(entry.get("timestamp") or "")
-        if entry.get("isMeta") or entry.get("isSidechain") or entry.get("type") not in ("user", "assistant"):
+        if entry.get("isMeta") or entry.get("isSidechain"):
             continue
         if entry["type"] == "user":
             typed = [p["text"] for p in content if isinstance(p, dict) and p.get("type") == "text"] if isinstance(content, list) else [content or ""]
             if text := "\n".join(typed).strip():
                 if out and out[-1].done and out[-1].steps and not out[-1].reply and not text.startswith("<"):
                     out[-1].reply = text
+                if out and not out[-1].commits:
+                    out.pop()
                 out.append(Work(file.stem, text, entry.get("cwd") or "", began=at, ended=at))
         if not out or not isinstance(content, list):
             continue
@@ -232,7 +235,7 @@ def works(file: Path) -> list[Work]:
                 now.done = False
                 waits[part["id"]] = (part["name"], part.get("input") or {})
             elif kind == "tool_result" and part.get("tool_use_id") in waits:
-                now.steps.append((*waits.pop(part["tool_use_id"]), _said(part.get("content"))))
+                now.steps.append((*waits.pop(part["tool_use_id"]), _ends(_said(part.get("content")))))
     return [w for w in out if w.commits]
 
 
@@ -337,13 +340,33 @@ def _tags(root: Path, base: str, tip: str) -> list[str]:
     return git(root, "tag", "--merged", tip, "--no-merged", base, ok=True).split()
 
 
+def _own_code(d: Path) -> list[str]:
+    """After `pip install -e` the packages of a project name its own folder. In a copy, where they are a link, that is the folder of the original: these
+    are the same places in the copy."""
+    out = []
+    for packages in (d / ".venv", d / "venv"):
+        if not packages.is_symlink():
+            continue
+        root = packages.resolve().parent
+        for site in (*packages.glob("lib/python*/site-packages"), packages / "Lib" / "site-packages"):
+            lines = [x for f in site.glob("*.pth") for x in f.read_text(encoding="utf-8", errors="replace").splitlines()]
+            for f in site.glob("__editable__*.py"):  # setuptools: {'package': '/the/folder/of/it'}
+                lines += [str(Path(x).parent) for x in re.findall(r"'([^'\n]*[\\/][^'\n]*)'", f.read_text(encoding="utf-8", errors="replace"))]
+            for line in lines:
+                with contextlib.suppress(ValueError, OSError):
+                    there = d / Path(line.strip()).resolve().relative_to(root) if Path(line.strip()).is_absolute() else None
+                    if there and there.is_dir() and not there.resolve().is_relative_to(packages.resolve()):
+                        out.append(str(there))
+    return list(dict.fromkeys(out))
+
+
 def _env(d: Path) -> dict[str, str]:
     """The environment of a run: as it is here, without keys, and never with a question on the screen."""
     secret = re.compile(r"(KEY|TOKEN|SECRET|PASSW|CREDENTIAL)", re.I)
     env = {k: v for k, v in os.environ.items() if not secret.search(k) and k not in ("PYTHONPATH", "VIRTUAL_ENV") and not k.startswith(("GIT_", "NIGHTSKILL_"))}
     own = [str(d / v / b) for v in (".venv", "venv") for b in ("bin", "Scripts") if (d / v / b).is_dir()]
     return env | {"PATH": os.pathsep.join([*own, env.get("PATH", "")]), "GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true", "PYTHONDONTWRITEBYTECODE": "1",
-                  "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
+                  "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", **({"PYTHONPATH": os.pathsep.join(code)} if (code := _own_code(d)) else {})}
 
 
 def _execute(script: str, d: Path, values: dict[str, str]) -> subprocess.CompletedProcess[str]:
@@ -351,7 +374,7 @@ def _execute(script: str, d: Path, values: dict[str, str]) -> subprocess.Complet
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(script)
     try:
-        return subprocess.run([sys.executable, name, json.dumps(values)], cwd=d, env=_env(d), capture_output=True, text=True, encoding="utf-8",
+        return subprocess.run([sys.executable, "-E", "-B", "-X", "utf8", name, json.dumps(values)], cwd=d, env=_env(d), capture_output=True, text=True, encoding="utf-8",
                               errors="replace", stdin=subprocess.DEVNULL, timeout=RUN_S)
     except subprocess.TimeoutExpired:
         return subprocess.CompletedProcess([], 1, "", f"it was not done after {RUN_S:.0f} s")
@@ -612,7 +635,7 @@ def shown_to_model(work: Work, ch: Change) -> str:
         raise ProjectJobError("the change is too long for a job of this kind")
     out = [f"THE REQUEST\n{work.asked}\n\nTHE STEPS"]
     for n, (name, given, result) in enumerate(work.steps, 1):
-        out.append(f"{n}. {name} {(given.get('command') or json.dumps(given, ensure_ascii=False))[:3000]}\n-> {result[:700]}")
+        out.append(f"{n}. {name} {(given.get('command') or json.dumps(given, ensure_ascii=False))[:3000]}\n-> {result}")
     log = git(ch.root, "log", "--reverse", "--format=%B", f"{ch.base}..{ch.tip}")
     tags = ", ".join(_tags(ch.root, ch.base, ch.tip)) or "none"
     return "\n".join(out)[:SHOWN] + (f"\n\nWHAT CAME OUT OF IT\nThe branch was {ch.before}, then {ch.branch}. New tags: {tags}. Commit message:\n{log}\n"
