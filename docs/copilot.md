@@ -47,7 +47,8 @@ The memory has nothing to do with a model, so it can be tested on the past of a 
 | 30 | 76% | 65% |
 | 300 | 78% | 67% |
 
-[The script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot_memory.py) runs on any folder with git clones. 
+[The script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot_memory.py) runs on any folder with git clones.
+
 ## What we tried, and what stayed
 
 Each idea was tried on past fixes whose places are known, and had to hold on projects that were not used to choose it. Only what held is in nightskill.
@@ -91,23 +92,32 @@ When Haiku looks into a request first, that is a call of your own Claude Code to
 
 ## What came out
 
-![What a bug fix costs, average of 18: Claude Code alone 0.272 dollars, with nightskill 0.159 dollars](copilot-cost.png)
+![What a bug fix costs, 16 bugs, three times on each side: Claude Code alone 0.223 dollars with 38 of 48 solved, with nightskill 0.131 dollars with 39 of 48 solved, 41% less](copilot-cost.png)
 
-18 real bug fixes in nine projects that nightskill had never seen, with Claude Sonnet 5.6, each once alone and once with nightskill:
+16 real bug fixes in eight projects that nightskill had never seen, with Claude Sonnet 5.6, each three times alone and three times with nightskill:
 
 | | Claude Code alone | with nightskill | change | 95 percent range |
 | --- | --- | --- | --- | --- |
-| Cost of a task, as billed | $0.272 | $0.159 | **42% less** | 33% to 49% less |
-| Cost at the same cache price | $0.212 | $0.159 | 25% less | 14% to 35% less |
-| Tokens, those of Haiku included | 386,000 | 261,000 | 33% fewer | 17% to 46% fewer |
-| Steps | 10.4 | 7.6 | 27% fewer | 18% to 36% fewer |
-| Solved | 12 of 18 | 10 of 18 | | |
+| Solved | 38 of 48 | 39 of 48 | 1 more | 0 to 3 more |
+| Cost of a fix, as billed | $0.223 | $0.131 | **41% less** | 37% to 46% less |
+| Cost at the same cache price | $0.172 | $0.131 | 24% less | 18% to 29% less |
+| Tokens, those of Haiku included | 312,000 | 256,000 | 18% fewer | 9% to 25% fewer |
+| Steps | 9.1 | 6.9 | 24% fewer | 16% to 32% fewer |
 
-As billed, each of the 18 tasks was cheaper. This is a success by the rules below, just: two fewer solved is the most that they allow. With 18 tasks done once, a difference of two can be
-chance as well as real. In one of the two, one of five hidden tests failed, in the other four of eight.
+![The cost of each of the 16 bugs: with nightskill each one was cheaper, and each was solved at least as often](copilot-tasks.png)
 
-- **With a Claude subscription** Claude Code keeps the cache for an hour, and the first row is yours. A subscription is not billed by tokens, so read it as how much less of your usage a session is worth.
-- **With an API key** the cache is at five minutes already, and the second row is yours.
+Each of the 16 was cheaper, also at the same cache price, and none was solved less often. Three were never solved by either side. By the rules below this is a success.
+
+- **With a Claude subscription** Claude Code keeps the cache for an hour, and the row "as billed" is yours. A subscription is not billed by tokens, so read it as how much less of your usage a session is worth.
+- **With an API key** the cache is at five minutes already, and the row "at the same cache price" is yours.
+
+It is the fourth measurement. The ones before it led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
+
+| | Tasks | Solved, alone and with nightskill | Cost as billed | At the same cache price |
+| --- | --- | --- | --- | --- |
+| Second, Sonnet | 18, once each | 12 and 10 of 18 | 42% less (33% to 49%) | 25% less |
+| Third, Sonnet, ended early | 15, once each | 9 and 10 of 15 | 14% less (2% to 24%) | 12% more |
+| **Fourth, Sonnet** | **16, three times each** | **38 and 39 of 48** | **41% less (37% to 46%)** | **24% less** |
 
 The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, had only two of the parts on: unused tools put away, and the cache time. Typical means the geometric mean over the tasks:
 
@@ -117,8 +127,8 @@ The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, 
 | with RTK | 9 of 20 | 14% less | 32% less to 5% more |
 | with nightskill, two parts | 18 of 34 | 24% less | 10% to 35% less |
 
-RTK was not run with Sonnet, so the two tables cannot be put side by side.
-Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
+RTK was not run with Sonnet, so it cannot be put beside the tables above.
+Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) (the fourth), [copilot-third.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-third.json), [copilot-second.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-second.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
 [the script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot.py) does it again.
 
 ## Does it work? How it is measured
@@ -142,5 +152,7 @@ The third measurement is for the version with these parts, and its rules were wr
 We ended the third measurement after 15 of its 24 tasks. Claude Code with nightskill had solved 10 and Claude Code alone 9, but the cost was only 14% lower (2% to 24%), and at the same cache price 12% higher. A paragraph of general advice was most likely the cause: with it Sonnet wrote clearly more. It was taken out, Haiku now searches twice, and these 24 tasks became tasks for development.
 
 The fourth measurement is for the version after that. Its rules are those of the third, and were written down before its first run. The projects come from a list of 30 that were in none of the others: in the order of the list, the first ten that can be installed and have five fixes that tests can prove here. Eight of the 30 do, which makes 16 tasks. Sonnet does each task three times on each side, since the same task is sometimes solved and sometimes not. The solved runs of both sides are compared, and the cost by task. Nothing in nightskill is changed between its first run and its last. It is a success when at least as many tasks are solved as by Claude Code alone and the billed cost is lower with a 95 percent range that does not reach zero.
+
+It was a success: 39 of 48 were solved with nightskill and 38 of 48 without, and a fix cost 41% less, with a range from 37% to 46%.
 
 All are reported, however they come out.

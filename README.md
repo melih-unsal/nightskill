@@ -4,7 +4,7 @@
 
 <h3 align="center">A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens.</h3>
 
-<p align="center">It works in the background while you work, and shows how many tokens were not sent.</p>
+<p align="center">Measured on 16 real bugs: <b>39 of 48 fixes solved instead of 38, for 41% less.</b></p>
 
 <p align="center">
   <a href="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -15,10 +15,18 @@
 
 <p align="center">
   <img src="docs/copilot-vscode.png" alt="The page of the copilot in VS Code: how many tokens were not sent, tokens per day, and what it found out about the project" width="100%">
-  <br><sub>The 18 sessions of the measurement below, in VS Code</sub>
+  <br><sub>18 measured sessions, in VS Code</sub>
 </p>
 
 ## Switch it on
+
+See your own number first. This reads your sessions and changes nothing:
+
+```bash
+uvx nightskill copilot check
+```
+
+Then:
 
 ```bash
 uv tool install "nightskill[lite]"
@@ -36,21 +44,31 @@ Claude Code sends everything so far again with each step. nightskill makes that 
 | | |
 | --- | --- |
 | **Puts away what you never use** | The descriptions of tools go with every step, also of those that no session of yours ever used. These are no longer sent. A tool comes back by itself when you ask for something that needs it |
-| **Finds the place in the code first** | Before your model starts, nightskill searches the project and Haiku reads on from there. Your model begins at the right lines and decides itself what to change |
-| **Remembers your project** | How the tests run here, what does not work on this computer. Each note is proven by your sessions, and one click removes it |
+| **Finds the place in the code first** | nightskill compares your request with the whole project and with earlier changes, without a model. Haiku then searches twice, each on its own. Your model begins with the code that both named, and decides itself what to change |
+| **Remembers your project** | How the tests run here, what you had to correct. Each note is proven by your sessions, and one click removes it. It also learns which words went with which place in the code, so it finds the place better the more you work on a project |
 | **Picks the cheaper cache** | How long Claude should keep what was sent, from how long your own pauses are |
 | **Makes one call of a job that comes back** | A release, one more example, a form on a website: [a script that runs without a model](https://nightskill.web.app/docs/jobs/), tried on a copy of your project first. On 48 jobs Claude Code used 18% fewer tokens with it |
+
+<details><summary>How it works, as a picture</summary><br><img src="docs/copilot-how.png" alt="In the background nightskill reads past sessions, the git history and the code. With a request, a finder and two searches by Haiku name the places. Afterwards it compares what it named with what was changed" width="100%"></details>
 
 Nothing stands between Claude Code and its model. It is settings and hooks of Claude Code, and your sessions stay on your computer.
 
 ## Measured
 
 <p align="center">
-  <a href="https://nightskill.web.app/docs/copilot/#what-came-out"><img src="docs/copilot-cost.png" alt="What a bug fix costs, average of 18: Claude Code alone 0.272 dollars with 12 of 18 solved, with nightskill 0.159 dollars with 10 of 18 solved, 42% less" width="100%"></a>
+  <a href="https://nightskill.web.app/docs/copilot/#what-came-out"><img src="docs/copilot-cost.png" alt="What a bug fix costs, 16 bugs, three times on each side: Claude Code alone 0.223 dollars with 38 of 48 solved, with nightskill 0.131 dollars with 39 of 48 solved, 41% less" width="100%"></a>
 </p>
 
-Claude Code fixed the same 18 real bugs alone and with nightskill. With nightskill a fix cost **42% less**, with 33% fewer tokens and 27% fewer steps, and each of the 18 was cheaper.
-On an API key, where Claude Code already uses the cheaper cache, it is 25% less. [How it was measured](https://nightskill.web.app/docs/copilot/#does-it-work-how-it-is-measured)
+| | Claude Code alone | with nightskill | |
+| --- | --- | --- | --- |
+| Solved | 38 of 48 | **39 of 48** | |
+| Cost of a fix | $0.223 | **$0.131** | 41% less |
+| Tokens | 312,000 | **256,000** | 18% fewer |
+| Steps | 9.1 | **6.9** | 24% fewer |
+
+16 real bugs from eight open source projects that nightskill had never seen, each fixed three times on both sides by Claude Sonnet 5.6. Tests that Claude never saw decide what is solved.
+What Haiku costs is included, the rules were written down before the first run, and each of the 16 bugs was cheaper to fix. The 95 percent range of the cost is 37% to 46% less.
+On an API key, where Claude Code already uses the cheaper cache, it is 24% less. [Every bug, every run, and how to repeat it](https://nightskill.web.app/docs/copilot/#what-came-out)
 
 ## Apps with no API
 
@@ -61,7 +79,7 @@ uv tool install "nightskill[demo]"
 nightskill demo
 ```
 
-This starts Acme CRM, an admin panel with no API, and gives its tools to Claude Code. Leave it running. In a second terminal:
+This starts Acme CRM, an admin panel with no API, and gives its tools to Claude Code. In a second terminal:
 
 ```bash
 nightskill run admin_panel_filter_customers_by_status status=Lead
@@ -85,7 +103,7 @@ such as GIMP, LibreOffice and HomeBank: `nightskill install homebank --agent cod
 [A tour with videos](https://nightskill.web.app/docs/tour/) | [Quick start](https://nightskill.web.app/docs/getting-started/) |
 [Real runs](https://nightskill.web.app/docs/examples/) |
 [Where the numbers come from](https://nightskill.web.app/docs/numbers/) | [Command line](https://nightskill.web.app/docs/cli/) |
-[Safety](https://nightskill.web.app/docs/safety/) | [Security](SECURITY.md) (the command line has no telemetry)
+[Safety](https://nightskill.web.app/docs/safety/) | [Security](SECURITY.md)
 
 **Not a developer?** The [desktop app](https://nightskill.web.app/docs/app/) does the same for everyone: do a job on a website once, and it does the rest of your list.
 

@@ -1,0 +1,1521 @@
+{
+ "what": "15 of 24 bug fixes in twelve projects that nobody had looked at, ended early",
+ "date": "2027-01-01",
+ "log": "scripts/bench/copilot.py count last",
+ "about": "The third measurement, ended after 15 of its 24 tasks to make nightskill better. The cost of nightskill includes what Haiku cost when it looked first (ahead).",
+ "model": "claude-sonnet-5-6",
+ "summary": {
+  "plain": {
+   "right": "13 of 22",
+   "mean tokens": 379786.8,
+   "mean cost": 0.27421,
+   "mean cost, same cache": 0.21007,
+   "mean turns": 11.3,
+   "mean outputTokens": 7012.0,
+   "mean cacheReadInputTokens": 329992.4,
+   "mean cacheCreationInputTokens": 42765.2
+  },
+  "nightskill": {
+   "right": "10 of 15",
+   "mean tokens": 380784.1,
+   "mean cost": 0.22246,
+   "mean cost, same cache": 0.22246,
+   "mean turns": 11.2,
+   "mean outputTokens": 9024.1,
+   "mean cacheReadInputTokens": 288311.1,
+   "mean cacheCreationInputTokens": 40168.1,
+   "cost against plain": {
+    "change": -0.141,
+    "95 percent": [
+     -0.239,
+     -0.023
+    ],
+    "tasks cheaper": "11 of 15",
+    "typical": -0.13
+   },
+   "cost, same cache against plain": {
+    "change": 0.122,
+    "95 percent": [
+     -0.004,
+     0.269
+    ],
+    "tasks cheaper": "6 of 15",
+    "typical": 0.137
+   },
+   "tokens against plain": {
+    "change": 0.061,
+    "95 percent": [
+     -0.112,
+     0.256
+    ],
+    "tasks cheaper": "8 of 15",
+    "typical": 0.069
+   },
+   "turns against plain": {
+    "change": 0.018,
+    "95 percent": [
+     -0.112,
+     0.174
+    ],
+    "tasks cheaper": "9 of 15",
+    "typical": 0.003
+   }
+  }
+ },
+ "tasks": [
+  {
+   "repo": "pytest-dev/pytest",
+   "commit": "822eaf0",
+   "ask": "pytester: don't bypass re.match with exact string equality in LineMatcher",
+   "tests": [
+    "testing/code/test_excinfo.py",
+    "testing/test_pytester.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pytest-dev/pytest",
+   "commit": "e8c9a7d",
+   "ask": "Report fixture SETUP before executing fixture body",
+   "tests": [
+    "testing/test_setuponly.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pytest-dev/pytest",
+   "commit": "dd9510d",
+   "ask": "Capture parametrized fixture finalizer output with its test\n\nFinalize a scoped parametrized fixture during teardown when the next test\nrequests it with another parameter, so finalizer output and errors stay\nwith the old parameter's test.",
+   "tests": [
+    "testing/test_capture.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pytest-dev/pytest",
+   "commit": "a320d0b",
+   "ask": "Preserve encoding and error handling of the replaced streams\n\nCaptured sys.stdout and sys.stderr now use the encoding and error handler of the streams they replace.",
+   "tests": [
+    "testing/test_capture.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pytest-dev/pytest",
+   "commit": "3d3a8a0",
+   "ask": "fix: resolve cache_dir and guard --cache-clear normalized cache keys lexically but not the cache dir, so any\ncache_dir containing \"..\" (including the $TOX_ENV_DIR default under\ntoxworkdir = ../.tox) made every key look like an escape and crashed\nthe run with an INTERNALERROR. Resolve the cache dir instead;\nresolve() also follows symlinks the way the OS does, which normpath()\ngets wrong for \"link/..\" on POSIX (Windows collapses \"..\" lexically,\nand resolve() matches that too).\n\n--cache-clear removed v/ and d/ from whatever directory cache_dir\nnamed, before any key check, so cache_dir = . or .. deleted user\ndirectories. Skip the clear with a PytestCacheWarning when the\ndirectory has no CACHEDIR.TAG, which pytest writes into every cache\ndir it creates.",
+   "tests": [
+    "testing/test_cacheprovider.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "urllib3/urllib3",
+   "commit": "d9f9b0a",
+   "ask": "Reject decoding mode switches before consuming response data",
+   "tests": [
+    "test/test_response.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "urllib3/urllib3",
+   "commit": "fdbc9b7",
+   "ask": "Fix gzip multi-member decoding after a bounded read\n\nWhen read(amt) stopped exactly at the end of a gzip member, the decoder\nkept the finished decompressor and fed the remaining data to it again.\nzlib appended that data to unused_data a second time, so the next member\ncame back repeatedly and read() never reached EOF. Create the new\ndecompressor before the max_length stop.",
+   "tests": [
+    "test/test_response.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "urllib3/urllib3",
+   "commit": "01cd60b",
+   "ask": "Fix redirect origin checks and Host header handling",
+   "tests": [
+    "test/with_dummyserver/test_poolmanager.py",
+    "test/with_dummyserver/test_socketlevel.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "urllib3/urllib3",
+   "commit": "ed0ed07",
+   "ask": "Fix several issues with IPv6 and IPv6 zone IDs",
+   "tests": [
+    "test/test_connectionpool.py",
+    "test/test_poolmanager.py",
+    "test/test_proxymanager.py",
+    "test/test_util.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "urllib3/urllib3",
+   "commit": "ba8b97b",
+   "ask": "Preserve explicit port 0 in connection_from_url and HTTP/2 authority",
+   "tests": [
+    "test/test_connectionpool.py",
+    "test/test_http2_connection.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "agronholm/anyio",
+   "commit": "2c206e9",
+   "ask": "Fixed premature release of the worker thread limiter token on asyncio\n\nWhen a to_thread.run_sync() call was cancelled, its capacity limiter token was released even though the worker thread was still running. The token is now released when the worker reports back, as on Trio.\n\nNative task cancellation also no longer makes the call return before the worker has finished when abandon_on_cancel=False.",
+   "tests": [
+    "tests/test_to_thread.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "agronholm/anyio",
+   "commit": "3754e30",
+   "ask": "Raise exceptions reported during test runner shutdown on asyncio",
+   "tests": [
+    "tests/test_pytest_plugin.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "agronholm/anyio",
+   "commit": "ba743cf",
+   "ask": "Fixed lru_cache crashing waiters on eviction and counting failed calls in currsize\n\nA task waiting on an entry's lock read the entry with cache_entry[key], raising KeyError if the entry had been evicted in the meantime. Failed calls also incremented currsize without storing a value, permanently shrinking the effective cache size.",
+   "tests": [
+    "tests/test_functools.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "agronholm/anyio",
+   "commit": "5e31794",
+   "ask": "Fixed InvalidStateError when a UNIX socket is ready as its wait is cancelled\n\nThe asyncio backend registered the future's bare set_result as the reader/writer callback of raw UNIX sockets. If the wait was cancelled after the socket became ready but before the reader/writer was removed, the callback still ran and set a result on the cancelled future, and the loop reported InvalidStateError to its exception handler. The callbacks now skip a\nfuture that is already done. This affects receive and send of UNIX stream and datagram sockets, UNIX listener accept and connect_unix(). Connecting a UNIX datagram socket uses the same pattern and gets the same change.",
+   "tests": [
+    "tests/test_sockets.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "agronholm/anyio",
+   "commit": "5a4ee36",
+   "ask": "Fixed pytest plugin failing one test when KeyboardInterrupt is raised in a task group\n\nA KeyboardInterrupt or SystemExit raised in a task group of an async test or async fixture arrives in a BaseExceptionGroup. The plugin only caught ExceptionGroup around the test, so the code unwrapping these exceptions afterwards never ran, and async fixtures had no unwrapping at all. Ctrl+C in a task group failed one test and the session kept running, unlike a KeyboardInterrupt raised directly in the test. On trio the same happened in async fixture setup and teardown.",
+   "tests": [
+    "tests/test_pytest_plugin.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Kludex/uvicorn",
+   "commit": "f1a1bff",
+   "ask": "Unset the keep-alive timer when upgrading to WebSocket",
+   "tests": [
+    "tests/protocols/test_http.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "Kludex/uvicorn",
+   "commit": "09a236b",
+   "ask": "Handle Connection close tokens across HTTP protocols",
+   "tests": [
+    "tests/protocols/test_http.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "Kludex/uvicorn",
+   "commit": "e148451",
+   "ask": "Handle connection loss during WebSocket write backpressure",
+   "tests": [
+    "tests/protocols/test_websocket.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Kludex/uvicorn",
+   "commit": "56a4631",
+   "ask": "Exit with a dedicated code on startup failure and stop the supervisor when a worker can't boot",
+   "tests": [
+    "tests/supervisors/test_multiprocess.py",
+    "tests/test_cli.py",
+    "tests/test_main.py",
+    "tests/test_server.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Kludex/uvicorn",
+   "commit": "850d926",
+   "ask": "Raise helpful `ImportError` when PyYAML is missing for YAML log config",
+   "tests": [
+    "tests/test_config.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "psf/black",
+   "commit": "bf0bf0a",
+   "ask": "Handle encoding declarations in files with bare carriage returns\n\nRespect bare carriage returns when reading source encoding declarations\n\nPass physical lines to tokenize.detect_encoding so non-UTF-8 bytes in the body stay out of the coding cookie. Use the same line boundaries when blackd-format skips the first line.",
+   "tests": [
+    "tests/test_black.py",
+    "tests/test_blackd_format.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "psf/black",
+   "commit": "ee54b70",
+   "ask": "Don't cache files that were edited while Black was running",
+   "tests": [
+    "tests/test_black.py",
+    "tests/test_schedule_formatting.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "psf/black",
+   "commit": "de642ac",
+   "ask": "Fix multi-file diffs with one worker and a long TMPDIR",
+   "tests": [
+    "tests/test_concurrency_manager_shutdown.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "psf/black",
+   "commit": "66e533e",
+   "ask": "Fix `--show-files` crash on file names the output encoding lacks",
+   "tests": [
+    "tests/test_black.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "psf/black",
+   "commit": "6482688",
+   "ask": "Fix --diff patches for CRLF files\n\nFix --diff for CRLF files without a final newline\n\nKeep the original line endings in the diff and translate only the\nformatted source. Translating the whole patch adds a carriage return\nto an unterminated line and loses mixed line endings.",
+   "tests": [
+    "tests/test_black.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "conan-io/conan",
+   "commit": "d1e8d5f",
+   "ask": "Fix CMakeConfigDeps build context cpp_info when a package is also a requires\n\nWhen the same package is both a requires and a tool_requires, the\n<pkg>-TargetsBuild-<config>.cmake file was generated from the host\npackage's cpp_info. The build package could have different settings or\noptions, so its exe location, its components and its build_context=True\ncmake_file_name were lost (e.g. a host os=Windows made the build exe\npoint to genexe.exe, and a tool component only enabled with -o:b was\nnot declared).\n\nThe _get_full_cpp_info(), 2.33.0) and get_cmake_filename(), 2.34.0) caches were keyed by dep.ref.name only, and host\nrequirements are visited first, so the host entry was reused for the\nbuild one. Up to 2.32 the cpp_info was deduced per requirement.\n\nThe deduced cpp_info cache is removed, as no combination of reference\nfields is a unique key for it, and the cpp_info is deduced again per\nrequirement. The get_cmake_filename() cache is keyed by (name, context):\ndeducing the cpp_info per requirement is not enough on its own, as the\ncomponent list per config file still came from the host, so build-only\ncomponents were missing, and host-only components crashed with\nKeyError.\n\nAs a side effect, set_property(\"<pkg>\", \"cmake_file_name\", ...,\nbuild_context=True) now applies to the build context files when the\npackage is also a host requires (it was ignored before).\n\n* Key the CMakeConfigDeps get_cmake_filename() cache by dependency node\n\nThe same package name can appear twice in the same context when the\nrequirement traits don't overlap, e.g. a regular requires(\"zl/1.0\") and\na requires(\"zl/2.0\", headers=False, libs=False, run=True,\nvisible=False). Each node can have a different cmake_file_name or\ncomponents (e.g. set in package_info() depending on the version), but\nthe (name, context) key made the second one reuse the first one's\nentry, so zl/2.0 overwrote the zl files instead of generating its own.\nThe dependency interface hashes by graph node, so it is a unique key.\n\n* Cache the deduced cpp_info per node and reset the caches per generate()\n\nRestore the deduced cpp_info cache, keyed by the dependency node like\nthe get_cmake_filename() one. deduce_full_cpp_info() only reads that\nnode (its cpp_info, its direct host dependencies and its package\nfolder), and CMakeConfigDeps never mutates the result, so one copy per\nnode is safe. Without it the cpp_info was deduced again by every\nget_cmake_filename() call, and a deprecated multi-lib package required\nby 100 others reported its warning 600 times.\n\nBoth caches lived on the CMakeConfigDeps instance, so a second\ngenerate() call ignored the properties set after the first one (since\n2.34.0). They are now emptied at the start of generate().\n\n* Keep the _get_full_cpp_info() docstring",
+   "tests": [
+    "test/functional/toolchains/cmake/cmakeconfigdeps/test_cmakeconfigdeps_new.py",
+    "test/integration/toolchains/cmake/cmakeconfigdeps/test_cmakeconfigdeps.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "conan-io/conan",
+   "commit": "3378c55",
+   "ask": "Fix CMakeConfigDeps find_package of tool_requires with transitive dependencies\n\n* CMakeConfigDeps: no find_dependency() of transitive deps in the build context\n\nWhen a tool_requires depends on a shared library, that library is\npropagated to the consumer's build context (run=True), so it appears in\nthe transitive requirements of the tool. The tool's\n<pkg>-TargetsBuild-<config>.cmake file then called find_dependency() for\nit, but CMakeConfigDeps only generates files for the direct build\nrequirements, so find_package() of the tool failed with \"Could not find\na package configuration file provided by ...\".\n\nThe build context generates no library targets, only executables, so\nnothing in a TargetsBuild file links to those dependencies and the\nfind_dependency() calls are not needed. This is the same behavior as the\nlegacy CMakeDeps, which returns no dependency filenames for build\nrequirements. cmake_extra_dependencies are still honored in the build\ncontext, as in CMakeDeps, and the host-context file of a package that is\nboth requires and tool_requires keeps its find_dependency() calls.\n\n* Test that a tool built in the build context keeps its find_dependency()\n\nThe find_dependency() calls are removed based on the build requirement\ntrait (require.build), not on the dependency living in the build\ncontext. A tool built in the build context (install --build-require)\nconsumes its regular requires as host-trait requirements, so its\n<pkg>-Targets-<config>.cmake files still need them.",
+   "tests": [
+    "test/functional/toolchains/cmake/cmakeconfigdeps/test_cmakeconfigdeps_new.py",
+    "test/integration/toolchains/cmake/cmakeconfigdeps/test_cmakeconfigdeps.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "conan-io/conan",
+   "commit": "8d40c3c",
+   "ask": "Fix two CMakeConfigDeps issues when a package is found with a casing different from its cmake_file_name\n\n* Name CMakeConfigDeps config files in lowercase when cmake_file_name_variants is used\n\nfind_package(<name>) in config mode looks for <name>Config.cmake or\n<lowercase-name>-config.cmake. A mixed-case cmake_file_name such as \"Hello\"\ngenerated HelloConfig.cmake and HelloConfigVersion.cmake, so the declared\nvariants (e.g. \"hello\", \"HELLO\") only found them on case-insensitive file\nsystems (macOS, Windows) and failed on Linux, even with <variant>_DIR set.\n\nWhen the variants add other casings of the file name, the config and\nconfig-version files are now named <lowercase-name>-config.cmake and\n<lowercase-name>-config-version.cmake, which every casing finds. The\nTargets and per-configuration target files keep the original name, and the\nconfig file keeps including them by that name. Packages without variants, or\nwhose variants are ignored because the file name was redefined, keep their\ncurrent file names.\n\nPer-variant shim files (helloConfig.cmake including HelloConfig.cmake) were\nnot used: on case-insensitive file systems they would be the same file as\nthe real one and overwrite it.\n\n* Check CMakeConfigDeps COMPONENTS for the name given to find_package\n\nfind_package() sets <name>_FIND_COMPONENTS and <name>_FIND_REQUIRED_<comp>,\nand reads <name>_FOUND and <name>_NOT_FOUND_MESSAGE, for the name it was\ncalled with, which CMAKE_FIND_PACKAGE_NAME holds. The generated config file\nhardcoded the cmake_file_name for these, so when the package was found with\nanother casing, through cmake_file_name_variants or through the\nCMAKE_PREFIX_PATH lookup of <lowercase-name>-config.cmake, the requested\ncomponents were never checked and\nfind_package(HellO REQUIRED COMPONENTS doesnotexist) succeeded.\n\nThe <file_name>_PACKAGE_PROVIDED_COMPONENTS list and the legacy\n<prefix>_... variables keep the cmake_file_name, as they do not depend on\nhow the package was found.",
+   "tests": [
+    "test/functional/toolchains/cmake/cmakeconfigdeps/test_cmakeconfigdeps_new.py",
+    "test/integration/toolchains/cmake/cmakeconfigdeps/test_cmakeconfigdeps.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "conan-io/conan",
+   "commit": "19bc84f",
+   "ask": "Fix shared lists in environment copies and operators inside profile buildenv values\n\n* Do not share the values list between copies of an _EnvValue\n\n`_EnvValue.__init__` kept the list it received, so `copy()` and\n`Environment.compose_env()` (which copies each value) produced objects\nsharing the same list. Mutating the copy, e.g. appending to the\nenvironment returned by `VirtualBuildEnv(self).environment()`, also\nmodified the dependency's `buildenv_info`, and a later\n`VirtualBuildEnv(self).generate()` in the same process included the\nextra value. `define()` with a list also modified the caller's list on\nlater appends.\n\nThe constructor now copies the list.\n\n* Parse the profile buildenv operator from the first one in the line\n\n`ProfileEnvironment.loads` tried the operators in a fixed order and took\nthe first one found anywhere in the line, so an operator inside the value\nwon over the real one: `MYVAR=-DX=+1` was parsed as a prepend to a\nvariable named `MYVAR=-DX`, and `MYVAR=a=!b` as an unset of `MYVAR=a`.\n\nThe operator that appears first in the line is used now, keeping the\nprevious priority when several start at the same position (`=+`, `=!`\nand `=`).\n\n* Test the shared environment values for every source of the variable\n\nThe integration test now checks that a new VirtualBuildEnv ignores changes made to another instance whether the variable comes from a dependency, from the profile, or from neither (control case).\n\n* Try to simplpify",
+   "tests": [
+    "test/integration/environment/test_env.py",
+    "test/unittests/tools/env/test_env.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "conan-io/conan",
+   "commit": "fa58e0f",
+   "ask": "fix clang msvc hardcoded runtime",
+   "tests": [
+    "test/unittests/client/conf/detect/test_clang_msvc_runtime.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "simonw/datasette",
+   "commit": "e4a02a8",
+   "ask": "fix: return 400 for malformed facet configs\n\n* fix: validate built-in facet configs without rejecting plugins",
+   "tests": [
+    "tests/test_facets.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "simonw/datasette",
+   "commit": "4c6c86e",
+   "ask": "fix: match numeric JSON filter values in no-affinity columns",
+   "tests": [
+    "tests/test_filters.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "simonw/datasette",
+   "commit": "7de07f4",
+   "ask": "Add optional TokenHandler.token_url() for token detail links\n\nLet a token handler provide a URL for a recorded actor when the current viewer can inspect that token. The base implementation returns None.",
+   "tests": [
+    "tests/test_token_handler.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "simonw/datasette",
+   "commit": "2c20964",
+   "ask": "Keep awaiting permission observers if an async hook fails",
+   "tests": [
+    "tests/test_permission_decisions.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "simonw/datasette",
+   "commit": "14ffdf4",
+   "ask": "Keep the choice of a new or existing table when extracting columns\n\nSend expected_table_exists from the dialog and recheck it in the transaction. If another connection creates or drops the destination after preview, do not write to a different table or change its label.\n\nGPT-6.3 Astra Ultra",
+   "tests": [
+    "tests/browser/test_extract_columns.py",
+    "tests/test_table_extract.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pypa/pipx",
+   "commit": "55fbfdd",
+   "ask": "\ud83d\udc1b fix(logs): mask tokens and passwords in URL fragments",
+   "tests": [
+    "tests/test_redact.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pypa/pipx",
+   "commit": "5d02657",
+   "ask": "\ud83d\udc1b fix(repair): restore shared manual pages and shell completions",
+   "tests": [
+    "tests/test_health.py",
+    "tests/test_uninstall.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pypa/pipx",
+   "commit": "8510664",
+   "ask": "\ud83d\udc1b fix(reset): report failed removals",
+   "tests": [
+    "tests/test_reset.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pypa/pipx",
+   "commit": "c1f0708",
+   "ask": "\ud83d\udc1b fix(expose): report when another environment owns a manual page",
+   "tests": [
+    "tests/test_common.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pypa/pipx",
+   "commit": "41a3bdd",
+   "ask": "\ud83d\udc1b fix(manifest): report failed removals during sync --prune",
+   "tests": [
+    "tests/test_manifest.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "celery/kombu",
+   "commit": "f2f076e",
+   "ask": "fix(utils): treat writes as uses in LRUCache\n\nOverwriting a key with __setitem__ or update() left it at its old position\nin the eviction order, so a key that was just written could be the next one\nevicted. update() could even evict the key it had just written when the same\ncall also inserted new keys, losing the new value.\n\nWrites now move the key to the most recently used end. Also fix the asserts in\ntest_least_recently_used and test_update_larger_than_cache_size, which were\nwritten as 'assert x, msg' and always passed.\n\n* fix(utils): reject negative LRUCache limits, keep key on failed incr\n\nA negative limit made every insert try to evict from an empty cache:\n__setitem__ raised a bare StopIteration and update() a KeyError. Reject it\nin __init__ with a ValueError; None and 0 still mean no limit. This takes\nthe change from (closed unmerged).\n\nincr() popped the key before casting its value to int, so a non-integer\nvalue raised ValueError and the key was gone. Read it first, then write.\n\nTests also cover update() from another LRUCache, which raised \"OrderedDict\nmutated during iteration\" before the per-key update in this PR, and incr()\ncounting as a use.",
+   "tests": [
+    "t/unit/utils/test_functional.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "celery/kombu",
+   "commit": "53b3447",
+   "ask": "fix(sqs): keep message attributes and the FIFO deduplication id when a publish is retried\n\n* fix(sqs): keep message attributes when a publish is retried\n\nChannel._put popped message_attributes from the message's properties\ndict. Producer.publish passes that same dict to every attempt that\nConnection.ensure makes, so a SendMessage retried after a connection\nerror went out without its MessageAttributes, and so did a message\ndelivered to more than one bound queue. Read the attributes without\nmutating the message and build the body from a copy that omits them.\n\nAlso fix the module docstring: message_attributes is read from the\nproperties passed to Producer.publish, not from basic_publish kwargs.\n\n* fix(sqs): reuse the FIFO deduplication id when a publish is retried\n\nChannel._put generated a new MessageDeduplicationId on every call for a\nFIFO queue. Connection.ensure retries a failed publish by calling _put\nagain with the same message, so a SendMessage whose response was lost\n(SQS stored the message, the client saw a read timeout) went out again\nwith a different id, and SQS stored the message twice. Record the\ngenerated id in the message properties so every retry of one publish\nsends the same id. _put_fanout had the same problem for FIFO SNS topics.\n\nA new publish still gets a new id: Producer.publish builds a new\nproperties dict for each call, and so does Celery's Task.retry().\n\n* fix(sqs): keep one FIFO deduplication id when message attributes are set\n\n_put rebound message to a copy without message_attributes before the\nFIFO branch ran, so the generated MessageDeduplicationId was stored in\nthat copy and a retried publish with message_attributes got a new id.\n\nRead and write the original properties dict throughout, and build the\ncopy without message_attributes only after the FIFO branch, so the id is\nreused on retry and appears in the body on every attempt.\n\nDocument that the generated id is visible in message.properties, so\nrepublishing a received message with its properties to the same FIFO\nqueue within the deduplication interval is dropped by SQS.",
+   "tests": [
+    "t/unit/transport/SQS/test_SQS.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "celery/kombu",
+   "commit": "4718dbb",
+   "ask": "fix(hub): run both reader and writer when one event reports READ and WRITE\n\n* test(hub): cover events that report both READ and WRITE on one fd\n\n* test(hub): cover the write-only, error, Empty and generator dispatch paths\n\n* test(hub): install the mock poller before registering fake fds",
+   "tests": [
+    "t/unit/asynchronous/test_hub.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "celery/kombu",
+   "commit": "92acfdd",
+   "ask": "fix(eventio): preserve merged event masks across pollers and Hub.add\n\nTrack active event masks in _epoll to merge flags with modify() on EEXIST instead of silently dropping new bits, preserve accumulated flags in _kqueue.register(), and merge opposite-direction flags in Hub.add().",
+   "tests": [
+    "t/unit/asynchronous/test_hub.py",
+    "t/unit/utils/test_eventio.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "celery/kombu",
+   "commit": "ffccd1c",
+   "ask": "fix(connection): create default_channel only once under concurrent first access\n\nGuard the lazy creation of Connection.default_channel with a lock\n(double-checked locking) so two threads sharing one Connection do\nnot both call channel() and orphan one of the created channels.\nThe same lock also guards revive(), which clears the field, so a\nrevive cannot drop a channel created concurrently. Fixes.\n\n* Update kombu/connection.py\n\n* test(connection): pin revive() with the current default channel as a no-op\n\nrevive(conn.default_channel) used to drop the reference without\nclosing the channel, so the next access opened a second channel and\norphaned the first one. The early return inside the lock (restoring\nmain's condition) fixes it; this test pins that behavior.\n\n* test(integration): verify default_channel created once under concurrency\n\nAdd the concurrent-first-access check to BasicFunctionality so every\nbroker-backed integration suite verifies it against a real broker:\ntwo threads racing on default_channel must end up sharing exactly one\nchannel instead of creating (and orphaning) a second one.\n\nAddresses auvipy's review question on about integration-test\ncoverage; the same scenario is already pinned at unit level in\nt/unit/test_connection.py. Refs.",
+   "tests": [
+    "t/unit/test_connection.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pdm-project/pdm",
+   "commit": "447563d",
+   "ask": "fix(build): propagate pypi.ca_certs to build backend subprocesses\n\n* fix(build): resolve relative pypi.ca_certs and respect existing SSL_CERT_*",
+   "tests": [
+    "tests/cli/test_build.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pdm-project/pdm",
+   "commit": "b9e7c86",
+   "ask": "fix: compare incomplete Python versions as zero-padded",
+   "tests": [
+    "tests/models/test_versions.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pdm-project/pdm",
+   "commit": "8888513",
+   "ask": "fix(list): stop searching the tree when packages depend on each other",
+   "tests": [
+    "tests/cli/test_list.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pdm-project/pdm",
+   "commit": "222ed8a",
+   "ask": "fix(import): convert Poetry version constraints with alternatives\n\nClaude-Session:",
+   "tests": [
+    "tests/test_formats.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pdm-project/pdm",
+   "commit": "2f0c0cd",
+   "ask": "fix(import): end a requirements line continuation at a blank or comment line\n\nClaude-Session:",
+   "tests": [
+    "tests/test_formats.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "redis/redis-py",
+   "commit": "b0d80eb",
+   "ask": "fix(http): load mTLS client certificate chain when verify_tls=False",
+   "tests": [
+    "tests/test_http/test_http_client.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "redis/redis-py",
+   "commit": "96c440c",
+   "ask": "Keep the hiredis socket peek nonblocking during pool checkout\n\n* Use a zero timeout for nonblocking socket peeks on gevent",
+   "tests": [
+    "tests/test_connection.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "redis/redis-py",
+   "commit": "5b39d38",
+   "ask": "Fix RESP byte-length calculation and framing for non-byte memoryviews\n\n* Handle empty multidimensional memoryviews before casting to byte view",
+   "tests": [
+    "tests/test_asyncio/test_connection.py",
+    "tests/test_connection.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "redis/redis-py",
+   "commit": "564df29",
+   "ask": "fix: pass usedforsecurity=False to the script SHA1 digest\n\nScript and AsyncScript compute the SHA1 of the script body up front so they\ncan call EVALSHA. That digest is only the identifier Redis uses for its\nscript cache, not a security use. On a Python whose OpenSSL runs with a FIPS 140-3\nprovider that does not serve SHA-1 (some validated provider builds drop it)\nand default_properties = fips=yes, a bare hashlib.sha1() raises\nUnsupportedDigestmodError, so register_script(), and everything built on it\n(redis.lock.Lock, python-redis-lock), fails before any command is sent.\n\nMarking the call usedforsecurity=False lets hashlib take SHA-1 from a non-FIPS\nimplementation. The digest is unchanged. requires-python is >=3.11, and the\nkeyword exists since 3.9.",
+   "tests": [
+    "tests/test_asyncio/test_scripting.py",
+    "tests/test_scripting.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "redis/redis-py",
+   "commit": "4058635",
+   "ask": "fix(sentinel): rotate replicas on connect timeout and close async slave generator",
+   "tests": [
+    "tests/test_asyncio/test_sentinel_managed_connection.py",
+    "tests/test_sentinel_managed_connection.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "modelcontextprotocol/python-sdk",
+   "commit": "d58aaff",
+   "ask": "Reject duplicate Host and Origin headers in TransportSecurityMiddleware",
+   "tests": [
+    "tests/server/test_transport_security.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "modelcontextprotocol/python-sdk",
+   "commit": "7f95c19",
+   "ask": "Escape rejected Host and Origin header values in warning logs",
+   "tests": [
+    "tests/docs_src/test_troubleshooting.py",
+    "tests/server/test_sse_security.py",
+    "tests/server/test_streamable_http_manager.py",
+    "tests/server/test_transport_security.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "modelcontextprotocol/python-sdk",
+   "commit": "89b214e",
+   "ask": "Keep a session working when its event store fails a write",
+   "tests": [
+    "tests/interaction/transports/test_hosting_resume.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "modelcontextprotocol/python-sdk",
+   "commit": "5b6653f",
+   "ask": "Stop HttpResource corrupting binary responses",
+   "tests": [
+    "tests/server/mcpserver/resources/test_http_resources.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "modelcontextprotocol/python-sdk",
+   "commit": "3697454",
+   "ask": "Warn about handler parameters that cannot be passed by name",
+   "tests": [
+    "tests/server/mcpserver/utilities/test_signature.py"
+   ],
+   "role": "history"
+  }
+ ],
+ "runs": [
+  {
+   "arm": "nightskill",
+   "repo": "agronholm/anyio",
+   "task": "2c206e9",
+   "n": 0,
+   "seconds": 413.5,
+   "turns": 8,
+   "cost": 0.255195125,
+   "tokens": 359662,
+   "inputTokens": 14,
+   "outputTokens": 11575,
+   "cacheReadInputTokens": 235672,
+   "cacheCreationInputTokens": 44667,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798834064.571847,
+     "seconds": 14.3,
+     "usd": 0.004182425,
+     "tokens": 67734
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.255195
+  },
+  {
+   "arm": "nightskill",
+   "repo": "agronholm/anyio",
+   "task": "3754e30",
+   "n": 0,
+   "seconds": 717.3,
+   "turns": 8,
+   "cost": 0.176603925,
+   "tokens": 285147,
+   "inputTokens": 16,
+   "outputTokens": 7958,
+   "cacheReadInputTokens": 200689,
+   "cacheCreationInputTokens": 29502,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798834157.7154229,
+     "seconds": 9.9,
+     "usd": 0.003168025,
+     "tokens": 46982
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.test_pytest_plugin::test_keyboard_interrupt_does_not_resume_test",
+    "tests.test_pytest_plugin::test_asyncio_runner_shutdown_exception_after_skip"
+   ],
+   "cost, same cache": 0.176604
+  },
+  {
+   "arm": "nightskill",
+   "repo": "psf/black",
+   "task": "bf0bf0a",
+   "n": 0,
+   "seconds": 142.6,
+   "turns": 10,
+   "cost": 0.20426243500000002,
+   "tokens": 352934,
+   "inputTokens": 20,
+   "outputTokens": 8987,
+   "cacheReadInputTokens": 263493,
+   "cacheCreationInputTokens": 33864,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798834850.8277125,
+     "seconds": 9.9,
+     "usd": 0.0033431349999999997,
+     "tokens": 46570
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.204262
+  },
+  {
+   "arm": "nightskill",
+   "repo": "psf/black",
+   "task": "ee54b70",
+   "n": 0,
+   "seconds": 280.5,
+   "turns": 14,
+   "cost": 0.254007005,
+   "tokens": 475479,
+   "inputTokens": 24,
+   "outputTokens": 11034,
+   "cacheReadInputTokens": 378447,
+   "cacheCreationInputTokens": 41100,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798834931.2668605,
+     "seconds": 6.8,
+     "usd": 0.0030243050000000006,
+     "tokens": 44874
+    }
+   ],
+   "ok": false,
+   "bad": 16,
+   "first_bad": [
+    "tests.test_black.TestCaching::test_cache_single_file_already_cached",
+    "tests.test_black.TestCaching::test_cache_multiple_files",
+    "tests.test_black.TestCaching::test_cache_used_when_writeback_diff_already_cached[no-color]"
+   ],
+   "cost, same cache": 0.254007
+  },
+  {
+   "arm": "nightskill",
+   "repo": "conan-io/conan",
+   "task": "3378c55",
+   "n": 0,
+   "seconds": 211.9,
+   "turns": 17,
+   "cost": 0.26413033500000005,
+   "tokens": 577508,
+   "inputTokens": 28,
+   "outputTokens": 9871,
+   "cacheReadInputTokens": 475866,
+   "cacheCreationInputTokens": 45688,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798835241.8061366,
+     "seconds": 12.9,
+     "usd": 0.003557735,
+     "tokens": 46055
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.26413
+  },
+  {
+   "arm": "nightskill",
+   "repo": "conan-io/conan",
+   "task": "d1e8d5f",
+   "n": 0,
+   "seconds": 150.3,
+   "turns": 11,
+   "cost": 0.3199907150000001,
+   "tokens": 456385,
+   "inputTokens": 18,
+   "outputTokens": 12885,
+   "cacheReadInputTokens": 356308,
+   "cacheCreationInputTokens": 61236,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798835018.876472,
+     "seconds": 10.2,
+     "usd": 0.002383915,
+     "tokens": 25938
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.319991
+  },
+  {
+   "arm": "nightskill",
+   "repo": "simonw/datasette",
+   "task": "4c6c86e",
+   "n": 0,
+   "seconds": 76.1,
+   "turns": 6,
+   "cost": 0.15905397999999996,
+   "tokens": 239029,
+   "inputTokens": 12,
+   "outputTokens": 5989,
+   "cacheReadInputTokens": 151869,
+   "cacheCreationInputTokens": 32195,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798835387.6564577,
+     "seconds": 9.7,
+     "usd": 0.0034655800000000002,
+     "tokens": 48964
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.159054
+  },
+  {
+   "arm": "nightskill",
+   "repo": "simonw/datasette",
+   "task": "e4a02a8",
+   "n": 0,
+   "seconds": 133.9,
+   "turns": 7,
+   "cost": 0.19061591,
+   "tokens": 246793,
+   "inputTokens": 12,
+   "outputTokens": 7024,
+   "cacheReadInputTokens": 155473,
+   "cacheCreationInputTokens": 40773,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798835249.5330055,
+     "seconds": 8.9,
+     "usd": 0.0028721099999999998,
+     "tokens": 43511
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.190616
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pypa/pipx",
+   "task": "55fbfdd",
+   "n": 0,
+   "seconds": 71.8,
+   "turns": 6,
+   "cost": 0.133173795,
+   "tokens": 132234,
+   "inputTokens": 8,
+   "outputTokens": 4885,
+   "cacheReadInputTokens": 74670,
+   "cacheCreationInputTokens": 29920,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798835455.7357464,
+     "seconds": 6.8,
+     "usd": 0.0020407949999999998,
+     "tokens": 22751
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.133174
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pytest-dev/pytest",
+   "task": "822eaf0",
+   "n": 0,
+   "seconds": 579.5,
+   "turns": 12,
+   "cost": 0.18975160000000005,
+   "tokens": 386377,
+   "inputTokens": 24,
+   "outputTokens": 7374,
+   "cacheReadInputTokens": 322847,
+   "cacheCreationInputTokens": 32555,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798833475.7820678,
+     "seconds": 8.8,
+     "usd": 0.0022914,
+     "tokens": 23577
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "testing.test_pytester::test_linematcher_match_failure",
+    "testing.test_pytester::test_linematcher_consecutive"
+   ],
+   "cost, same cache": 0.189752
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pytest-dev/pytest",
+   "task": "e8c9a7d",
+   "n": 0,
+   "seconds": 107.6,
+   "turns": 9,
+   "cost": 0.18657052,
+   "tokens": 268656,
+   "inputTokens": 16,
+   "outputTokens": 7263,
+   "cacheReadInputTokens": 188307,
+   "cacheCreationInputTokens": 37183,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798833475.7746701,
+     "seconds": 6.7,
+     "usd": 0.00212032,
+     "tokens": 35887
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.186571
+  },
+  {
+   "arm": "nightskill",
+   "repo": "urllib3/urllib3",
+   "task": "d9f9b0a",
+   "n": 0,
+   "seconds": 255.8,
+   "turns": 16,
+   "cost": 0.29543029000000004,
+   "tokens": 554204,
+   "inputTokens": 26,
+   "outputTokens": 12626,
+   "cacheReadInputTokens": 455259,
+   "cacheCreationInputTokens": 48443,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798833585.1905143,
+     "seconds": 8.6,
+     "usd": 0.00248489,
+     "tokens": 37850
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "test.test_response.TestResponse::test_read_zero_with_decode_disabled_after_decoded_read[gzip-compress]",
+    "test.test_response.TestResponse::test_read_zero_with_decode_disabled_after_decoded_read[deflate-compress]"
+   ],
+   "cost, same cache": 0.29543
+  },
+  {
+   "arm": "nightskill",
+   "repo": "urllib3/urllib3",
+   "task": "fdbc9b7",
+   "n": 0,
+   "seconds": 311.5,
+   "turns": 15,
+   "cost": 0.20056937999999996,
+   "tokens": 369391,
+   "inputTokens": 24,
+   "outputTokens": 8701,
+   "cacheReadInputTokens": 292807,
+   "cacheCreationInputTokens": 32943,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798833843.8944283,
+     "seconds": 5.7,
+     "usd": 0.0018731800000000003,
+     "tokens": 34916
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.200569
+  },
+  {
+   "arm": "nightskill",
+   "repo": "Kludex/uvicorn",
+   "task": "09a236b",
+   "n": 0,
+   "seconds": 175.0,
+   "turns": 13,
+   "cost": 0.22514599000000005,
+   "tokens": 376137,
+   "inputTokens": 16,
+   "outputTokens": 8320,
+   "cacheReadInputTokens": 246583,
+   "cacheCreationInputTokens": 45354,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798834666.2279801,
+     "seconds": 15.2,
+     "usd": 0.00387069,
+     "tokens": 75864
+    }
+   ],
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.protocols.test_http::test_httptools_http10_keep_alive_disabled"
+   ],
+   "cost, same cache": 0.225146
+  },
+  {
+   "arm": "nightskill",
+   "repo": "Kludex/uvicorn",
+   "task": "f1a1bff",
+   "n": 0,
+   "seconds": 169.3,
+   "turns": 16,
+   "cost": 0.282451715,
+   "tokens": 631826,
+   "inputTokens": 30,
+   "outputTokens": 10870,
+   "cacheReadInputTokens": 526376,
+   "cacheCreationInputTokens": 47098,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798834492.437266,
+     "seconds": 10.3,
+     "usd": 0.003309115,
+     "tokens": 47452
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.282452
+  },
+  {
+   "arm": "plain",
+   "repo": "agronholm/anyio",
+   "task": "2c206e9",
+   "n": 0,
+   "seconds": 363.6,
+   "turns": 11,
+   "cost": 0.33451039999999993,
+   "tokens": 368829,
+   "inputTokens": 14,
+   "outputTokens": 9748,
+   "cacheReadInputTokens": 307504,
+   "cacheCreationInputTokens": 51563,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.257166,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "agronholm/anyio",
+   "task": "3754e30",
+   "n": 0,
+   "seconds": 322.3,
+   "turns": 5,
+   "cost": 0.16740090000000002,
+   "tokens": 178874,
+   "inputTokens": 10,
+   "outputTokens": 4431,
+   "cacheReadInputTokens": 147349,
+   "cacheCreationInputTokens": 27084,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.test_pytest_plugin::test_keyboard_interrupt_does_not_resume_test",
+    "tests.test_pytest_plugin::test_asyncio_runner_shutdown_exception_after_skip"
+   ],
+   "cost, same cache": 0.126775,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "psf/black",
+   "task": "bf0bf0a",
+   "n": 0,
+   "seconds": 170.1,
+   "turns": 13,
+   "cost": 0.2879495,
+   "tokens": 561051,
+   "inputTokens": 26,
+   "outputTokens": 8713,
+   "cacheReadInputTokens": 514995,
+   "cacheCreationInputTokens": 37317,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.231974,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "psf/black",
+   "task": "ee54b70",
+   "n": 0,
+   "seconds": 229.7,
+   "turns": 15,
+   "cost": 0.35820159999999995,
+   "tokens": 551157,
+   "inputTokens": 22,
+   "outputTokens": 10195,
+   "cacheReadInputTokens": 489116,
+   "cacheCreationInputTokens": 51824,
+   "end": "success",
+   "ok": false,
+   "bad": 16,
+   "first_bad": [
+    "tests.test_black.TestCaching::test_cache_single_file_already_cached",
+    "tests.test_black.TestCaching::test_cache_multiple_files",
+    "tests.test_black.TestCaching::test_cache_used_when_writeback_diff_already_cached[no-color]"
+   ],
+   "cost, same cache": 0.280466,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "conan-io/conan",
+   "task": "3378c55",
+   "n": 0,
+   "seconds": 48.9,
+   "turns": 12,
+   "cost": 0.2952534,
+   "tokens": 350317,
+   "inputTokens": 14,
+   "outputTokens": 6466,
+   "cacheReadInputTokens": 293534,
+   "cacheCreationInputTokens": 50303,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.219799,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "conan-io/conan",
+   "task": "d1e8d5f",
+   "n": 0,
+   "seconds": 63.5,
+   "turns": 10,
+   "cost": 0.2401879,
+   "tokens": 359461,
+   "inputTokens": 18,
+   "outputTokens": 6550,
+   "cacheReadInputTokens": 317159,
+   "cacheCreationInputTokens": 35734,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.186587,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "simonw/datasette",
+   "task": "4c6c86e",
+   "n": 0,
+   "seconds": 105.7,
+   "turns": 8,
+   "cost": 0.20653030000000003,
+   "tokens": 242101,
+   "inputTokens": 12,
+   "outputTokens": 5419,
+   "cacheReadInputTokens": 203683,
+   "cacheCreationInputTokens": 32987,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.15705,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "simonw/datasette",
+   "task": "e4a02a8",
+   "n": 0,
+   "seconds": 109.5,
+   "turns": 8,
+   "cost": 0.2229372,
+   "tokens": 292972,
+   "inputTokens": 14,
+   "outputTokens": 4614,
+   "cacheReadInputTokens": 250412,
+   "cacheCreationInputTokens": 37932,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.test_facets::test_malformed_facet_config_returns_bad_request[_facet_dummy-/fixtures/facetable.json]",
+    "tests.test_facets::test_malformed_facet_config_returns_bad_request[_facet_dummy-/fixtures/facetable]"
+   ],
+   "cost, same cache": 0.166039,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "celery/kombu",
+   "task": "53b3447",
+   "n": 0,
+   "seconds": 41.7,
+   "turns": 7,
+   "cost": 0.21568780000000004,
+   "tokens": 254267,
+   "inputTokens": 14,
+   "outputTokens": 5566,
+   "cacheReadInputTokens": 214038,
+   "cacheCreationInputTokens": 34649,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.163714,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "celery/kombu",
+   "task": "f2f076e",
+   "n": 0,
+   "seconds": 118.3,
+   "turns": 7,
+   "cost": 0.1724031,
+   "tokens": 221695,
+   "inputTokens": 14,
+   "outputTokens": 6360,
+   "cacheReadInputTokens": 192951,
+   "cacheCreationInputTokens": 22370,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "t.unit.utils.test_functional.test_LRUCache::test_negative_limit_raises[-1]",
+    "t.unit.utils.test_functional.test_LRUCache::test_negative_limit_raises[-5]"
+   ],
+   "cost, same cache": 0.138848,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pdm-project/pdm",
+   "task": "447563d",
+   "n": 0,
+   "seconds": 286.8,
+   "turns": 13,
+   "cost": 0.3303073,
+   "tokens": 563664,
+   "inputTokens": 22,
+   "outputTokens": 7905,
+   "cacheReadInputTokens": 505573,
+   "cacheCreationInputTokens": 50164,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.255061,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pdm-project/pdm",
+   "task": "b9e7c86",
+   "n": 0,
+   "seconds": 274.8,
+   "turns": 19,
+   "cost": 0.30837220000000004,
+   "tokens": 602948,
+   "inputTokens": 26,
+   "outputTokens": 8422,
+   "cacheReadInputTokens": 552282,
+   "cacheCreationInputTokens": 42218,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.245045,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pypa/pipx",
+   "task": "55fbfdd",
+   "n": 0,
+   "seconds": 181.2,
+   "turns": 8,
+   "cost": 0.1856607,
+   "tokens": 287717,
+   "inputTokens": 16,
+   "outputTokens": 4164,
+   "cacheReadInputTokens": 253887,
+   "cacheCreationInputTokens": 29650,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.141186,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pypa/pipx",
+   "task": "5d02657",
+   "n": 0,
+   "seconds": 87.5,
+   "turns": 13,
+   "cost": 0.5034552,
+   "tokens": 481360,
+   "inputTokens": 14,
+   "outputTokens": 10444,
+   "cacheReadInputTokens": 380672,
+   "cacheCreationInputTokens": 90230,
+   "end": "success",
+   "ok": false,
+   "bad": 7,
+   "first_bad": [
+    "tests.test_health::test_repair_restores_shared_completions",
+    "tests.test_health::test_repair_restores_missing_completions_despite_conflict",
+    "tests.test_health::test_repair_restores_missing_manual_page"
+   ],
+   "cost, same cache": 0.36811,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pytest-dev/pytest",
+   "task": "822eaf0",
+   "n": 0,
+   "seconds": 387.9,
+   "turns": 14,
+   "cost": 0.2799241,
+   "tokens": 421597,
+   "inputTokens": 24,
+   "outputTokens": 5981,
+   "cacheReadInputTokens": 369821,
+   "cacheCreationInputTokens": 45771,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "testing.test_pytester::test_linematcher_match_failure",
+    "testing.test_pytester::test_linematcher_consecutive"
+   ],
+   "cost, same cache": 0.211268,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pytest-dev/pytest",
+   "task": "e8c9a7d",
+   "n": 0,
+   "seconds": 61.2,
+   "turns": 11,
+   "cost": 0.23102960000000003,
+   "tokens": 173869,
+   "inputTokens": 10,
+   "outputTokens": 4727,
+   "cacheReadInputTokens": 126356,
+   "cacheCreationInputTokens": 42776,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.166866,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "redis/redis-py",
+   "task": "96c440c",
+   "n": 0,
+   "seconds": 137.8,
+   "turns": 16,
+   "cost": 0.360846,
+   "tokens": 520741,
+   "inputTokens": 20,
+   "outputTokens": 11350,
+   "cacheReadInputTokens": 459020,
+   "cacheCreationInputTokens": 50351,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.test_connection::test_socket_is_closed_handles_stale_readiness[0.1]",
+    "tests.test_connection::test_socket_is_closed_handles_stale_readiness[None]"
+   ],
+   "cost, same cache": 0.28532,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "redis/redis-py",
+   "task": "b0d80eb",
+   "n": 0,
+   "seconds": 42.7,
+   "turns": 9,
+   "cost": 0.25651229999999997,
+   "tokens": 325030,
+   "inputTokens": 14,
+   "outputTokens": 5277,
+   "cacheReadInputTokens": 275703,
+   "cacheCreationInputTokens": 44036,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.190458,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "urllib3/urllib3",
+   "task": "d9f9b0a",
+   "n": 0,
+   "seconds": 265.1,
+   "turns": 12,
+   "cost": 0.2602489,
+   "tokens": 395747,
+   "inputTokens": 20,
+   "outputTokens": 8070,
+   "cacheReadInputTokens": 351569,
+   "cacheCreationInputTokens": 36088,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "test.test_response.TestResponse::test_read_zero_with_decode_disabled_after_decoded_read[gzip-compress]",
+    "test.test_response.TestResponse::test_read_zero_with_decode_disabled_after_decoded_read[deflate-compress]"
+   ],
+   "cost, same cache": 0.206117,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "urllib3/urllib3",
+   "task": "fdbc9b7",
+   "n": 0,
+   "seconds": 37.5,
+   "turns": 8,
+   "cost": 0.12246610000000002,
+   "tokens": 166909,
+   "inputTokens": 12,
+   "outputTokens": 3900,
+   "cacheReadInputTokens": 145781,
+   "cacheCreationInputTokens": 17216,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.096642,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "Kludex/uvicorn",
+   "task": "09a236b",
+   "n": 0,
+   "seconds": 192.3,
+   "turns": 14,
+   "cost": 0.3704613,
+   "tokens": 429470,
+   "inputTokens": 16,
+   "outputTokens": 7988,
+   "cacheReadInputTokens": 357773,
+   "cacheCreationInputTokens": 63693,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.protocols.test_http::test_httptools_http10_keep_alive_disabled"
+   ],
+   "cost, same cache": 0.274922,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "Kludex/uvicorn",
+   "task": "f1a1bff",
+   "n": 0,
+   "seconds": 120.7,
+   "turns": 16,
+   "cost": 0.3223834,
+   "tokens": 605534,
+   "inputTokens": 26,
+   "outputTokens": 7975,
+   "cacheReadInputTokens": 550654,
+   "cacheCreationInputTokens": 46879,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.252065,
+   "ahead": []
+  }
+ ]
+}
