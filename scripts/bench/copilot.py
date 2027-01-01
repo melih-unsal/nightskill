@@ -318,6 +318,9 @@ def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs
     broken = [x for x in (out / "events.jsonl").open() if '"hook_response"' in x[:80] and json.loads(x).get("outcome") == "error"]
     if broken:  # then it was not nightskill that was measured
         raise SystemExit(f"{key}: a hook did not run: {broken[0][:600]}")
+    if not row["tokens"]:  # the login or the network failed, not the work
+        shutil.rmtree(out)
+        raise SystemExit(f"{key}: Claude Code did not run")
     (out / "diff").write_text(sh("git", "diff", d=d).stdout)
     put_tests(work, task["repo"], task["commit"], d)
     got = results(work, task["repo"], d, task["tests"])
