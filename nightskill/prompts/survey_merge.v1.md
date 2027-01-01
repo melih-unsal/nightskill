@@ -22,5 +22,6 @@ For each task:
   option). A research task and the menu entry that does it are one task, with that "menu".
 - "source": "research", "menus" or "screen", where it came from first.
 - "risky": true when doing it for real reaches other people, spends money or cannot be undone.
+Keep the order of <research>: its tasks come with the most common first, and the agent learns them in your order.
 Merge tasks that are the same thing in other words into one. Two entries with the same label in different menus
 (Image > Transform and Layer > Transform) are different tasks: one acts on the image, one on the layer.

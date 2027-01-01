@@ -84,7 +84,8 @@ def task_text(document: str, example: str, path: Path) -> str:
     return (f"Make a small example {document} with content, and save it. Create it as a new file if the app starts without one. "
             f"Put in: {example or 'two or three items, each with a name and some text'}. Put it where the file opens, in no group, folder or "
             f"page of its own unless there is no other way, so that it is in view when the file is opened again. Name what you add 'Example one', "
-            f"'Example two' and so on; it need not be exact. If a password is asked for, use {samples.PASSWORD} each time, and accept the suggested "
+            f"'Example two' and so on; it need not be exact. What has a page or a notes field of its own gets a line of text in it: click "
+            f"into it, type 'Example note: a line of text.' and see that it is there, not only the name. If a password is asked for, use {samples.PASSWORD} each time, and accept the suggested "
             f"settings. Put the content in first and save it last (some apps refuse to save an empty one), with the full path {path} (keep the ending the app adds), and do not close it. "
             "It is done when the content is there and the file with it is on the disk: that is said after the action that saved "
             "it. An app that saves on its own needs no other save.")
