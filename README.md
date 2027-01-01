@@ -2,10 +2,9 @@
 
 <h1 align="center">nightskill</h1>
 
-<h3 align="center">Your AI agent works a job out once. After that, it is one call.</h3>
+<h3 align="center">A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens.</h3>
 
-<p align="center">nightskill makes tested tools, MCP servers and skills of what your agent did, and of apps that have no API.<br>
-Like a JIT compiler, for agents.</p>
+<p align="center">It works in the background while you work, and shows how many tokens were not sent.</p>
 
 <p align="center">
   <a href="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -15,27 +14,43 @@ Like a JIT compiler, for agents.</p>
 </p>
 
 <p align="center">
-  <img src="docs/videos/jit.gif" alt="Real runs: ten sessions of Claude Code each add one customer to a demo CRM, together 2,133,242 tokens; nightskill reads a finished session and writes 7 lines of Playwright from it; the same ten customers with 0 tokens in 8.9 seconds" width="100%">
-  <br><sub>The same small job in ten Claude Code sessions: 2,133,242 tokens. As a command: 0 tokens, 8.9 seconds. Real runs in a demo CRM: <a href="docs/videos/jit.mp4">video</a>, <a href="https://nightskill.web.app/docs/examples/#the-same-job-ten-times">numbers</a>.</sub>
+  <img src="docs/copilot-vscode.png" alt="The page of the copilot in VS Code: how many tokens were not sent, tokens per day, and what it found out about the project" width="100%">
+  <br><sub>The 18 sessions of the measurement below, in VS Code</sub>
 </p>
 
 ## Switch it on
 
 ```bash
 uv tool install "nightskill[lite]"
-nightskill watch --connect claude
+nightskill copilot on
 ```
 
-Use Claude Code as always. nightskill learns a job that comes back in the background and offers it to Claude as one call.
-Learning costs about a cent, once, on your own Claude login.
+Use Claude Code as always: in the terminal, in VS Code or in the Claude app. `nightskill copilot open` shows what it saved, and
+`nightskill copilot off` takes back exactly what it added. There is an
+[extension for VS Code](https://github.com/melih-unsal/nightskill/releases/latest/download/nightskill-copilot.vsix) and a page in the [desktop app](https://nightskill.web.app/docs/app/).
 
-| What came back | What nightskill makes of it | Measured |
-| --- | --- | --- |
-| a job on a website | Playwright steps that run without a model | ten customers: 2,133,242 tokens before, [0 after](https://nightskill.web.app/docs/examples/#the-same-job-ten-times) |
-| a job in your git project: a release, a version bump, one more example | a script that made the same commit on a copy of the project | eight jobs in projects it had never seen: [18% fewer tokens](https://nightskill.web.app/docs/jobs/#jobs-that-come-back-in-a-git-project) than Claude Code alone |
-| an app with no API | an MCP server and Agent Skills, [learned from its screen](#apps-with-no-api) | 23 apps, 372 tools |
+## What it does
 
-`nightskill job list` shows what it learned.
+Claude Code sends everything so far again with each step. nightskill makes that less, and the steps fewer. It learns how from your own sessions:
+
+| | |
+| --- | --- |
+| **Puts away what you never use** | The descriptions of tools go with every step, also of those that no session of yours ever used. These are no longer sent. A tool comes back by itself when you ask for something that needs it |
+| **Finds the place in the code first** | Before your model starts, nightskill searches the project and Haiku reads on from there. Your model begins at the right lines and decides itself what to change |
+| **Remembers your project** | How the tests run here, what does not work on this computer. Each note is proven by your sessions, and one click removes it |
+| **Picks the cheaper cache** | How long Claude should keep what was sent, from how long your own pauses are |
+| **Makes one call of a job that comes back** | A release, one more example, a form on a website: [a script that runs without a model](https://nightskill.web.app/docs/jobs/), tried on a copy of your project first |
+
+Nothing stands between Claude Code and its model. It is settings and hooks of Claude Code, and your sessions stay on your computer.
+
+## Measured
+
+<p align="center">
+  <a href="https://nightskill.web.app/docs/copilot/#what-came-out"><img src="docs/copilot-cost.png" alt="What a bug fix costs, average of 18: Claude Code alone 0.272 dollars with 12 of 18 solved, with nightskill 0.159 dollars with 10 of 18 solved, 42% less" width="100%"></a>
+</p>
+
+Claude Code fixed the same 18 real bugs alone and with nightskill. With nightskill a fix cost **42% less**, with 33% fewer tokens and 27% fewer steps, and each of the 18 was cheaper.
+On an API key, where Claude Code already uses the cheaper cache, it is 25% less. [How it was measured](https://nightskill.web.app/docs/copilot/#does-it-work-how-it-is-measured)
 
 ## Apps with no API
 
@@ -64,16 +79,6 @@ nightskill learn https://your.app --lite --connect claude
 
 `--connect` also takes `codex`, `cursor`, `gemini`, `copilot`, `openclaw` or `all`. Or install one of the 23 apps that are [already learned](https://nightskill.web.app/docs/hub/),
 such as GIMP, LibreOffice and HomeBank: `nightskill install homebank --agent codex`.
-
-## How it works
-
-1. **See.** nightskill reads the sessions that Claude Code keeps on your computer. For an app, its own agents click through it.
-2. **Write.** A model writes plain code from that, once: a script, browser steps or a typed MCP tool.
-3. **Prove.** Only what passes ships. A script has to make the same commit on a copy of the project, and again with other values. A tool has to pass its test on the real app.
-4. **Run.** No model. When an app changed, a small model or `nightskill heal` repairs it.
-
-[How jobs are learned](https://nightskill.web.app/docs/jobs/), and a learned app: [server](outputs/admin-panel/mcp_server/server.py),
-[tests](outputs/admin-panel/mcp_server/tests/test_admin_panel_tools.py), [report](outputs/admin-panel/report.md).
 
 ## More
 
