@@ -1,4 +1,7 @@
 {
+ "what": "20 bug fixes in five projects, with the parts of nightskill that were there at first",
+ "date": "2027-01-01",
+ "log": "scripts/bench/copilot.py count test",
  "about": "The first measurement. Ended early after 94 of 180 runs. In the runs with nightskill only the unused tools were put away and the cache time was set: the notes did not reach Claude, and the place in the code was not searched yet.",
  "model": "claude-haiku-5-5",
  "summary": {

@@ -338,6 +338,10 @@ def many(work: Path, arm: str, todo: list[dict[str, Any]], times: int, top: str 
         list(pool.map(lambda x: one_run(work, arm, x[1], x[0], top), [(n, t) for n in range(times) for t in todo]))
 
 
+WHAT = {"dev": "Fixes that nightskill was developed on", "test": "20 bug fixes in five projects, with the parts of nightskill that were there at first", "held": "18 bug fixes in nine projects that nobody had looked at",
+        "last": "24 bug fixes in twelve projects that nobody had looked at, twice on each side"}
+
+
 def spread(rows: list[dict[str, Any]], arm: str, base: str, of: str) -> dict[str, Any]:
     """The change of a sum against another arm, and the range that fits: tasks are drawn again, 4,000 times."""
     by: dict[str, dict[str, list[float]]] = {}
@@ -383,7 +387,10 @@ def count(work: Path, which: str, out: Path | None) -> None:
             summary[a] |= {f"{k} against plain": spread(rows, a, "plain", k) | {"typical": typical(rows, a, "plain", k)} for k in ("cost", "cost, same cache", "tokens", "turns")}
     print(json.dumps(summary, indent=1))
     if out:
-        out.write_text(json.dumps({"model": MODEL, "summary": summary, "tasks": [{k: t[k] for k in ("repo", "commit", "ask", "tests", "role")} for t in json.loads((work / f"tasks-{which}.json").read_text())], "runs": [{k: v for k, v in r.items() if k != "session"} for r in rows]}, indent=1) + "\n")
+        for r in rows:
+            r["ahead"] = [{k: v for k, v in x.items() if k != "session"} for x in r.get("ahead", [])]
+        said = {"what": WHAT[which], "date": time.strftime("%Y-%m-%d"), "log": f"scripts/bench/copilot.py count {which}"}
+        out.write_text(json.dumps({**said, "model": MODEL, "summary": summary, "tasks": [{k: t[k] for k in ("repo", "commit", "ask", "tests", "role")} for t in json.loads((work / f"tasks-{which}.json").read_text())], "runs": [{k: v for k, v in r.items() if k != "session"} for r in rows]}, indent=1) + "\n")
 
 
 def main() -> None:
