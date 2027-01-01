@@ -1,0 +1,1374 @@
+{
+ "about": "The second measurement, with all parts on. One run of each task on each side. The cost of nightskill includes what Haiku cost when it looked first (ahead). \"Same cache\" gives both sides the price of a cache of five minutes.",
+ "model": "claude-sonnet-5-6",
+ "summary": {
+  "plain": {
+   "right": "12 of 18",
+   "mean tokens": 386436.1,
+   "mean cost": 0.27196,
+   "mean cost, same cache": 0.21158,
+   "mean turns": 10.4,
+   "mean outputTokens": 7708,
+   "mean cacheReadInputTokens": 338462.2,
+   "mean cacheCreationInputTokens": 40248.8
+  },
+  "nightskill": {
+   "right": "10 of 18",
+   "mean tokens": 260580.5,
+   "mean cost": 0.15902,
+   "mean cost, same cache": 0.15902,
+   "mean turns": 7.6,
+   "mean outputTokens": 6631,
+   "mean cacheReadInputTokens": 173655.1,
+   "mean cacheCreationInputTokens": 28836.2,
+   "cost against plain": {
+    "change": -0.415,
+    "95 percent": [
+     -0.494,
+     -0.33
+    ],
+    "tasks cheaper": "18 of 18",
+    "typical": -0.436
+   },
+   "cost, same cache against plain": {
+    "change": -0.248,
+    "95 percent": [
+     -0.346,
+     -0.142
+    ],
+    "tasks cheaper": "15 of 18",
+    "typical": -0.269
+   },
+   "tokens against plain": {
+    "change": -0.326,
+    "95 percent": [
+     -0.461,
+     -0.171
+    ],
+    "tasks cheaper": "14 of 18",
+    "typical": -0.335
+   },
+   "turns against plain": {
+    "change": -0.271,
+    "95 percent": [
+     -0.363,
+     -0.179
+    ],
+    "tasks cheaper": "16 of 18",
+    "typical": -0.279
+   }
+  }
+ },
+ "tasks": [
+  {
+   "repo": "pypa/virtualenv",
+   "commit": "1b63f2b",
+   "ask": "\ud83d\udc1b fix(seed): skip wheels with unreadable metadata",
+   "tests": [
+    "tests/unit/seed/wheels/test_wheels_util.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pypa/virtualenv",
+   "commit": "70ac2f1",
+   "ask": "\ud83d\udc1b fix(seed): recover from malformed wheel update records",
+   "tests": [
+    "tests/unit/seed/wheels/test_periodic_update.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pypa/virtualenv",
+   "commit": "d04e5fd",
+   "ask": "\ud83d\udc1b fix(app-data): accept a zipapp extraction path",
+   "tests": [
+    "tests/unit/app_data/test_via_disk_folder.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pypa/virtualenv",
+   "commit": "88283ba",
+   "ask": "\ud83d\udc1b fix(create): copy to every path a list destination names",
+   "tests": [
+    "tests/unit/create/via_global_ref/builtin/test_ref.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pypa/virtualenv",
+   "commit": "b5820c2",
+   "ask": "fix(seed): support CA directories, tilde paths, and client certs in index lookups",
+   "tests": [
+    "tests/unit/seed/wheels/test_index.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Python-Markdown/markdown",
+   "commit": "11a4dd5",
+   "ask": "Fix code spans after unmatched backticks and avoid rescanning\n\n`find_code_spans` walked the rest of the text for every opening run of\nbackticks without an exact closing run. The failure path also returned\n`start + max_ticks` although `start` was already past the opening ticks,\nwhich could split the next run and lose its code span, and the fallback\nto a shorter closing run was abandoned when a longer run appeared later.\n\nRecord the runs of a text once, by length, and use the largest length up\nto the opening which still has a later run. This is the pairing of the\nregex replaced in, and an opening now costs no more than its own\nticks. Runs are held as distances from the end of the text as that does\nnot change when earlier spans are replaced with placeholders.",
+   "tests": [
+    "tests/test_syntax/inline/test_code.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "Python-Markdown/markdown",
+   "commit": "6c359af",
+   "ask": "Fix boolean fenced code attributes without codehilite\n\nBoolean options (e.g. linenums) set via attr_list were passed to the\nescape helper as bool objects, raising TypeError when codehilite is not\nenabled. Serialize them the way the serializer does.",
+   "tests": [
+    "tests/test_syntax/extensions/test_fenced_code.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "Python-Markdown/markdown",
+   "commit": "2c96e36",
+   "ask": "Fix toc crash on a heading with a valueless data-toc-label\n\nThe `attr_list` extension writes a bare attribute with a value of\nNone, so `{: data-toc-label }` reached `unescape(None)` and raised\n`TypeError`. A valueless label is now treated like a missing one: the\nheading text is used as the TOC name and the attribute is removed, as did for a valueless `id`.\n\nThe check is `is not None` rather than a falsy test so that an explicit\n`data-toc-label=\"\"` still gives an empty name, as before.",
+   "tests": [
+    "tests/test_syntax/extensions/test_toc.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Python-Markdown/markdown",
+   "commit": "7d0d95a",
+   "ask": "Stop list nesting short of the recursion limit",
+   "tests": [
+    "tests/test_syntax/blocks/test_list_nesting.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Python-Markdown/markdown",
+   "commit": "0bfd8c3",
+   "ask": "Fix quadratic-time parsing of consecutive reference definitions\n\nReferenceProcessor and FootnoteBlockProcessor record one definition per\npass and return the rest of the block to be parsed again, so every\nearlier block processor rescans the shrinking block once per definition.\nRecord a run of definitions in a single pass. Add regression tests and a\nchangelog entry.",
+   "tests": [
+    "tests/test_syntax/blocks/test_reference_links.py",
+    "tests/test_syntax/extensions/test_footnotes.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pylint-dev/pylint",
+   "commit": "41f6edc",
+   "ask": "Fix a crash in pyreverse when -- separates the options from the modules\n\nSince, pylint splits its arguments at the first \"--\" before argparse sees them. pyreverse shares the arguments manager but not that split, so the separator reached project_from_files as a module name and raised ImportError, and a --version after it still printed the version.",
+   "tests": [
+    "tests/pyreverse/test_main.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pylint-dev/pylint",
+   "commit": "76de1c5",
+   "ask": "Respect the command line argument separator\n\nRun now strips everything from the first \"--\" before parsing, so\nthe separator can no longer reach the parsed argument list.",
+   "tests": [
+    "tests/config/test_argument_separator.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pylint-dev/pylint",
+   "commit": "12aea4f",
+   "ask": "Keep an empty expected output specific to recent interpreters\n\nUpdating the functional tests output removed every expected output that\nbecame empty. An empty output for recent interpreters, like the one of\npostponed_evaluation_not_activated on Python 3.14, overrides the output\nof older interpreters, so removing it made the tests of these\ninterpreters use the older output instead. It is now kept, empty.",
+   "tests": [
+    "tests/testutils/test_lint_module_output_update.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pylint-dev/pylint",
+   "commit": "41fa1c4",
+   "ask": "[Backport maintenance/4.1.x] [pyreverse] Fix hang/RecursionError with --all-associated on classes rebuilt on each inference\n\n[pyreverse] Fix hang/RecursionError with --all-associated on classes rebuilt on each inference\n\nSome astroid brains, such as the one for ``numpy.ndarray``, build a new\n``ClassDef`` every time they are inferred, and the attributes of that\nclass (``T``, ``real``, ``shape``...) infer to yet another copy of it.\n``extract_classes`` only skipped classes already present in the diagram,\ncompared by identity, so with ``-S``/``--all-associated`` it kept\nextracting new copies until hitting the recursion limit, which made\npyreverse run for minutes or get killed for lack of memory.\n\nTrack the definitions already extracted with a key built from the\nmodule file, qualified name and position of the class, so each class\ndefinition is extracted only once.\n\n(cherry picked from commit cb2f0ced4bfef4e254af0a7d8c3efc942279e2cb)",
+   "tests": [
+    "tests/pyreverse/test_diadefs.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pylint-dev/pylint",
+   "commit": "cb2f0ce",
+   "ask": "[pyreverse] Fix hang/RecursionError with --all-associated on classes rebuilt on each inference\n\nSome astroid brains, such as the one for ``numpy.ndarray``, build a new\n``ClassDef`` every time they are inferred, and the attributes of that\nclass (``T``, ``real``, ``shape``...) infer to yet another copy of it.\n``extract_classes`` only skipped classes already present in the diagram,\ncompared by identity, so with ``-S``/``--all-associated`` it kept\nextracting new copies until hitting the recursion limit, which made\npyreverse run for minutes or get killed for lack of memory.\n\nTrack the definitions already extracted with a key built from the\nmodule file, qualified name and position of the class, so each class\ndefinition is extracted only once.",
+   "tests": [
+    "tests/pyreverse/test_diadefs.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pypa/build",
+   "commit": "63f160b",
+   "ask": "Fix `PYTHONPATH` interfering with outer pip installs",
+   "tests": [
+    "tests/test_env.py",
+    "tests/test_main.py",
+    "tests/test_util.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pypa/build",
+   "commit": "3596ade",
+   "ask": "fix: report permissions were incorrect",
+   "tests": [
+    "tests/test_main.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pypa/build",
+   "commit": "cfb444f",
+   "ask": "\ud83d\udc1b fix(env): create a requested env dir privately",
+   "tests": [
+    "tests/test_env.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pypa/build",
+   "commit": "19b3c67",
+   "ask": "Fix sdist validation for redundant dot path components",
+   "tests": [
+    "tests/test_main.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pypa/build",
+   "commit": "62bb0d6",
+   "ask": "Fix troubleshooting hint when build isolation is disabled",
+   "tests": [
+    "tests/test_main.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "python-poetry/tomlkit",
+   "commit": "ca94aa4",
+   "ask": "Fix array-of-tables sorting in serialized TOML\n\nKeep both in-memory representations synchronized and preserve table boundaries when an unterminated final table is moved.",
+   "tests": [
+    "tests/test_items.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "python-poetry/tomlkit",
+   "commit": "064a44c",
+   "ask": "Keep the last line separate when sorting TOML keys\n\nIf a file ends without a newline, sorting can move its final comment\nin front of another setting and silently turn that setting into a\ncomment. Add the missing line break on the sorted copy.",
+   "tests": [
+    "tests/test_api.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "python-poetry/tomlkit",
+   "commit": "87fc86a",
+   "ask": "Fix invalid TOML after deleting a nested dotted key in an inline table\n\nDeleting one of several dotted keys that share a two-level prefix inside\nan inline table rendered the emptied part as `prefix = {}` next to the\nremaining keys:\n\n    x = {a.b.c = 1, a.b.d = 2}   ->   x = {a.b = {}, a.b.d = 2}\n\nwhich defines `a.b` twice. The proxy for `x[\"a\"][\"b\"]` is looked up\nthrough the `x[\"a\"]` proxy, so `_remove_table()` removed the emptied part\nonly from that proxy's merged container, not from the real `a` part\nthat is rendered. Proxies now keep a reference to the proxy they were\nlooked up through and also remove the table from its real part.",
+   "tests": [
+    "tests/test_items.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "python-poetry/tomlkit",
+   "commit": "f91f20c",
+   "ask": "fix: support out-of-order table header after dotted keys",
+   "tests": [
+    "tests/test_toml_document.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "python-poetry/tomlkit",
+   "commit": "1c551e5",
+   "ask": "fix: implement __deepcopy__ on Container and Table to avoid RecursionError\n\n* [pre-commit.ci] auto fixes from pre-commit.com hooks\n\nfor more information, see",
+   "tests": [
+    "tests/test_api.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Delgan/loguru",
+   "commit": "cc5d4bf",
+   "ask": "Fix exceptions not logged when source looks like an encoding declaration",
+   "tests": [
+    "tests/test_exceptions_formatting.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "Delgan/loguru",
+   "commit": "089ab36",
+   "ask": "Fix non-ASCII digit handling in color tags",
+   "tests": [
+    "tests/test_ansimarkup_extended.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "Delgan/loguru",
+   "commit": "0c9c814",
+   "ask": "Fix falsy `BaseException` instances ignored by `.opt(exception=...)`",
+   "tests": [
+    "tests/test_opt.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Delgan/loguru",
+   "commit": "b5efa30",
+   "ask": "Fix `opt(colors=True)` rejecting key/attributes on unnumbered fields",
+   "tests": [
+    "tests/test_opt.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "Delgan/loguru",
+   "commit": "2072dd0",
+   "ask": "Reject non-positive rotation/retention values instead of misbehaving",
+   "tests": [
+    "tests/test_filesink_retention.py",
+    "tests/test_filesink_rotation.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "fsspec/filesystem_spec",
+   "commit": "a2c1dee",
+   "ask": "Reject unknown rsync update_cond with one function per condition",
+   "tests": [
+    "fsspec/tests/test_generic.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "fsspec/filesystem_spec",
+   "commit": "53264a4",
+   "ask": "Fix stale block metadata after cache eviction",
+   "tests": [
+    "fsspec/implementations/tests/test_cached.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "fsspec/filesystem_spec",
+   "commit": "a229362",
+   "ask": "Keep an existing file's mode when a local transaction commits",
+   "tests": [
+    "fsspec/implementations/tests/test_local.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "fsspec/filesystem_spec",
+   "commit": "6278e1e",
+   "ask": "Preserve preloaded parts across file opens",
+   "tests": [
+    "fsspec/implementations/tests/test_http.py",
+    "fsspec/tests/test_caches.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "fsspec/filesystem_spec",
+   "commit": "3b32e8f",
+   "ask": "Reject \"..\" escapes from local roots behind wrappers and in FSMap",
+   "tests": [
+    "fsspec/implementations/tests/test_dirfs.py",
+    "fsspec/tests/test_mapping.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "mahmoud/boltons",
+   "commit": "922e7b2",
+   "ask": "fileutils, pathutils, namedutils: fix FilePerms bits, find depth, AtomicSaver cleanup, root-home shrinkuser, non-identifier names; include docs in sdist,,,,,,",
+   "tests": [
+    "tests/test_fileutils.py",
+    "tests/test_namedutils.py",
+    "tests/test_pathutils.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "mahmoud/boltons",
+   "commit": "2873144",
+   "ask": "statsutils: keep data order for sorted measures, reset sort hint in clear_cache, handle all-zero histograms,,",
+   "tests": [
+    "tests/test_statsutils.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "mahmoud/boltons",
+   "commit": "37ba6b2",
+   "ask": "funcutils: keep positional-only marker in wraps, honor empty execdict, accept kwonly expected triples,,",
+   "tests": [
+    "tests/test_funcutils_fb_py3.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "mahmoud/boltons",
+   "commit": "9511902",
+   "ask": "urlutils: keep port 0, drop rejected links without text, normalize and keep IPv6 in navigate, reclassify re-registered schemes,,,,",
+   "tests": [
+    "tests/test_urlutils.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "mahmoud/boltons",
+   "commit": "1e6c795",
+   "ask": "timeutils: parse isoparse timezone suffixes, fix naive tzinfo, garbage timedeltas, month-end dateranges,,,,",
+   "tests": [
+    "tests/test_timeutils.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pydantic/pydantic-settings",
+   "commit": "95db449",
+   "ask": "Preserve enum members when CLI values collide with member names",
+   "tests": [
+    "tests/test_source_cli.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pydantic/pydantic-settings",
+   "commit": "e99854f",
+   "ask": "Preserve nested model defaults in CLI serialization",
+   "tests": [
+    "tests/test_source_cli.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pydantic/pydantic-settings",
+   "commit": "c6e3e53",
+   "ask": "Preserve scalar bytes in CLI argument serialization",
+   "tests": [
+    "tests/test_source_cli.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pydantic/pydantic-settings",
+   "commit": "a9643cb",
+   "ask": "Fix CliApp.serialize env dict style emitting items CliApp.run cannot parse",
+   "tests": [
+    "tests/test_source_cli.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pydantic/pydantic-settings",
+   "commit": "9c47097",
+   "ask": "Preserve enum name conversion in JSON union containers",
+   "tests": [
+    "tests/test_settings.py"
+   ],
+   "role": "history"
+  }
+ ],
+ "runs": [
+  {
+   "arm": "nightskill",
+   "repo": "mahmoud/boltons",
+   "task": "2873144",
+   "n": 0,
+   "seconds": 34.8,
+   "turns": 4,
+   "cost": 0.096375055,
+   "tokens": 107430,
+   "inputTokens": 6,
+   "outputTokens": 2878,
+   "cacheReadInputTokens": 46380,
+   "cacheCreationInputTokens": 24077,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827364.6171768,
+     "session": "2d734f58-86bd-4172-981a-d9bd25d610c7",
+     "seconds": 12.7,
+     "usd": 0.002752555,
+     "tokens": 34089
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.096375
+  },
+  {
+   "arm": "nightskill",
+   "repo": "mahmoud/boltons",
+   "task": "922e7b2",
+   "n": 0,
+   "seconds": 66.5,
+   "turns": 7,
+   "cost": 0.16443244,
+   "tokens": 291188,
+   "inputTokens": 14,
+   "outputTokens": 7142,
+   "cacheReadInputTokens": 160675,
+   "cacheCreationInputTokens": 28556,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827297.459585,
+     "session": "0f429bfa-534c-4ae0-91ef-eabbf3b90968",
+     "seconds": 19.3,
+     "usd": 0.00552694,
+     "tokens": 94801
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.164432
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pypa/build",
+   "task": "3596ade",
+   "n": 0,
+   "seconds": 60.1,
+   "turns": 8,
+   "cost": 0.07788494499999998,
+   "tokens": 170983,
+   "inputTokens": 14,
+   "outputTokens": 2984,
+   "cacheReadInputTokens": 106843,
+   "cacheCreationInputTokens": 13816,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798826916.0542338,
+     "session": "7b653b26-6175-473a-9f3f-c51bccbd02b2",
+     "seconds": 11.3,
+     "usd": 0.002792645,
+     "tokens": 47326
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.077885
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pypa/build",
+   "task": "63f160b",
+   "n": 0,
+   "seconds": 181.0,
+   "turns": 6,
+   "cost": 0.10738738999999999,
+   "tokens": 253918,
+   "inputTokens": 12,
+   "outputTokens": 4287,
+   "cacheReadInputTokens": 108066,
+   "cacheCreationInputTokens": 19287,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798826894.6255033,
+     "session": "b32e8de7-4fb7-47d5-a3b4-c2af15e3ff7b",
+     "seconds": 13.0,
+     "usd": 0.00546929,
+     "tokens": 122266
+    }
+   ],
+   "ok": false,
+   "bad": 42,
+   "first_bad": [
+    "tests.test_env::test_env_install_strips_pythonpath[False-pip]",
+    "tests.test_env::test_env_install_strips_pythonpath[False-uv]",
+    "tests.test_env::test_default_pip_is_never_too_old[False]"
+   ],
+   "cost, same cache": 0.107387
+  },
+  {
+   "arm": "nightskill",
+   "repo": "fsspec/filesystem_spec",
+   "task": "53264a4",
+   "n": 0,
+   "seconds": 260.1,
+   "turns": 13,
+   "cost": 0.23951251000000004,
+   "tokens": 385795,
+   "inputTokens": 22,
+   "outputTokens": 11535,
+   "cacheReadInputTokens": 314081,
+   "cacheCreationInputTokens": 36102,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827218.8828056,
+     "session": "8e6a96c6-1248-482d-9f71-25b83912c4b0",
+     "seconds": 9.6,
+     "usd": 0.00245541,
+     "tokens": 24055
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.239513
+  },
+  {
+   "arm": "nightskill",
+   "repo": "fsspec/filesystem_spec",
+   "task": "a2c1dee",
+   "n": 0,
+   "seconds": 20.7,
+   "turns": 4,
+   "cost": 0.058646635,
+   "tokens": 71433,
+   "inputTokens": 6,
+   "outputTokens": 2367,
+   "cacheReadInputTokens": 36064,
+   "cacheCreationInputTokens": 11982,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827196.5249915,
+     "session": "564fda1d-852e-43db-b09d-2834666940e2",
+     "seconds": 4.8,
+     "usd": 0.001403235,
+     "tokens": 21014
+    }
+   ],
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "fsspec.tests.test_generic::test_rsync_rejects_unknown_update_cond[files0-False]",
+    "fsspec.tests.test_generic::test_rsync_rejects_unknown_update_cond[files0-True]",
+    "fsspec.tests.test_generic::test_rsync_rejects_unknown_update_cond[files1-False]"
+   ],
+   "cost, same cache": 0.058647
+  },
+  {
+   "arm": "nightskill",
+   "repo": "Delgan/loguru",
+   "task": "089ab36",
+   "n": 0,
+   "seconds": 186.6,
+   "turns": 6,
+   "cost": 0.093250825,
+   "tokens": 164540,
+   "inputTokens": 12,
+   "outputTokens": 3060,
+   "cacheReadInputTokens": 104217,
+   "cacheCreationInputTokens": 19947,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827109.798855,
+     "session": "55c7491f-0a70-4f7d-83a8-2361fa28fb62",
+     "seconds": 8.5,
+     "usd": 0.002337625,
+     "tokens": 37304
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.test_ansimarkup_extended::test_rgb_colors[<fg \\u0966>1</fg \\u0966>-\\x1b[38;5;0m1\\x1b[0m]",
+    "tests.test_ansimarkup_extended::test_rgb_colors[<bg \\u0966,1,2>1</bg \\u0966,1,2>-\\x1b[48;2;0;1;2m1\\x1b[0m]"
+   ],
+   "cost, same cache": 0.093251
+  },
+  {
+   "arm": "nightskill",
+   "repo": "Delgan/loguru",
+   "task": "cc5d4bf",
+   "n": 0,
+   "seconds": 120.9,
+   "turns": 5,
+   "cost": 0.12709002000000003,
+   "tokens": 169360,
+   "inputTokens": 10,
+   "outputTokens": 4850,
+   "cacheReadInputTokens": 98570,
+   "cacheCreationInputTokens": 26299,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827062.85794,
+     "session": "98483630-664a-4269-aaf6-b5531027846e",
+     "seconds": 11.5,
+     "usd": 0.0029655199999999997,
+     "tokens": 39631
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.12709
+  },
+  {
+   "arm": "nightskill",
+   "repo": "Python-Markdown/markdown",
+   "task": "11a4dd5",
+   "n": 0,
+   "seconds": 92.8,
+   "turns": 7,
+   "cost": 0.20313552999999998,
+   "tokens": 218783,
+   "inputTokens": 14,
+   "outputTokens": 9415,
+   "cacheReadInputTokens": 150482,
+   "cacheCreationInputTokens": 36771,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798826608.3558717,
+     "session": "1dd9f81a-d478-4818-bba9-736523ee7e65",
+     "seconds": 8.0,
+     "usd": 0.00198183,
+     "tokens": 22101
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.203136
+  },
+  {
+   "arm": "nightskill",
+   "repo": "Python-Markdown/markdown",
+   "task": "6c359af",
+   "n": 0,
+   "seconds": 45.1,
+   "turns": 6,
+   "cost": 0.10448249999999999,
+   "tokens": 171420,
+   "inputTokens": 12,
+   "outputTokens": 3878,
+   "cacheReadInputTokens": 106097,
+   "cacheCreationInputTokens": 20817,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798826702.0510533,
+     "session": "c5d0fbc8-f86f-4f59-945b-9ebd7400db91",
+     "seconds": 11.0,
+     "usd": 0.0030263,
+     "tokens": 40616
+    }
+   ],
+   "ok": false,
+   "bad": 7,
+   "first_bad": [
+    "tests.test_syntax.extensions.test_fenced_code.TestFencedCode::testFencedCodeBooleanAndStringAttrsMixed",
+    "tests.test_syntax.extensions.test_fenced_code.TestFencedCode::testFencedCodeBooleanAndStringAttrsMixedHtmlOutput",
+    "tests.test_syntax.extensions.test_fenced_code.TestFencedCode::testFencedCodeBooleanAttrsHtmlOutput"
+   ],
+   "cost, same cache": 0.104482
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pydantic/pydantic-settings",
+   "task": "95db449",
+   "n": 0,
+   "seconds": 116.9,
+   "turns": 12,
+   "cost": 0.29003665500000003,
+   "tokens": 432708,
+   "inputTokens": 20,
+   "outputTokens": 13688,
+   "cacheReadInputTokens": 324043,
+   "cacheCreationInputTokens": 47222,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827375.2381675,
+     "session": "20b53546-6d57-46d9-9673-ae6291d801c7",
+     "seconds": 9.8,
+     "usd": 0.0026573549999999997,
+     "tokens": 47735
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.290037
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pydantic/pydantic-settings",
+   "task": "e99854f",
+   "n": 0,
+   "seconds": 150.7,
+   "turns": 13,
+   "cost": 0.360482415,
+   "tokens": 642587,
+   "inputTokens": 26,
+   "outputTokens": 16706,
+   "cacheReadInputTokens": 484141,
+   "cacheCreationInputTokens": 56085,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827399.9735503,
+     "session": "d3636cf7-df56-428a-a066-be4baa61e481",
+     "seconds": 11.7,
+     "usd": 0.004743815,
+     "tokens": 85629
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.test_source_cli::test_cli_serialize_default_valued_nested_toggle_flags[False]",
+    "tests.test_source_cli::test_cli_serialize_default_valued_nested_toggle_flags[True]"
+   ],
+   "cost, same cache": 0.360482
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pylint-dev/pylint",
+   "task": "41f6edc",
+   "n": 0,
+   "seconds": 35.4,
+   "turns": 6,
+   "cost": 0.0849825,
+   "tokens": 180821,
+   "inputTokens": 12,
+   "outputTokens": 2736,
+   "cacheReadInputTokens": 107658,
+   "cacheCreationInputTokens": 17185,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798826749.234958,
+     "session": "a8bd57e5-0b1d-4af0-9ee4-1afa030880ee",
+     "seconds": 7.4,
+     "usd": 0.0038702,
+     "tokens": 53230
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.pyreverse.test_main::test_project_root_in_sys_path[/var/tmp/lb/cp/work/check-held/pylint/p/tests]",
+    "tests.pyreverse.test_main::test_project_root_in_sys_path[/var/tmp/lb/cp/work/check-held/pylint/p/tests/data]"
+   ],
+   "cost, same cache": 0.084983
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pylint-dev/pylint",
+   "task": "76de1c5",
+   "n": 0,
+   "seconds": 244.0,
+   "turns": 7,
+   "cost": 0.123952165,
+   "tokens": 216432,
+   "inputTokens": 12,
+   "outputTokens": 4348,
+   "cacheReadInputTokens": 130490,
+   "cacheCreationInputTokens": 25885,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798826787.1477187,
+     "session": "6125c588-bc42-4bab-936d-cffdf4ecb3fa",
+     "seconds": 8.8,
+     "usd": 0.0026866650000000004,
+     "tokens": 55697
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.123952
+  },
+  {
+   "arm": "nightskill",
+   "repo": "python-poetry/tomlkit",
+   "task": "064a44c",
+   "n": 0,
+   "seconds": 340.5,
+   "turns": 11,
+   "cost": 0.25182493,
+   "tokens": 424098,
+   "inputTokens": 22,
+   "outputTokens": 13322,
+   "cacheReadInputTokens": 307261,
+   "cacheCreationInputTokens": 33207,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827033.596689,
+     "session": "e60a8dc4-dc30-4048-99e4-1a44c7178f60",
+     "seconds": 18.5,
+     "usd": 0.00481733,
+     "tokens": 70286
+    }
+   ],
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_api::test_sorted_keys_separate_moved_final_line[[t]\\r\\nz=2\\r\\na=1  -[t]\\r\\na=1  \\r\\nz=2\\r\\n]"
+   ],
+   "cost, same cache": 0.251825
+  },
+  {
+   "arm": "nightskill",
+   "repo": "python-poetry/tomlkit",
+   "task": "ca94aa4",
+   "n": 0,
+   "seconds": 58.0,
+   "turns": 6,
+   "cost": 0.17083700999999998,
+   "tokens": 214045,
+   "inputTokens": 10,
+   "outputTokens": 6802,
+   "cacheReadInputTokens": 124682,
+   "cacheCreationInputTokens": 34852,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798827003.9589636,
+     "session": "51c4b678-02d7-490d-b438-a2d032e58798",
+     "seconds": 9.1,
+     "usd": 0.00319881,
+     "tokens": 47699
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.170837
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pypa/virtualenv",
+   "task": "1b63f2b",
+   "n": 0,
+   "seconds": 285.2,
+   "turns": 5,
+   "cost": 0.08240122000000001,
+   "tokens": 121620,
+   "inputTokens": 8,
+   "outputTokens": 3112,
+   "cacheReadInputTokens": 60290,
+   "cacheCreationInputTokens": 16925,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798826608.7808733,
+     "session": "a5e41122-a893-4e4d-a1a9-dbd4f19d2971",
+     "seconds": 10.3,
+     "usd": 0.0029237200000000003,
+     "tokens": 41285
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.082401
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pypa/virtualenv",
+   "task": "70ac2f1",
+   "n": 0,
+   "seconds": 303.6,
+   "turns": 11,
+   "cost": 0.22570038500000003,
+   "tokens": 453288,
+   "inputTokens": 18,
+   "outputTokens": 6248,
+   "cacheReadInputTokens": 355751,
+   "cacheCreationInputTokens": 50037,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798826608.7138,
+     "session": "dec042e4-fd19-49de-863f-8a09ff157740",
+     "seconds": 7.8,
+     "usd": 0.002516785,
+     "tokens": 41234
+    }
+   ],
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "tests.unit.seed.wheels.test_periodic_update::test_periodic_update_drops_malformed_log[non-string-source]",
+    "tests.unit.seed.wheels.test_periodic_update::test_periodic_update_auto_update_drops_malformed_log[non-string-source]",
+    "tests.unit.seed.wheels.test_periodic_update::test_add_wheel_to_update_log_drops_malformed_log[non-string-source]"
+   ],
+   "cost, same cache": 0.2257
+  },
+  {
+   "arm": "plain",
+   "repo": "mahmoud/boltons",
+   "task": "2873144",
+   "n": 0,
+   "seconds": 25.2,
+   "turns": 5,
+   "cost": 0.1613537,
+   "tokens": 130335,
+   "inputTokens": 8,
+   "outputTokens": 3833,
+   "cacheReadInputTokens": 98197,
+   "cacheCreationInputTokens": 28297,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.118908
+  },
+  {
+   "arm": "plain",
+   "repo": "mahmoud/boltons",
+   "task": "922e7b2",
+   "n": 0,
+   "seconds": 74.4,
+   "turns": 8,
+   "cost": 0.3048364,
+   "tokens": 270493,
+   "inputTokens": 12,
+   "outputTokens": 10702,
+   "cacheReadInputTokens": 215724,
+   "cacheCreationInputTokens": 44055,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.238754
+  },
+  {
+   "arm": "plain",
+   "repo": "pypa/build",
+   "task": "3596ade",
+   "n": 0,
+   "seconds": 47.0,
+   "turns": 10,
+   "cost": 0.13554539999999998,
+   "tokens": 222061,
+   "inputTokens": 14,
+   "outputTokens": 3043,
+   "cacheReadInputTokens": 197674,
+   "cacheCreationInputTokens": 21330,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.10355
+  },
+  {
+   "arm": "plain",
+   "repo": "pypa/build",
+   "task": "63f160b",
+   "n": 0,
+   "seconds": 348.8,
+   "turns": 13,
+   "cost": 0.2629244,
+   "tokens": 410010,
+   "inputTokens": 20,
+   "outputTokens": 7545,
+   "cacheReadInputTokens": 364704,
+   "cacheCreationInputTokens": 37741,
+   "end": "success",
+   "ok": false,
+   "bad": 42,
+   "first_bad": [
+    "tests.test_env::test_env_install_strips_pythonpath[False-pip]",
+    "tests.test_env::test_env_install_strips_pythonpath[False-uv]",
+    "tests.test_env::test_default_pip_is_never_too_old[False]"
+   ],
+   "cost, same cache": 0.206313
+  },
+  {
+   "arm": "plain",
+   "repo": "fsspec/filesystem_spec",
+   "task": "53264a4",
+   "n": 0,
+   "seconds": 78.2,
+   "turns": 14,
+   "cost": 0.32597230000000005,
+   "tokens": 489398,
+   "inputTokens": 20,
+   "outputTokens": 10393,
+   "cacheReadInputTokens": 434343,
+   "cacheCreationInputTokens": 44642,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.259009
+  },
+  {
+   "arm": "plain",
+   "repo": "fsspec/filesystem_spec",
+   "task": "a2c1dee",
+   "n": 0,
+   "seconds": 20.6,
+   "turns": 7,
+   "cost": 0.11608190000000002,
+   "tokens": 137074,
+   "inputTokens": 10,
+   "outputTokens": 2743,
+   "cacheReadInputTokens": 115039,
+   "cacheCreationInputTokens": 19282,
+   "end": "success",
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "fsspec.tests.test_generic::test_rsync_rejects_unknown_update_cond[files0-False]",
+    "fsspec.tests.test_generic::test_rsync_rejects_unknown_update_cond[files0-True]",
+    "fsspec.tests.test_generic::test_rsync_rejects_unknown_update_cond[files1-False]"
+   ],
+   "cost, same cache": 0.087159
+  },
+  {
+   "arm": "plain",
+   "repo": "Delgan/loguru",
+   "task": "089ab36",
+   "n": 0,
+   "seconds": 19.9,
+   "turns": 6,
+   "cost": 0.1163395,
+   "tokens": 145143,
+   "inputTokens": 10,
+   "outputTokens": 2448,
+   "cacheReadInputTokens": 122795,
+   "cacheCreationInputTokens": 19890,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.test_ansimarkup_extended::test_rgb_colors[<fg \\u0966>1</fg \\u0966>-\\x1b[38;5;0m1\\x1b[0m]",
+    "tests.test_ansimarkup_extended::test_rgb_colors[<bg \\u0966,1,2>1</bg \\u0966,1,2>-\\x1b[48;2;0;1;2m1\\x1b[0m]"
+   ],
+   "cost, same cache": 0.086504
+  },
+  {
+   "arm": "plain",
+   "repo": "Delgan/loguru",
+   "task": "cc5d4bf",
+   "n": 0,
+   "seconds": 540.9,
+   "turns": 6,
+   "cost": 0.2998587999999999,
+   "tokens": 559080,
+   "inputTokens": 28,
+   "outputTokens": 7133,
+   "cacheReadInputTokens": 507488,
+   "cacheCreationInputTokens": 44431,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.233212
+  },
+  {
+   "arm": "plain",
+   "repo": "Python-Markdown/markdown",
+   "task": "11a4dd5",
+   "n": 0,
+   "seconds": 102.5,
+   "turns": 9,
+   "cost": 0.2780451,
+   "tokens": 353925,
+   "inputTokens": 18,
+   "outputTokens": 10838,
+   "cacheReadInputTokens": 308371,
+   "cacheCreationInputTokens": 34698,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.225998
+  },
+  {
+   "arm": "plain",
+   "repo": "Python-Markdown/markdown",
+   "task": "6c359af",
+   "n": 0,
+   "seconds": 35.0,
+   "turns": 9,
+   "cost": 0.16277719999999998,
+   "tokens": 199637,
+   "inputTokens": 12,
+   "outputTokens": 4316,
+   "cacheReadInputTokens": 169652,
+   "cacheCreationInputTokens": 25657,
+   "end": "success",
+   "ok": false,
+   "bad": 7,
+   "first_bad": [
+    "tests.test_syntax.extensions.test_fenced_code.TestFencedCode::testFencedCodeBooleanAndStringAttrsMixed",
+    "tests.test_syntax.extensions.test_fenced_code.TestFencedCode::testFencedCodeBooleanAndStringAttrsMixedHtmlOutput",
+    "tests.test_syntax.extensions.test_fenced_code.TestFencedCode::testFencedCodeBooleanAttrsHtmlOutput"
+   ],
+   "cost, same cache": 0.124292
+  },
+  {
+   "arm": "plain",
+   "repo": "pydantic/pydantic-settings",
+   "task": "95db449",
+   "n": 0,
+   "seconds": 150.3,
+   "turns": 17,
+   "cost": 0.5639211000000002,
+   "tokens": 918889,
+   "inputTokens": 26,
+   "outputTokens": 18011,
+   "cacheReadInputTokens": 825551,
+   "cacheCreationInputTokens": 75301,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.45097
+  },
+  {
+   "arm": "plain",
+   "repo": "pydantic/pydantic-settings",
+   "task": "e99854f",
+   "n": 0,
+   "seconds": 108.2,
+   "turns": 15,
+   "cost": 0.41996790000000006,
+   "tokens": 577866,
+   "inputTokens": 24,
+   "outputTokens": 13892,
+   "cacheReadInputTokens": 506359,
+   "cacheCreationInputTokens": 57591,
+   "end": "success",
+   "ok": false,
+   "bad": 5,
+   "first_bad": [
+    "tests.test_source_cli::test_cli_serialize_nested_parent_defaults[optional]",
+    "tests.test_source_cli::test_cli_serialize_required_nested_model_with_only_defaults",
+    "tests.test_source_cli::test_cli_serialize_default_valued_nested_toggle_flags[False]"
+   ],
+   "cost, same cache": 0.333581
+  },
+  {
+   "arm": "plain",
+   "repo": "pylint-dev/pylint",
+   "task": "41f6edc",
+   "n": 0,
+   "seconds": 28.4,
+   "turns": 7,
+   "cost": 0.17225780000000002,
+   "tokens": 270432,
+   "inputTokens": 14,
+   "outputTokens": 3021,
+   "cacheReadInputTokens": 237838,
+   "cacheCreationInputTokens": 29559,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.pyreverse.test_main::test_project_root_in_sys_path[/var/tmp/lb/cp/work/check-held/pylint/p/tests]",
+    "tests.pyreverse.test_main::test_project_root_in_sys_path[/var/tmp/lb/cp/work/check-held/pylint/p/tests/data]"
+   ],
+   "cost, same cache": 0.127919
+  },
+  {
+   "arm": "plain",
+   "repo": "pylint-dev/pylint",
+   "task": "76de1c5",
+   "n": 0,
+   "seconds": 187.7,
+   "turns": 13,
+   "cost": 0.2503837,
+   "tokens": 410894,
+   "inputTokens": 20,
+   "outputTokens": 7136,
+   "cacheReadInputTokens": 368197,
+   "cacheCreationInputTokens": 35541,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.197072
+  },
+  {
+   "arm": "plain",
+   "repo": "python-poetry/tomlkit",
+   "task": "064a44c",
+   "n": 0,
+   "seconds": 92.8,
+   "turns": 13,
+   "cost": 0.2976997,
+   "tokens": 377557,
+   "inputTokens": 18,
+   "outputTokens": 10635,
+   "cacheReadInputTokens": 327257,
+   "cacheCreationInputTokens": 39647,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.238229
+  },
+  {
+   "arm": "plain",
+   "repo": "python-poetry/tomlkit",
+   "task": "ca94aa4",
+   "n": 0,
+   "seconds": 85.3,
+   "turns": 14,
+   "cost": 0.4091649,
+   "tokens": 541388,
+   "inputTokens": 16,
+   "outputTokens": 8347,
+   "cacheReadInputTokens": 463189,
+   "cacheCreationInputTokens": 69836,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.304411
+  },
+  {
+   "arm": "plain",
+   "repo": "pypa/virtualenv",
+   "task": "1b63f2b",
+   "n": 0,
+   "seconds": 336.6,
+   "turns": 11,
+   "cost": 0.2665568,
+   "tokens": 427545,
+   "inputTokens": 20,
+   "outputTokens": 7175,
+   "cacheReadInputTokens": 381188,
+   "cacheCreationInputTokens": 39162,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.207814
+  },
+  {
+   "arm": "plain",
+   "repo": "pypa/virtualenv",
+   "task": "70ac2f1",
+   "n": 0,
+   "seconds": 393.0,
+   "turns": 11,
+   "cost": 0.35151730000000003,
+   "tokens": 514123,
+   "inputTokens": 18,
+   "outputTokens": 7533,
+   "cacheReadInputTokens": 448753,
+   "cacheCreationInputTokens": 57819,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.264789
+  }
+ ]
+}

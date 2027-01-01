@@ -4,6 +4,14 @@ description: nightskill works beside Claude Code, learns from its sessions and m
 
 # A copilot for Claude Code
 
+See your own number first. This reads the sessions on your computer and changes nothing:
+
+```bash
+uvx nightskill copilot check
+```
+
+Then switch it on:
+
 ```bash
 uv tool install nightskill
 nightskill copilot on
@@ -17,13 +25,27 @@ Claude Code sends everything so far again with each step. So the bill has three 
 
 - **It puts away what you never use.** Claude Code sends the descriptions of its tools with every step, also of those that you never used. After ten sessions nightskill takes the unused ones out of the request, and shortens skills that you never used to their name. It tries it first and keeps it only when less is sent. When you ask for something that needs such a tool, it is back before Claude reads your request, and stays.
 - **It tells Claude what earlier sessions found out.** How the tests of this project run here, what does not work on this computer, where things are. A small model writes these notes from your sessions. A command gets in only when it ran without an error in a session, anything else only when two sessions show it.
-- **It finds the place in the code first.** Claude Code spends its first steps on searching. nightskill compares the words of your request with every function and class of the project, without a model, and names the most likely places. With Sonnet, Opus or Fable, Haiku then reads on from there and names the lines that matter. Your larger model begins with the code of these places. What should change is its own decision: Haiku only says where to look. Haiku can only read and search, and you wait some seconds longer before the first answer. Switch it off with `nightskill copilot no-ahead`.
+- **It finds the place in the code first.** Claude Code spends its first steps on searching. nightskill compares the words of your request with every function and class of the project, without a model, and names the most likely places. It also has a memory: the commits of the project and what was asked in earlier sessions. When an earlier change speaks of the same things as your request, the functions that it touched move up. With Sonnet, Opus or Fable, Haiku then reads on from there and names the lines that matter. Your larger model begins with the code of these places. What should change is its own decision: Haiku only says where to look. Haiku can only read and search, and you wait some seconds longer before the first answer. Switch it off with `nightskill copilot no-ahead`.
+- **It says what is missed most often.** A change is usually right for the case in the request and misses the one beside it: another type, an empty value, a second field, a second caller. Claude is told to try these in the run that it does anyway.
+- **It remembers what you had to correct.** When you have to say "no, every change needs a line in the changelog", that becomes a note of the project, and the next session does it right the first time.
 - **It keeps the cache for as long as you need it.** What was sent before is cheap as long as it is in the cache of Claude. Keeping it for an hour costs more to write than keeping
   it for five minutes, so an hour pays off only for those who often pause longer. Your sessions show which one you are, and nightskill sets `promptCacheTtl` to what
   would have cost less. With a Claude subscription Claude Code starts with an hour, with an API key with five minutes.
 - **It makes one call of a job that comes back.** A release, one more example, a form on a website: [one command, no model](jobs.md).
 
 It does not stand between Claude Code and its model, and it does not shorten what commands print. All of it is settings and hooks of Claude Code.
+
+## It gets better with the project
+
+The memory has nothing to do with a model, so it can be tested on the past of a project: take the code as it was before a fix, give the finder the message of the fix, and see whether it names the right place. We did this for 453 fixes of 15 open source projects that were not used to build it:
+
+| Earlier changes that it knows | Right file in the first 2 | Right function in the first 5 |
+| --- | --- | --- |
+| none | 74% | 63% |
+| 30 | 76% | 65% |
+| 300 | 78% | 67% |
+
+[The script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot_memory.py) runs on any folder with git clones. We also let each project tune the finder on its own past. That made it worse on newer fixes (62% instead of 65%), so it is not in nightskill.
 
 ## What it saved
 
@@ -50,6 +72,38 @@ The sessions stay on your computer. For the notes, a small model (Haiku) reads t
 
 When Haiku looks into a request first, that is a call of your own Claude Code too, with your login. It counts toward your usage like any other, and the page shows how often it did so and what it cost.
 
+## What came out
+
+![What a bug fix costs, average of 18: Claude Code alone 0.272 dollars, with nightskill 0.159 dollars](copilot-cost.png)
+
+18 real bug fixes in nine projects that nightskill had never seen, with Claude Sonnet 5.6, each once alone and once with nightskill:
+
+| | Claude Code alone | with nightskill | change | 95 percent range |
+| --- | --- | --- | --- | --- |
+| Cost of a task, as billed | $0.272 | $0.159 | **42% less** | 33% to 49% less |
+| Cost at the same cache price | $0.212 | $0.159 | 25% less | 14% to 35% less |
+| Tokens, those of Haiku included | 386,000 | 261,000 | 33% fewer | 17% to 46% fewer |
+| Steps | 10.4 | 7.6 | 27% fewer | 18% to 36% fewer |
+| Solved | 12 of 18 | 10 of 18 | | |
+
+As billed, each of the 18 tasks was cheaper. This is a success by the rules below, just: two fewer solved is the most that they allow. With 18 tasks done once, a difference of two can be
+chance as well as real. In one of the two, one of five hidden tests failed, in the other four of eight.
+
+- **With a Claude subscription** Claude Code keeps the cache for an hour, and the first row is yours. A subscription is not billed by tokens, so read it as how much less of your usage a session is worth.
+- **With an API key** the cache is at five minutes already, and the second row is yours.
+
+The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, had only two of the parts on: unused tools put away, and the cache time. Typical means the geometric mean over the tasks:
+
+| | Solved | Typical cost of a task | 95 percent range |
+| --- | --- | --- | --- |
+| Claude Code alone | 23 of 40 | | |
+| with RTK | 9 of 20 | 14% less | 32% less to 5% more |
+| with nightskill, two parts | 18 of 34 | 24% less | 10% to 35% less |
+
+RTK was not run with Sonnet, so the two tables cannot be put side by side.
+Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
+[the script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot.py) does it again.
+
 ## Does it work? How it is measured
 
 The rules were written down before the first result:
@@ -57,9 +111,15 @@ The rules were written down before the first result:
 - The tasks are real bug fixes from public projects: the newest commits of each project that fix something in one to four files and bring a test that fails before and passes after. Claude Code gets the message of the commit as the request. The tests stay hidden and say whether it is done.
 - nightskill was developed on other projects than those in the measurement.
 - Each project has older fixes, done by Claude Code alone. nightskill learns from those sessions only. Then come four newer fixes. None of them is a repeat.
-- Three sides do the same tasks: Claude Code as it comes, with all its tools; Claude Code with [RTK](https://github.com/rtk-ai/rtk), which shortens what commands print; and Claude Code with nightskill.
+- The sides do the same tasks: Claude Code as it comes, with all its tools; Claude Code with [RTK](https://github.com/rtk-ai/rtk), which shortens what commands print; and Claude Code with nightskill.
 - It counts as a success when as many tasks are solved as by Claude Code alone, up to two fewer, and the billed cost is lower with a 95 percent range that does not reach zero.
 
-Two measurements follow these rules. The first was done with Haiku, before nightskill looked for the place in the code. It was ended early, after 94 of its 180 runs, to make nightskill better. A fault in the set-up also kept the notes from reaching Claude in it, so it shows what putting tools away and the cache time do, and nothing else.
+Three measurements follow these rules. The first was done with Haiku, before nightskill looked for the place in the code. It was ended early, after 94 of its 180 runs, to make nightskill better. A fault in the set-up also kept the notes from reaching Claude in it, so it shows what putting tools away and the cache time do, and nothing else.
 
-The second is done with Sonnet, on projects that were not in the first, with all parts on. Of 21 projects that were looked at, the nine with at least three older and two newer fixes are in it, each with its two newest, which makes 18 tasks. Claude Code alone and Claude Code with nightskill do each task once. RTK is in the first one only. What Haiku costs when it goes first is counted on the side of nightskill, and the cost is given twice: as billed, and as if both sides paid the same price for the cache. The same fault was found in the first two runs of nightskill here, before any result was looked at; they were thrown away and begun again. Both are reported, however they come out.
+The second is done with Sonnet, on projects that were not in the first, with all parts on. Of 21 projects that were looked at, the nine with at least three older and two newer fixes are in it, each with its two newest, which makes 18 tasks. Claude Code alone and Claude Code with nightskill do each task once. RTK is in the first one only. What Haiku costs when it goes first is counted on the side of nightskill, and the cost is given twice: as billed, and as if both sides paid the same price for the cache. The same fault was found in the first two runs of nightskill here, before any result was looked at; they were thrown away and begun again. 
+
+Claude Code alone solved two more of these 18 than Claude Code with nightskill. We looked at why: the change was at the right place and missed a case beside the one in the request. So the memory of earlier changes, the list of what is missed most often and the notes from corrections were added, and these 18 tasks became tasks for development.
+
+The third measurement is for the version with these parts, and its rules were written down before its first run. 22 projects that were in none of the others are looked at. Each one that can be installed and has at least three older and two newer fixes is in it with its two newest. Sonnet does each task twice on each side. The checkout has the real history of the project up to the fix, on both sides. It is a success when at least as many tasks are solved as by Claude Code alone and the billed cost is lower with a 95 percent range that does not reach zero.
+
+All are reported, however they come out.

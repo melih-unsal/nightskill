@@ -70,8 +70,33 @@ HELD = {
     "mahmoud/boltons": ("", ["pytest"]),
     "pydantic/pydantic-settings": ("", ["pytest", "pytest-mock", "pytest-examples", "pyyaml", "typing_extensions"]),
 }
-SETS = {"dev": DEV, "test": TEST, "held": HELD}
-HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3}  # fixes of each project: older ones to learn from, and newer ones to measure
+# the third measurement: again projects that nobody looked at
+LAST = {
+    "pytest-dev/pytest": ("src", ["attrs", "hypothesis", "xmlschema", "pygments", "argcomplete", "requests", "mock"]),
+    "urllib3/urllib3": ("src", ["pytest", "pytest-timeout", "pytest-socket", "trustme", "cryptography", "idna", "PySocks", "h2", "httpx", "hypercorn", "quart", "quart-trio", "trio", "anyio"]),
+    "agronholm/anyio": ("src", ["pytest", "trio", "hypothesis", "psutil", "exceptiongroup", "trustme", "truststore", "pytest-mock", "blockbuster"]),
+    "Kludex/uvicorn": ("", ["pytest", "pytest-mock", "pytest-xdist", "httpx", "websockets", "wsproto", "h11", "httptools", "trustme", "cryptography", "a2wsgi", "watchfiles", "pyyaml", "python-dotenv", "typing_extensions"]),
+    "psf/black": ("src", ["pytest", "parameterized", "aiohttp", "colorama", "coverage", "pytest-xdist"]),
+    "conan-io/conan": ("", ["pytest", "webtest", "bottle", "parameterized", "mock", "PyJWT", "pluginbase", "docker", "setuptools"]),
+    "python-babel/babel": ("", ["pytest", "freezegun", "pytz", "tzdata", "setuptools"]),
+    "simonw/datasette": ("", ["pytest", "pytest-asyncio", "pytest-xdist", "beautifulsoup4", "black", "blacken-docs", "trustme", "cogapp", "multipart"]),
+    "simonw/llm": ("", ["pytest", "pytest-httpx", "pytest-asyncio", "pytest-recording", "numpy", "cogapp", "syrupy"]),
+    "tox-dev/filelock": ("src", ["pytest", "pytest-asyncio", "pytest-mock", "pytest-timeout", "virtualenv"]),
+    "pypa/pipx": ("src", ["pytest", "pypiserver", "pytest-mock", "pytest-subprocess"]),
+    "celery/kombu": ("", ["pytest", "pytest-freezer", "hypothesis", "Pyro4", "pytz", "pytest-sugar", "msgpack", "redis", "pyyaml", "boto3", "pycurl", "sqlalchemy"]),
+    "marshmallow-code/webargs": ("src", ["pytest", "pytest-asyncio", "webtest", "webtest-aiohttp", "pytest-aiohttp", "flask", "django", "bottle", "tornado", "pyramid", "falcon", "aiohttp"]),
+    "sympy/sympy": ("", ["pytest", "hypothesis", "mpmath"]),
+    "pdm-project/pdm": ("src", ["pytest", "pytest-mock", "pytest-httpx", "pytest-httpserver", "pytest-xdist", "pytest-rerunfailures"]),
+    "sanic-org/sanic": ("", ["pytest", "sanic-testing", "pytest-sanic", "beautifulsoup4", "uvicorn", "pytest-benchmark", "chardet", "cryptography", "types-ujson"]),
+    "tobymao/sqlglot": ("", ["pytest", "python-dateutil", "pytz"]),
+    "nedbat/coveragepy": ("", ["pytest", "flaky", "hypothesis", "pytest-xdist"]),
+    "jazzband/pip-tools": ("", ["pytest", "pytest-rerunfailures", "pytest-xdist", "flit_core", "poetry_core", "tomli-w", "setuptools", "wheel", "build"]),
+    "pypa/twine": ("", ["pytest", "pretend", "pytest-socket", "pytest-rerunfailures", "jaraco.envs", "munch", "portend", "pytest-services", "build", "pypiserver"]),
+    "redis/redis-py": ("", ["pytest", "pytest-asyncio", "mock", "pytest-timeout", "numpy", "cachetools", "PyJWT"]),
+    "falconry/falcon": ("", ["pytest", "pytest-asyncio", "pyyaml", "requests", "httpx", "uvicorn", "websockets", "msgpack", "mujson", "ujson", "jsonschema", "testtools", "aiofiles", "cbor2"]),
+}
+SETS = {"dev": DEV, "test": TEST, "held": HELD, "last": LAST}
+HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3, "last": 2}  # fixes of each project: older ones to learn from, and newer ones to measure
 
 
 def sh(*args: str, d: Path, env: dict[str, str] | None = None, timeout: float = 300, text: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -83,7 +108,7 @@ def name_of(repo: str) -> str:
 
 
 def code_of(repo: str) -> tuple[str, list[str]]:
-    return (DEV | TEST | HELD)[repo]
+    return (DEV | TEST | HELD | LAST)[repo]
 
 
 def env_of(work: Path, repo: str, d: Path) -> dict[str, str]:
@@ -110,7 +135,7 @@ def prepare(work: Path, repo: str) -> Path:
 ALONE = """set -e
 mkdir -p "$1/up" "$1/wk"
 mount -t overlay overlay -o "lowerdir=$2/venv/$3,upperdir=$1/up,workdir=$1/wk" "$2/venv/$3"
-for x in src runs history data; do [ ! -d "$2/$x" ] || mount -t tmpfs tmpfs "$2/$x"; done
+for x in "$2"/*/; do case "$x" in */w/|*/venv/|*/code*/) ;; *) mount -t tmpfs tmpfs "$x";; esac; done
 mount -t tmpfs tmpfs /tmp
 shift 3
 exec "$@"
@@ -188,7 +213,12 @@ def tasks(work: Path, which: str) -> None:
     def one(repo: str) -> list[dict[str, Any]]:
         if mine := [t for t in had if t["repo"] == repo]:
             return mine
-        src = prepare(work, repo)
+        try:
+            src = prepare(work, repo)
+        except subprocess.CalledProcessError as exc:
+            print(name_of(repo), "left out, it cannot be installed here:", str(exc)[-200:], flush=True)
+            shutil.rmtree(work / "venv" / name_of(repo), ignore_errors=True)
+            return []
         found: list[dict[str, Any]] = []
         for c, t in candidates(src):
             d = work / f"check-{which}" / name_of(repo) / "p"
