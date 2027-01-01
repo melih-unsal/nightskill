@@ -77,17 +77,6 @@ such as GIMP, LibreOffice and HomeBank: `nightskill install homebank --agent cod
 [How jobs are learned](https://nightskill.web.app/docs/jobs/), and a learned app: [server](outputs/admin-panel/mcp_server/server.py),
 [tests](outputs/admin-panel/mcp_server/tests/test_admin_panel_tools.py), [report](outputs/admin-panel/report.md).
 
-## Limitations
-
-- **Watching works with Claude Code only.** Learned apps work with any MCP client.
-- **Project jobs must end in a commit** that had one like it before. Some are never learned, and Claude does not always choose the tool.
-- **Windows and macOS are experimental** for learning apps. The Windows driver works on
-  [Notepad, Calculator and Paint in CI](docs/platforms.md#what-is-proven), the macOS one is only tested against a simulated tree.
-- **Learning an app costs time and money.** GIMP took 2 h 16 min and $2.94, small apps under $0.40. A run stops at its budget.
-- **Canvases are hard**, tools are as slow as their app, and an update of the app can break them.
-- **What is learned goes to your model provider**: the steps of a session, or the text on the screen. There are [local models](https://nightskill.web.app/docs/local-models/) for apps.
-- **Tools really act.** They send, save and delete when your agent asks. [Set what may run](https://nightskill.web.app/docs/safety/).
-
 ## More
 
 [A tour with videos](https://nightskill.web.app/docs/tour/) | [Quick start](https://nightskill.web.app/docs/getting-started/) |
