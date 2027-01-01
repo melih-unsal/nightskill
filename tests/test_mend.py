@@ -409,3 +409,9 @@ def test_a_command_of_a_menu_has_no_mark() -> None:
     why = "got 'unchecked', the same as before it acted"
     assert M.correct(t, why) and (t.steps[-1].source, t.tests[0].expect_equals, t.tests[0].drawn) == ("texts", None, True)
     assert not M.read_the_mark(t, SAME)  # not back and forth
+
+
+def test_a_read_that_names_its_field_reads_that_field() -> None:
+    t = tool("app_owner", [dict(op="read", role="text", name="Owner"), dict(op="read", source="window", role="text", name="Owner"), dict(op="read")])
+    M.type_what_is_given(t)
+    assert [s.source for s in t.steps] == ["element", "window", None]

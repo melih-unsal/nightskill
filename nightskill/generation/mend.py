@@ -145,7 +145,8 @@ def open_it_again(spec: ToolSpec, failure: str) -> bool:
     value = next((a.value for a in case.args if param and a.name == param[1]), "")
     if not opening or not value or not field.name or any(st.op != "click" or "{" in (st.name or "") for st in opening):
         return False
-    spec.steps = [*acts, *(st.model_copy() for st in opening), Step(op="read", role=field.role, name=field.name), Step(op="key", keys="Escape")]
+    spec.steps = [*acts, *(st.model_copy() for st in opening), Step(op="read", source="element", role=field.role, name=field.name),
+                  Step(op="key", keys="Escape")]
     spec.returns = f"What {field.name} holds when its window is opened again."
     case.expect_contains, case.expect_equals, case.check, case.contrast, case.options = value, None, None, None, None
     case.drawn, case.fresh = False, False
@@ -430,6 +431,8 @@ def type_what_is_given(spec: ToolSpec) -> None:
     for st in spec.steps:
         if st.op == "click" and st.text and (st.role or "") in ("spin button", "text", "entry", "password text"):
             st.op, st.clear = "type", True
+        if st.op == "read" and st.name and st.role and st.source in (None, "text0"):
+            st.source = "element"  # a read that names its field answered with the first text on the screen
 
 
 def drop_unused(spec: ToolSpec) -> bool:
