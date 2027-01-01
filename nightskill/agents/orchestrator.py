@@ -1067,8 +1067,8 @@ async def check_readable(run_id: str, app_spec: dict[str, Any]) -> None:
         if SILENT in error_text(exc):
             raise AppUnreachable(f"nightskill cannot learn {app_spec['name']}: it opens, and its window tells nothing about its buttons "
                                  "and fields. nightskill reads an app through the accessibility interface of the system, and this "
-                                 "one does not use it (apps made with an old X toolkit, most games). Nothing was planned or "
-                                 "explored.") from exc
+                                 "one does not use it (an old X toolkit, or an app that draws its whole window itself). "
+                                 "Nothing was planned or explored.") from exc
         log.warning("first_launch_failed", run_id=run_id, error=error_text(exc)[:300])
 
 

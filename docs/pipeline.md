@@ -57,7 +57,12 @@ control the exploration saw with that role (a close match is suggested when it d
 argument that picks a control must be the name of one. These tools go back to codegen with the reason, not to a
 test that would fail.
 
-A test that fails goes back to codegen with its output, and the fixed tool is tested again, up to two rounds. A
+Some failures say exactly what is missing, and are corrected without a model (`generation/mend.py`): an export that
+stopped at the window that asks for a file name gets the path as an argument, a delete answers the app's question
+about it, a switch that is on when the app starts gets an argument for on and off. The corrected tool has to pass
+its test on the app like any other.
+
+Any other test that fails goes back to codegen with its output, and the fixed tool is tested again, up to two rounds. A
 test that failed in its `setup`, because the tool it calls first failed (GIMP's open image, used by every edit),
 never ran its own tool: it does not go to codegen, and it runs again, unchanged, once that tool is fixed.
 
