@@ -694,14 +694,17 @@ def _only_field(sel: dict[str, Any]) -> str | None:
     return fields[0].get("id")
 
 
-_BACK = re.compile(r"_?(cancel|close|back|go back|done)\b", re.I)
+_BACK = re.compile(r"_?(cancel|close|back|go back|done)( \(.*\))?$", re.I)
 _page_left = ""  # the button that closes the page the last call opened inside the app's window
 
 
-def _page_buttons(snap: dict[str, Any] | None) -> list[str]:
+def _way_back(snap: dict[str, Any] | None) -> str:
+    """The one button that leaves the page on the screen: its Cancel, before the Close of a message above it."""
     window = (snap or {}).get("window_title")
-    return [e["name"] for e in (snap or {}).get("elements") or [] if e.get("role") == "push button" and e.get("name") and _BACK.match(e["name"])
-            and e.get("window", window) == window and "insensitive" not in (e.get("states") or [])]
+    names = [e["name"] for e in (snap or {}).get("elements") or [] if e.get("role") == "push button" and e.get("name") and _BACK.match(e["name"])
+             and e.get("window", window) == window and "insensitive" not in (e.get("states") or [])]
+    names = [n for n in names if re.match(r"_?(cancel|back|go back)\b", n, re.I)] or names
+    return names[0] if len(names) == 1 else ""
 
 
 def _leave_page() -> bool:
@@ -709,7 +712,7 @@ def _leave_page() -> bool:
     entry in place of the list, so a second look at an entry found no list. Not when something was typed there: that stays."""
     global _page_left, _warning
     back, _page_left = _page_left, ""
-    if not back or _acted or _page_buttons(snapshot()) != [back]:
+    if not back or _acted or _way_back(snapshot()) != back:
         return False
     with _client() as c:
         if not c.post("/act", json={"kind": "click", "selector": {"role": "push button", "name": back}}).json().get("ok"):
@@ -4028,8 +4031,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         if _trace is not None:
             _trace["said"][1] = list((_look() or {}).get("texts") or [])
         if app.get("kind") != "web" and not any(st.get("op") in ("type", "select") for st in spec["steps"]):
-            new = _page_buttons(_seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
-            _page_left = new[0] if len(new) == 1 and new[0] not in _page_buttons(first) else ""
+            back = _way_back(_seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
+            _page_left = back if back != _way_back(first) else ""
         if tell:
             # The look for a window left open was a moment ago, and nothing was done since: the same screen.
             now = _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look()
