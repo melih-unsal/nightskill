@@ -17,6 +17,7 @@ Claude Code sends everything so far again with each step. So the bill has three 
 
 - **It puts away what you never use.** Claude Code sends the descriptions of its tools with every step, also of those that you never used. After ten sessions nightskill takes the unused ones out of the request, and shortens skills that you never used to their name. It tries it first and keeps it only when less is sent. When you ask for something that needs such a tool, it is back before Claude reads your request, and stays.
 - **It tells Claude what earlier sessions found out.** How the tests of this project run here, what does not work on this computer, where things are. A small model writes these notes from your sessions. A command gets in only when it ran without an error in a session, anything else only when two sessions show it.
+- **It finds the place in the code first.** Claude Code spends its first steps on searching. nightskill compares the words of your request with every function and class of the project, without a model, and names the most likely places. With Sonnet, Opus or Fable, Haiku then reads on from there and says what causes the problem and which lines matter. Your larger model begins with that and with the code itself. Haiku can only read and search, and you wait some seconds longer before the first answer. Switch it off with `nightskill copilot no-ahead`.
 - **It keeps the cache for as long as you need it.** What was sent before is cheap as long as it is in the cache of Claude. Keeping it for an hour costs more to write than keeping
   it for five minutes, so an hour pays off only for those who often pause longer. Your sessions show which one you are, and nightskill sets `promptCacheTtl` to what
   would have cost less. With a Claude subscription Claude Code starts with an hour, with an API key with five minutes.
@@ -47,6 +48,8 @@ This takes back exactly what was added to `~/.claude/settings.json`. What you wr
 
 The sessions stay on your computer. For the notes, a small model (Haiku) reads the steps of your sessions through your own Claude login, or the model that you set up with `nightskill init`. The page shows what that cost. By default it is at most $0.25 a day.
 
+When Haiku looks into a request first, that is a call of your own Claude Code too, with your login. It counts toward your usage like any other, and the page shows how often it did so and what it cost.
+
 ## Does it work? How it is measured
 
 The rules were written down before the first result:
@@ -56,3 +59,5 @@ The rules were written down before the first result:
 - Each project has older fixes, done by Claude Code alone. nightskill learns from those sessions only. Then come four newer fixes. None of them is a repeat.
 - Three sides do the same tasks: Claude Code as it comes, with all its tools; Claude Code with [RTK](https://github.com/rtk-ai/rtk), which shortens what commands print; and Claude Code with nightskill.
 - It counts as a success when as many tasks are solved as by Claude Code alone, up to two fewer, and the billed cost is lower with a 95 percent range that does not reach zero.
+
+Two measurements follow these rules. The first was done with Haiku, before nightskill looked for the place in the code. It was ended early, after 94 of its 180 runs, to make nightskill better. The second is done with Sonnet, on projects that were not in the first, with all parts on. Its three sides do each task once, what Haiku costs when it goes first is counted on the side of nightskill, and the cost is given twice: as billed, and as if both sides paid the same price for the cache. Both are reported, however they come out.

@@ -45,8 +45,32 @@ TEST = {
     "simonw/sqlite-utils": ("", ["pytest", "hypothesis", "black", "cogapp"]),
     "pypa/packaging": ("src", ["pytest", "pretend", "hypothesis", "tomli_w"]),
 }
-SETS = {"dev": DEV, "test": TEST}
-HISTORY, NEW = 3, {"dev": 2, "test": 4}  # fixes of each project: older ones to learn from, and newer ones to measure
+# projects that nobody looked at while nightskill was developed
+HELD = {
+    "pallets/jinja": ("src", ["pytest", "trio"]),
+    "pygments/pygments": ("", ["pytest", "pytest-randomly", "wcag-contrast-ratio"]),
+    "encode/starlette": ("", ["pytest", "httpx", "anyio", "trio", "itsdangerous", "python-multipart", "pyyaml", "jinja2", "typing_extensions"]),
+    "pypa/virtualenv": ("src", ["pytest", "pytest-mock", "flaky", "pytest-env", "pytest-freezer", "setuptools", "time-machine", "pytest-timeout"]),
+    "hynek/structlog": ("src", ["pytest", "pytest-asyncio", "freezegun", "pretend", "simplejson", "twisted", "rich", "better-exceptions"]),
+    "andialbrecht/sqlparse": ("", ["pytest"]),
+    "python-jsonschema/jsonschema": ("", ["pytest", "pyrsistent", "jsonschema-specifications", "referencing", "rpds-py"]),
+    "scrapy/scrapy": ("", ["pytest", "testfixtures", "pytest-twisted", "sybil", "uvloop", "attrs", "pexpect", "pyftpdlib"]),
+    "aio-libs/yarl": ("", ["pytest", "pytest-cov", "hypothesis", "idna", "multidict", "propcache"]),
+    "Python-Markdown/markdown": ("", ["pytest", "pyyaml", "pygments"]),
+    "tox-dev/tox": ("src", ["pytest", "pytest-mock", "pytest-xdist", "devpi-process", "flaky", "re-assert", "time-machine", "distlib"]),
+    "pylint-dev/pylint": ("", ["pytest", "pytest-benchmark", "gitpython", "requests", "typing_extensions"]),
+    "pallets/flask": ("src", ["pytest", "asgiref", "python-dotenv"]),
+    "pypa/build": ("src", ["pytest", "pytest-mock", "pytest-rerunfailures", "filelock", "setuptools", "wheel", "virtualenv"]),
+    "python-poetry/tomlkit": ("", ["pytest", "pyyaml"]),
+    "Delgan/loguru": ("", ["pytest", "freezegun", "colorama"]),
+    "beetbox/beets": ("", ["pytest", "mock", "responses", "flask", "requests-mock", "rarfile", "pylast", "beautifulsoup4"]),
+    "fsspec/filesystem_spec": ("", ["pytest", "pytest-asyncio", "pytest-mock", "aiohttp", "requests", "numpy", "cloudpickle"]),
+    "PyCQA/bandit": ("", ["pytest", "testtools", "fixtures", "stestr", "gitpython", "beautifulsoup4", "jinja2", "sarif-om", "jschema-to-python", "setuptools"]),
+    "mahmoud/boltons": ("", ["pytest"]),
+    "pydantic/pydantic-settings": ("", ["pytest", "pytest-mock", "pytest-examples", "pyyaml", "typing_extensions"]),
+}
+SETS = {"dev": DEV, "test": TEST, "held": HELD}
+HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3}  # fixes of each project: older ones to learn from, and newer ones to measure
 
 
 def sh(*args: str, d: Path, env: dict[str, str] | None = None, timeout: float = 300, text: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -58,7 +82,7 @@ def name_of(repo: str) -> str:
 
 
 def code_of(repo: str) -> tuple[str, list[str]]:
-    return (DEV | TEST)[repo]
+    return (DEV | TEST | HELD)[repo]
 
 
 def env_of(work: Path, repo: str, d: Path) -> dict[str, str]:
@@ -157,7 +181,12 @@ def candidates(src: Path) -> list[tuple[str, list[str]]]:
 
 
 def tasks(work: Path, which: str) -> None:
+    file = work / f"tasks-{which}.json"
+    had = [t for t in json.loads(file.read_text()) if t["repo"] in SETS[which]] if file.exists() else []
+
     def one(repo: str) -> list[dict[str, Any]]:
+        if mine := [t for t in had if t["repo"] == repo]:
+            return mine
         src = prepare(work, repo)
         found: list[dict[str, Any]] = []
         for c, t in candidates(src):
@@ -184,7 +213,7 @@ def tasks(work: Path, which: str) -> None:
 
     with futures.ThreadPoolExecutor(3) as pool:
         got = [x for xs in pool.map(one, SETS[which]) for x in xs]
-    (work / f"tasks-{which}.json").write_text(json.dumps(got, indent=1))
+    file.write_text(json.dumps(got, indent=1))
     shutil.rmtree(work / f"check-{which}", ignore_errors=True)
 
 
@@ -205,7 +234,7 @@ def claude(work: Path, repo: str, d: Path, ask: str, out: Path, more: list[str],
             **{k: sum(u.get(k, 0) for u in usage) for k in kinds}, "end": end.get("subtype", "no end"), "session": end.get("session_id", "")}
 
 
-def dress(work: Path, arm: str, repo: str, d: Path, out: Path) -> tuple[list[str], dict[str, str]]:
+def dress(work: Path, arm: str, repo: str, d: Path) -> tuple[list[str], dict[str, str]]:
     """What an arm adds to Claude Code: its settings in the project, kept out of git."""
     with (d / ".git/info/exclude").open("a") as f:
         f.write(".claude\n.mcp.json\nCLAUDE.md\n" if not (d / "CLAUDE.md").exists() else ".claude\n.mcp.json\n")
@@ -220,7 +249,7 @@ def dress(work: Path, arm: str, repo: str, d: Path, out: Path) -> tuple[list[str
     if arm.startswith("nightskill"):
         from nightskill import copilot
 
-        return copilot.bench_dress(work / "data" / arm / name_of(repo), d, out)
+        return copilot.bench_dress(work / "data" / arm / name_of(repo), d, MODEL)
     return [], {}
 
 
@@ -232,9 +261,12 @@ def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     d = checkout(work, task["repo"], task["commit"], work / "w" / key / name_of(task["repo"]))
-    more, extra = dress(work, arm, task["repo"], d, out)
     ask = f"{task['ask']}\n\nThat is what should change in this repository. Please do it. Do not commit."
+    more, extra = dress(work, arm, task["repo"], d)
     row = {"arm": arm, "repo": task["repo"], "task": task["commit"], "n": n, **claude(work, task["repo"], d, ask, out, more, extra)}
+    if (d.parent / "ahead.jsonl").exists():  # what the small model that goes ahead costs is counted too
+        went = [json.loads(x) for x in (d.parent / "ahead.jsonl").open()]
+        row |= {"ahead": went, "cost": row["cost"] + sum(x["usd"] for x in went), "tokens": row["tokens"] + sum(x["tokens"] for x in went)}
     (out / "diff").write_text(sh("git", "diff", d=d).stdout)
     put_tests(work, task["repo"], task["commit"], d)
     got = results(work, task["repo"], d, task["tests"])
@@ -247,7 +279,7 @@ def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs
 
 
 def load(work: Path, which: str, role: str) -> list[dict[str, Any]]:
-    return [t for t in json.loads((work / f"tasks-{which}.json").read_text()) if t["role"] == role]
+    return [t for t in json.loads((work / f"tasks-{which}.json").read_text()) if os.environ.get("BENCH_ROLE", role) in (t["role"], "all") and t["commit"] in os.environ.get("BENCH_TASKS", t["commit"])]
 
 
 def many(work: Path, arm: str, todo: list[dict[str, Any]], times: int, top: str = "runs") -> None:
@@ -298,7 +330,7 @@ def main() -> None:
         for repo in SETS[rest[0]]:
             copilot.bench_learn(w, repo, name_of(repo), rest[1] if len(rest) > 1 else "nightskill")
     elif what == "run":
-        many(w, rest[0], load(w, rest[1], "new"), int(rest[2]))
+        many(w, rest[0], load(w, rest[1], "new"), int(rest[2]), os.environ.get("BENCH_TOP", "runs"))
     elif what == "count":
         count(w, rest[0], Path(rest[1]) if len(rest) > 1 else None)
 
