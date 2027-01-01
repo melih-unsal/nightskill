@@ -2,9 +2,9 @@
 
 <h1 align="center">nightskill</h1>
 
-<h3 align="center">A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens.</h3>
+<h3 align="center">A copilot for Claude Code, Codex, Gemini CLI and Cursor. It learns from your sessions, and the next ones need fewer tokens.</h3>
 
-<p align="center">Measured on 16 real bugs: <b>39 of 48 fixes solved instead of 38, for 41% less.</b></p>
+<p align="center">Measured with Claude Code on 16 real bugs: <b>39 of 48 fixes solved instead of 38, for 41% less.</b></p>
 
 <p align="center">
   <a href="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -33,25 +33,25 @@ uv tool install "nightskill[lite]"
 nightskill copilot on
 ```
 
-Use Claude Code as always: in the terminal, in VS Code or in the Claude app. `nightskill copilot open` shows what it saved, and
-`nightskill copilot off` takes back exactly what it added. There is an
-[extension for VS Code](https://github.com/melih-unsal/nightskill/releases/latest/download/nightskill-copilot.vsix) and a page in the [desktop app](https://nightskill.web.app/docs/app/).
+Then work as always. Codex asks once whether the hook may run. `nightskill copilot open` shows what it saved, and
+`nightskill copilot off` takes back exactly what it added. There is a
+[VS Code extension](https://github.com/melih-unsal/nightskill/releases/latest/download/nightskill-copilot.vsix) and the [desktop app](https://nightskill.web.app/docs/app/).
 
 ## What it does
 
-Claude Code sends everything so far again with each step. nightskill makes that less, and the steps fewer. It learns how from your own sessions:
+An agent sends everything so far again with each step. nightskill makes that less, and the steps fewer, from your own sessions:
 
 | | |
 | --- | --- |
-| **Puts away what you never use** | The descriptions of tools go with every step, also of those that no session of yours ever used. These are no longer sent. A tool comes back by itself when you ask for something that needs it |
-| **Finds the place in the code first** | nightskill compares your request with the whole project and with earlier changes, without a model. Haiku then searches twice, each on its own. Your model begins with the code that both named, and decides itself what to change |
-| **Remembers your project** | How the tests run here, what you had to correct. Each note is proven by your sessions, and one click removes it. It also learns which words went with which place in the code, so it finds the place better the more you work on a project |
+| **Puts away what you never use** | The descriptions of tools go with every step, also of those that your sessions never used. These are no longer sent. A tool comes back by itself when you ask for something that needs it |
+| **Finds the place in the code first** | nightskill compares your request with the whole project and with earlier changes, without a model. The small model of your agent then searches twice, each on its own. Your model begins with the code that both named, and decides itself what to change |
+| **Remembers your project** | How the tests run here, what you had to correct. Each note is proven by your sessions, and one click removes it. It also learns which words went with which place in the code, so it finds the place better the more you work |
 | **Picks the cheaper cache** | How long Claude should keep what was sent, from how long your own pauses are |
 | **Makes one call of a job that comes back** | A release, one more example, a form on a website: [a script that runs without a model](https://nightskill.web.app/docs/jobs/), tried on a copy of your project first. On 48 jobs Claude Code used 18% fewer tokens with it |
 
 <details><summary>How it works, as a picture</summary><br><img src="docs/copilot-how.png" alt="In the background nightskill reads past sessions, the git history and the code. With a request, a finder and two searches by Haiku name the places. Afterwards it compares what it named with what was changed" width="100%"></details>
 
-Nothing stands between Claude Code and its model. It is settings and hooks of Claude Code, and your sessions stay on your computer.
+Nothing stands between your agent and its model. It is settings and hooks, and your sessions stay on your computer. [What works with which agent](https://nightskill.web.app/docs/copilot/#with-codex-gemini-cli-and-cursor).
 
 ## Measured
 

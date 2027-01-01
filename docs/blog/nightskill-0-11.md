@@ -1,0 +1,26 @@
+---
+description: "What is new in nightskill 0.11: the copilot also works beside Codex, Gemini CLI and Cursor, and they share what was learned about your projects."
+---
+
+# nightskill 0.11: beside Codex, Gemini CLI and Cursor too
+
+The copilot learned from Claude Code only. Now `nightskill copilot on` connects every agent that it finds on your computer:
+
+```bash
+uv tool install --upgrade "nightskill[lite]"
+nightskill copilot on
+```
+
+- **One memory for all.** What one agent found out about a project, how its tests run or what you had to correct, the next one is told when a session begins. It does not matter
+  which of them you use today.
+- **The place in the code comes with the request.** nightskill finds it without a model. In Codex GPT-6 Luna then searches twice before a larger model begins, in Gemini CLI Flash-Lite does,
+  and the code that both searches name goes along.
+- **Your sessions in one view.** Tokens and cost of Claude Code, Codex and Gemini CLI, at API prices: `nightskill copilot open`, or the page in the [desktop app](../app.md).
+  `uvx nightskill copilot check` shows it without changing anything.
+- **Off means off** for all of them.
+
+Codex asks once whether the new hook may run: type `/hooks` there and trust nightskill. Cursor gets the notes and the place, in its terminal program, but keeps no steps to learn from.
+[What works with which agent](../copilot.md#with-codex-gemini-cli-and-cursor).
+
+We tried it with the real programs: the notes and the code arrive in the request that the model gets. How much it saves was measured with Claude Code so far, where a bug fix cost
+[41% less](../copilot.md#what-came-out).
