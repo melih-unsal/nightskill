@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import concurrent.futures as futures
 import json
+import math
 import os
 import random
 import re
@@ -117,14 +118,14 @@ exec "$@"
 
 
 def checkout(work: Path, repo: str, commit: str, d: Path, tests: list[str] | None = None) -> Path:
-    """The project as it was before the commit, as one commit of its own: nothing of the fix is in its history."""
+    """The project as it was before the commit, with the history up to there and nothing that came later."""
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     src = work / "src" / name_of(repo)
-    tar = subprocess.run(["git", "archive", f"{commit}~1"], cwd=src, capture_output=True, check=True).stdout
-    subprocess.run(["tar", "-x"], cwd=d, input=tar, check=True)
-    for a in (["init", "-q", "-b", "main"], ["add", "-A", "-f"], ["-c", "user.name=dev", "-c", "user.email=dev@example.com", "commit", "-q", "-m", "The project so far"]):
+    parent = sh("git", "rev-parse", f"{commit}~1", d=src).stdout.strip()
+    for a in (["init", "-q", "-b", "main"], ["fetch", "-q", "--no-tags", "--update-shallow", f"file://{src}", parent], ["reset", "-q", "--hard", parent]):
         subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    (d / ".git/FETCH_HEAD").unlink(missing_ok=True)
     if tests:
         put_tests(work, repo, commit, d)
     return d
@@ -201,7 +202,7 @@ def tasks(work: Path, which: str) -> None:
                         (d / f).write_bytes(got.stdout)
             after = results(work, repo, d, t)
             prove = [k for k, ok in after.items() if ok and not before.get(k, False)]
-            keep = [k for k, ok in after.items() if ok and before.get(k, False)]
+            keep = [k for k, ok in after.items() if ok and before.get(k, False) and str(work) not in k]  # a test with the folder in its name is another one in each run
             if prove and len(prove) <= 60:
                 found.append({"repo": repo, "commit": c, "tests": t, "prove": prove, "keep": keep, "ask": words(src, c)})
                 print(name_of(repo), c, len(prove), "prove", len(keep), "keep", found[-1]["ask"][:90].replace("\n", " "), flush=True)
@@ -273,7 +274,7 @@ def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs
     (out / "diff").write_text(sh("git", "diff", d=d).stdout)
     put_tests(work, task["repo"], task["commit"], d)
     got = results(work, task["repo"], d, task["tests"])
-    bad = [k for k in task["prove"] + task["keep"] if not got.get(k)]
+    bad = [k for k in task["prove"] + task["keep"] if not got.get(k) and str(work) not in k]
     row |= {"ok": not bad, "bad": len(bad), "first_bad": bad[:3]}
     (out / "result.json").write_text(json.dumps(row))
     shutil.rmtree(d.parent, ignore_errors=True)
@@ -305,16 +306,34 @@ def spread(rows: list[dict[str, Any]], arm: str, base: str, of: str) -> dict[str
     return {"change": round(sum(a for a, _ in both) / sum(b for _, b in both) - 1, 3), "95 percent": [round(draws[100], 3), round(draws[3899], 3)], "tasks cheaper": f"{sum(a < b for a, b in both)} of {len(both)}"}
 
 
+def same_cache(r: dict[str, Any]) -> float:
+    """The cost of a run as if the cache were kept for five minutes on every side: then the cache time that nightskill chose saves nothing."""
+    from nightskill.copilot import price
+
+    put_in, said, again = price(MODEL) or (0, 0, 0)
+    return (r["inputTokens"] * put_in + r["outputTokens"] * said + r["cacheReadInputTokens"] * again + r["cacheCreationInputTokens"] * put_in * 1.25) / 1e6 + sum(x["usd"] for x in r.get("ahead", []))
+
+
+def typical(rows: list[dict[str, Any]], arm: str, base: str, of: str) -> float:
+    """The change of a task in the middle (geometric mean), which one very long run does not decide."""
+    by: dict[str, dict[str, list[float]]] = {}
+    for r in rows:
+        by.setdefault(r["task"], {}).setdefault(r["arm"], []).append(math.log(r[of]))
+    return round(math.exp(statistics.mean(statistics.mean(v[arm]) - statistics.mean(v[base]) for v in by.values() if arm in v and base in v)) - 1, 3)
+
+
 def count(work: Path, which: str, out: Path | None) -> None:
     mine = {t["commit"] for t in load(work, which, "new")}
-    rows = [r for f in sorted((work / "runs").glob("*/result.json")) if (r := json.loads(f.read_text()))["task"] in mine]
+    rows = [r for f in sorted((work / os.environ.get("BENCH_TOP", "runs")).glob("*/result.json")) if (r := json.loads(f.read_text()))["task"] in mine]
+    for r in rows:
+        r["cost, same cache"] = round(same_cache(r), 6)
     arms = sorted({r["arm"] for r in rows}, key=lambda a: (a != "plain", a))
     summary: dict[str, Any] = {}
     for a in arms:
         mine_rows = [r for r in rows if r["arm"] == a]
-        summary[a] = {"right": f"{sum(r['ok'] for r in mine_rows)} of {len(mine_rows)}", **{f"mean {k}": round(statistics.mean(r[k] for r in mine_rows), 5 if k == "cost" else 1) for k in ("tokens", "cost", "turns", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")}}
+        summary[a] = {"right": f"{sum(r['ok'] for r in mine_rows)} of {len(mine_rows)}", **{f"mean {k}": round(statistics.mean(r[k] for r in mine_rows), 5 if k.startswith("cost") else 1) for k in ("tokens", "cost", "cost, same cache", "turns", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")}}
         if a != "plain" and "plain" in arms:
-            summary[a] |= {"cost against plain": spread(rows, a, "plain", "cost"), "tokens against plain": spread(rows, a, "plain", "tokens")}
+            summary[a] |= {f"{k} against plain": spread(rows, a, "plain", k) | {"typical": typical(rows, a, "plain", k)} for k in ("cost", "cost, same cache", "tokens", "turns")}
     print(json.dumps(summary, indent=1))
     if out:
         out.write_text(json.dumps({"model": MODEL, "summary": summary, "tasks": [{k: t[k] for k in ("repo", "commit", "ask", "tests", "role")} for t in json.loads((work / f"tasks-{which}.json").read_text())], "runs": [{k: v for k, v in r.items() if k != "session"} for r in rows]}, indent=1) + "\n")
