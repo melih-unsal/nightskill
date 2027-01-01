@@ -401,3 +401,11 @@ def test_the_entry_is_read_and_not_its_menu() -> None:
     t = tool("app_show_lines", [dict(op="click", role="menu", name="View"), dict(op="click", role="check menu item", name="Lines"),
                                 dict(op="read", source="state", role="menu", name="View")], expect_equals="checked", expect_contains=None)
     assert M.correct(t, "got 'unchecked', the same as before it acted") and (t.steps[-1].role, t.steps[-1].name) == ("check menu item", "Lines")
+
+
+def test_a_command_of_a_menu_has_no_mark() -> None:
+    t = tool("app_statistics", [dict(op="click", role="menu", name="Tools"), dict(op="click", role="menu item", name="Map statistics"), dict(op="read", source="window")])
+    assert M.correct(t, SAME) and (t.steps[-1].source, t.tests[0].expect_equals) == ("state", "checked")
+    why = "got 'unchecked', the same as before it acted"
+    assert M.correct(t, why) and (t.steps[-1].source, t.tests[0].expect_equals, t.tests[0].drawn) == ("texts", None, True)
+    assert not M.read_the_mark(t, SAME)  # not back and forth
