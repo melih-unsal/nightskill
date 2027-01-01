@@ -42,6 +42,8 @@ gives the steps of those sessions to the model of your key, or, without one, to 
 key are left out. It is off until you turn it on.
 While it is on and you work with Sonnet, Opus or Fable, Haiku looks into a request first. It gets your request and reads files of the project, through your own Claude Code
 login, as Claude Code does itself. `nightskill copilot no-ahead` turns that off.
+To find the place for a request, it also reads the code and the git history of the project, and remembers what you asked there before. That memory is a file on your computer
+and is not sent anywhere. `nightskill copilot check` reads your sessions on your computer too, and says "hi" to Haiku twice to see how much is sent with a step.
 
 When you match two lists, such as payments and open invoices, both files are read on your computer. Nothing of them is sent, with or without a key.
 
@@ -120,6 +122,8 @@ ve o sayfanın yazısını aynı sağlayıcıya sorabilir. Bunu yalnızca söyle
 adımlarını anahtarının modeline, anahtar yoksa kendi Claude Code girişinle Claude'a verir. Şifre ya da anahtar içerir gibi görünen satırlar dışarıda bırakılır. Sen açmadan çalışmaz.
 Açıkken Sonnet, Opus ya da Fable ile çalışıyorsan isteğine önce Haiku bakar. İsteğini alır ve projenin dosyalarını okur; bunu Claude Code gibi kendi girişinle yapar.
 `nightskill copilot no-ahead` bunu kapatır.
+İstediğin işin yerini bulmak için projenin kodunu ve git geçmişini de okur ve orada daha önce ne istediğini hatırlar. Bu hafıza bilgisayarında bir dosyadır, hiçbir yere
+gönderilmez. `nightskill copilot check` de oturumlarını bilgisayarında okur; her adımda ne kadar gönderildiğini görmek için Haiku'ya iki kez "hi" der.
 
 **Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
 (açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu; kayıt yeniden açıldıysa karşılaştırılan alanların adları, değerleri değil) ve
