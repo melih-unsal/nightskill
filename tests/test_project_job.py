@@ -263,6 +263,26 @@ def test_a_branch_that_the_agent_made_is_part_of_the_job(project):
     assert P.wrong(written(made), w, ch) == ""
 
 
+def test_a_script_has_to_work_on_top_of_what_the_agent_did(project):
+    """A release script that knows only the form of the heading from before would stop at the next release."""
+    (project / "news.txt").write_text("1.2.0\nold news\n")
+    old_release(project, "1.2.0")
+    (project / "news.txt").write_text("1.3.0 (new)\n1.2.0\nold news\n")
+    release(project, "1.3.0")
+    made = GOOD.replace("    open(\"version.txt\", \"w\")", """    news = open("news.txt").read()
+    if not re.match(HEAD, news):
+        sys.exit("news.txt does not begin with a version")
+    open("news.txt", "w").write(i["version"] + " (new)\\n" + news)
+    open("version.txt", "w")""")
+    w = asked(project)
+    ch = P.change(w)
+    why = P.wrong(written(made.replace("HEAD", r'r"[\d.]+\n"')), w, ch)
+    assert "on top of this change" in why and "does not begin with a version" in why
+    assert P.wrong(written(made.replace("HEAD", r'r"[\d.]+( \(new\))?\n"')), w, ch) == ""
+    silent = made.replace("HEAD", '""').replace('i["version"] + " (new)', '("x" if "(new" in news else i["version"]) + " (new)')
+    assert "news.txt has no line '2.0.0 (new)'" in P.wrong(written(silent), w, ch)
+
+
 def test_a_branch_that_you_changed_to_just_before_is_not_part_of_the_job(project):
     old_release(project, "1.2.0")
     sh(project, "checkout", "-qb", "work")
