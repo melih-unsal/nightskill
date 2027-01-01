@@ -56,7 +56,7 @@ const sampleSaved = (): Saved => {
   const sessions = [...Array(11)].map((_, k) => ({ id: String(k), at: Date.now() / 1000 - k * 86_400 * 0.9 - 3600, project: k % 3 ? 'shop' : 'api', asked: l[k % 4], requests: 9 + k * 7 % 13, tokens: 210_000 + k * 97_000 % 410_000, not_sent: (9 + k * 7 % 13) * 10_900, usd: 0.05 }));
   const sum = (k: 'tokens' | 'not_sent' | 'usd') => sessions.reduce((a, s) => a + s[k], 0);
   return { on: true, there: true, before: 23_600, after: 12_700, away: { tools: ['Agent', 'Workflow', 'Monitor', 'NotebookEdit'], skills: ['loop', 'schedule'] }, waiting: 0, not_sent: sum('not_sent'), usd_not_sent: sum('not_sent') * 0.1 / 1e6, tokens: sum('tokens'), usd: sum('usd'), learning_usd: 0.004, ahead: { on: true, times: 9, usd: 0.027, seconds: 11 }, sessions,
-    projects: [{ path: '/shop', name: 'shop', sessions: 7, notes: tr() ? ['Testler: `npm test -- --run`. Tarayıcı testleri burada çalışmaz.', 'Fiyat değişince src/price.ts ile docs/prices.md birlikte değişir.'] : ['Tests: `npm test -- --run`. The browser tests do not work here.', 'When a price changes, src/price.ts and docs/prices.md change together.'] }] };
+    projects: [{ path: '/shop', name: 'shop', sessions: 7, remembers: 412, notes: tr() ? ['Testler: `npm test -- --run`. Tarayıcı testleri burada çalışmaz.', 'Fiyat değişince src/price.ts ile docs/prices.md birlikte değişir.'] : ['Tests: `npm test -- --run`. The browser tests do not work here.', 'When a price changes, src/price.ts and docs/prices.md change together.'] }] };
 };
 
 export function demoBridge(speed = 1): Bridge {

@@ -37,6 +37,7 @@ describe('the copilot of Claude Code', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Wrong, remove it' })[0]);
     await waitFor(() => expect(screen.queryByText(/npm test -- --run/)).toBeNull());
     screen.getByText(/change together/);
+    screen.getByText(/remembers 412 earlier changes/);
     fireEvent.click(screen.getByRole('switch', { name: /Work beside/ }));
     await waitFor(() => expect(screen.queryByText(/tokens were not sent/)).toBeNull());
     expect(screen.queryByText('Haiku looks first')).toBeNull();

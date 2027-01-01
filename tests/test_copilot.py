@@ -423,3 +423,12 @@ def test_your_own_number_comes_from_the_sessions_alone(tmp_path):
     assert got["sessions"] == 1 and got["requests"] == len(s.calls) and got["searching"] == 0.5 and "Workflow" in got["tools"]
     assert got["tool_tokens"] == 12_000 * len(s.calls) and got["could"] == got["tool_usd"] + got["cache_usd"]
     assert C.check([], None)["usd"] == 0
+
+
+def test_the_page_says_how_many_earlier_changes_are_remembered(tmp_path, monkeypatch):
+    monkeypatch.setenv("NIGHTSKILL_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    root = tmp_path / "shop"
+    F.keep_asked(str(root), str(C.folder()), [("Round the price up", ["price.py"]), ("Say hi", [])])
+    C._save({"on": True, "projects": {str(root): {"notes": [], "sessions": ["a", "b"]}}})
+    assert [(p["name"], p["remembers"]) for p in C.status()["projects"]] == [("shop", 1)]
