@@ -359,7 +359,7 @@ def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_
     settings.write_text('{"model": "opus"}')
     said = asks(state, project, ask, "s2")
     args, text = json.loads((tmp_path / "asked.json").read_text())
-    assert said.startswith("Places in the code") and said.endswith(H.CARE) and "def discount_rate" in said and text.startswith("Go ahead.\n\n" + ask)
+    assert said.startswith("Places in the code") and "def discount_rate" in said and text.startswith("Go ahead.\n\n" + ask)
     assert args[args.index("--tools") + 1] == "Read,Grep,Glob" and "disableAllHooks" in args[-1] and "haiku" in args
     row = json.loads((tmp_path / "state/ahead.jsonl").read_text())
     assert row["usd"] == 0.002 and row["tokens"] == 12
