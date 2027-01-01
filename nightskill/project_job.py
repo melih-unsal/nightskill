@@ -28,6 +28,7 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, Field, field_validator
 
+COMPUTED = 40  # characters of a number, a code or a date that follows from the inputs
 WORDED = 300  # characters of a text that the agent words anew each time
 RESULT = 700  # characters of the start and of the end of what a command said
 TRIES = 4
@@ -43,6 +44,7 @@ AWAY_WORD = re.compile(r"^(push|publish|deploy|upload|login|send-email|remote|fe
 INSTALLS = re.compile(r"^(install|i|ci|add|sync|update|upgrade)$")
 OS_CALLS = {"system", "popen", "fork", "forkpty", "kill", "killpg", "chmod", "chown", "link", "symlink", "putenv", "startfile"}
 NOW = re.compile(r"\b\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d)?(\.\d+)?(Z|[+-]\d\d:?\d\d)?")  # a time of day is never the same again
+LINE = re.compile(r"([-=~^*#+])\1{2,}")  # under a heading
 HASH = re.compile(r"\b[0-9a-f]{32,128}\b|\bsha\d{3}-[\w+/=]{40,}")  # made from a file, so it is another one when the file is
 SIGNED = re.compile(r"(?im)^\W*(co-authored-by|claude-session|generated (with|by)\b).*$")
 
@@ -554,6 +556,8 @@ def differs(ch: Change, d: Path, old: dict[str, str], new: dict[str, str]) -> st
             lines = difflib.unified_diff(should, y, "as the agent does it", "as the script does it", lineterm="", n=0)
             return f"{n} is not the same:\n" + "\n".join(list(lines)[:30])
         for k, (one, two) in enumerate(zip(should, y)):
+            if k and len(x) == len(y) and LINE.fullmatch(x[k]) and len(x[k]) == len(x[k - 1]) and two == x[k][0] * len(y[k - 1]):
+                continue  # the line under a heading is as long as the heading
             by_chance = len(x) == len(y) and two == x[k] and k not in must  # a line far from the change may hold the old value
             if _still(two, old != new) != _still(one, old != new) and not by_chance:
                 return f"{n}, line {k + 1}: the script wrote {two[:300]!r}, and with these inputs the agent's way gives {one[:300]!r}"
@@ -572,11 +576,17 @@ class Input(BaseModel):
     worded: bool = Field(False, description="not in the request: the agent worded it for this one, and it would be untrue of another")
 
 
+class Computed(BaseModel):
+    value: str = Field(description="what the agent wrote this time, to the letter: 0x010203 for the version 1.2.3")
+    other: str = Field(description="what has to be there with the `other` values of the inputs")
+
+
 class Written(BaseModel):
     again: bool = Field(description="the same kind of job can be done next time without thinking, with other values")
     name: str = Field("", description="a short command name with dashes: add-example")
     description: str = ""
     inputs: list[Input] = []
+    computed: list[Computed] = Field([], description="numbers, codes and dates that the script computes from the inputs, in another form than theirs")
     script: str = ""
 
     @field_validator("script")
@@ -610,6 +620,11 @@ def wrong(w: Written, work: Work, ch: Change) -> str:
             bad.append(f"the other value of {i.name} has to differ from this time's")
         if len(i.value) > 3 and i.value in w.script:
             bad.append(f"the script has this time's value of {i.name} written in it: {i.value!r}. Build it from the input, also in comments and messages")
+    for c in w.computed:
+        if not c.value or c.value == c.other or len(c.value) > COMPUTED or not re.search(r"\d", c.value) or not any(c.value in v for v in made):
+            bad.append(f"{c.value!r} is no computed value: that is a number, a code or a date of at most {COMPUTED} characters that the agent wrote, and another one with other inputs")
+        elif c.value in w.script:
+            bad.append(f"the script has the computed value {c.value!r} written in it. Compute it from the input")
     if why := unsafe(w.script, work.commands()):
         bad.append(f"this may not be in the script: {why}")
     if bad:
@@ -621,8 +636,10 @@ def wrong(w: Written, work: Work, ch: Change) -> str:
             said = json.dumps(values, ensure_ascii=False)
             if ran.returncode:
                 return f"with {what} {said} it ended with {ran.returncode}: {_said(ran)}"
-            if why := differs(ch, d, old, values):
-                place = ". If the values decide the place, choose `other` values that go to the same place" if values is new else ""
+            forms = [{f"computed {n}": c.value for n, c in enumerate(w.computed)}, {f"computed {n}": c.other if values is new else c.value for n, c in enumerate(w.computed)}]
+            if why := differs(ch, d, old | forms[0], values | forms[1]):
+                place = (". If the values decide the place, choose `other` values that go to the same place. What the script computes from the inputs in another "
+                         "form (a code, a date) belongs in `computed`") if values is new else ""
                 return f"with {what} {said}: {why}{place}"
         finally:
             drop(d)
