@@ -254,3 +254,9 @@ async def test_learning_writes_the_notes_of_a_project_and_stops_at_its_budget(ho
     C._save(C.state() | {"spent": [[time.time(), 0.3]]})
     await C.update(Reader(), said.append)
     assert "spent" in said[-1] and len(C.state()["projects"][str(p.resolve())]["sessions"]) == 2
+
+
+def test_lines_with_a_key_are_not_given_to_the_model(tmp_path):
+    session(tmp_path, "k", [("Bash", {"command": "cat .env"}, "NAME=shop\nAPI_KEY=abc123\nPORT=1", False), ("Bash", {"command": "curl -H 'Authorization: Bearer abcdefgh123' x"}, "ok", False)])
+    text = C.digest([C.read(next(tmp_path.glob("*.jsonl")))])
+    assert "PORT=1" in text and "abc123" not in text and "abcdefgh123" not in text and "left out" in text

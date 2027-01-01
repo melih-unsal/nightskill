@@ -10,6 +10,15 @@ description: >-
 Everything in one place, with a real run for each part. In a hurry? The [README](https://github.com/melih-unsal/nightskill) has the
 short version, and the [quick start](getting-started.md) gets you going.
 
+## A copilot for Claude Code
+
+```bash
+nightskill copilot on
+```
+
+nightskill learns from your sessions in the background, and the next ones need fewer tokens. `nightskill copilot open` shows how many were not sent.
+[What it does, and how it was measured](copilot.md).
+
 ## One command, no model
 
 **Your AI does the job once. After that, it's one command, no model, $0.** This is the command line tool that the app is built on.

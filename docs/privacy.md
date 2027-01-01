@@ -5,7 +5,7 @@ description: "What the nightskill app keeps on your computer, what an account ho
 
 # Privacy
 
-This page is about the nightskill app, its web app and the command line. It was last changed on December 30, 2026. [Turkish version below](#turkce)
+This page is about the nightskill app, its web app and the command line. It was last changed on January 1, 2027. [Turkish version below](#turkce)
 
 ## On your computer, and nowhere else
 
@@ -36,6 +36,10 @@ assistant such as Claude or Cursor teaches a flow, it sees the pages it works on
 
 When you choose a table and the app cannot tell which column belongs to a field, it asks that provider, if you saved a key. It sends the name of the flow, the names
 of the open fields and of the columns that are left, and what kind of value they hold, such as "date". No row of the table is sent. Without a key nothing is asked.
+
+When you turn on the [copilot for Claude Code](copilot.md), nightskill reads the sessions that Claude Code keeps on your computer. To write its notes on a project, it
+gives the steps of those sessions to the model of your key, or, without one, to Claude through your own Claude Code login. Lines that look like they hold a password or a
+key are left out. It is off until you turn it on.
 
 When you match two lists, such as payments and open invoices, both files are read on your computer. Nothing of them is sent, with or without a key.
 
@@ -109,6 +113,9 @@ Asistanın öğretirse o da çalıştığı sayfaları görür. Göstererek öğ
 alana ait olduğunu anlayamazsa ve kayıtlı bir anahtarın varsa o sağlayıcıya sorar: akışın adını, açık kalan alanların ve sütunların adlarını ve içlerindeki değerin türünü
 ("tarih" gibi) gönderir. Tablonun hiçbir satırı gönderilmez. Bir akış cevabı sayfada bulamazsa ve kayıtlı bir anahtarın varsa akışın ne yaptığını, o çalıştırmada yazdıklarını
 ve o sayfanın yazısını aynı sağlayıcıya sorabilir. Bunu yalnızca söyleyerek yaptırdığın akışlarda kendisi yapar, diğerlerinde düğmeye basman gerekir. Anahtar yoksa hiçbir şey sorulmaz.
+
+**Claude Code için [copilot](copilot.md)'u açarsan:** nightskill, Claude Code'un bilgisayarında tuttuğu oturumları okur. Proje notlarını yazmak için bu oturumların
+adımlarını anahtarının modeline, anahtar yoksa kendi Claude Code girişinle Claude'a verir. Şifre ya da anahtar içerir gibi görünen satırlar dışarıda bırakılır. Sen açmadan çalışmaz.
 
 **Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
 (açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu; kayıt yeniden açıldıysa karşılaştırılan alanların adları, değerleri değil) ve

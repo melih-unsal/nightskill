@@ -1,11 +1,12 @@
 # nightskill
 
-> Your AI agent works a job out once. After that, it is one call. nightskill watches what Claude Code does and makes tested code of the jobs that come back, on websites and in git projects. It also explores a web or desktop app through its screen and writes tested tools for it: an MCP server, Agent Skills, or a command that runs without a model. Apache 2.0, Python.
+> A copilot for Claude Code. It learns from your sessions: it puts away tools that no session used, remembers what sessions found out about a project, makes one call of jobs that come back, and shows how many tokens were not sent. It also explores a web or desktop app through its screen and writes tested tools for it: an MCP server, Agent Skills, or a command that runs without a model. Apache 2.0, Python.
 
 Install: `pip install "nightskill[lite]"`. Source: https://github.com/melih-unsal/nightskill
 
 ## Documentation
 
+- [The copilot for Claude Code](https://nightskill.web.app/docs/copilot/): nightskill works beside Claude Code, learns from its sessions and makes the next ones cheaper. What it changes, what it counts, and how it was measured.
 - [Quick start](https://nightskill.web.app/docs/getting-started/): Install nightskill with docker compose, pick an app in plain words and start your first learning run.
 - [Real runs with their numbers](https://nightskill.web.app/docs/examples/): Real nightskill runs on an admin panel with no API, LibreOffice Writer and Calc, Mousepad, regex101.com, Galculator and a todo web app, with their cost, verified tools and full outputs.
 - [How it works](https://nightskill.web.app/docs/how-it-works/): How nightskill plans, explores, stays safe and picks the app: the orchestrator, the LangGraph explorers, the todo list and the app finder.

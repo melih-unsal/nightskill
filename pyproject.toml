@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "nightskill"
 version = "0.9.52"
-description = "Your AI agent works a job out once. After that, it is one call."
+description = "A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens."
 readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"
 license-files = ["LICENSE"]

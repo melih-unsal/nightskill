@@ -160,12 +160,14 @@ def digest(sessions: list[Session], chars: int = 60_000) -> str:
     """The steps of these sessions, short: what was run, and how it went."""
     each, out = chars // max(1, len(sessions)), []
     for n, s in enumerate(sessions, 1):
-        rows = [f"SESSION {n}\nasked: {s.asked[:400]}"]
+        asked = "(left out)" if SECRET.search(s.asked[:400]) else s.asked[:400]
+        rows = [f"SESSION {n}\nasked: {asked}"]
         for name, given, said, bad in s.steps:
             root = s.cwd.rstrip("/") + "/"
             what = str(given.get("command") or " ".join(str(given.get(k, "")) for k in ("file_path", "pattern", "path")).strip()).replace(root, "")
             keep = 500 if bad or re.search(r"rror|not found|No module|FAILED|usage:", said[-1500:]) else 120
-            rows.append(f"{name}{' FAILED' if bad else ''}: {what[:400]}\n  -> {said.strip()[-keep:].replace(root, '')}")
+            row = f"{name}{' FAILED' if bad else ''}: {what[:400]}\n  -> {said.strip()[-keep:].replace(root, '')}"
+            rows.append("\n".join("(left out: a password or a key)" if SECRET.search(x) else x for x in row.split("\n")))
         out.append("\n".join(rows)[:each])
     return "\n\n".join(out)
 

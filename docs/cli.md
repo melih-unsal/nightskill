@@ -36,6 +36,10 @@ nightskill diff APP [--back N]                   what changed in the tools since
 nightskill run TOOL [NAME=VALUE ...]             run a learned tool once, without a model
 nightskill run TOOL --fresh                      the same, with the desktop app opened anew first
 nightskill run TOOL --from FILE                  once for each row of a CSV or Excel table (see Tables)
+nightskill copilot on | off                      works beside Claude Code and makes the next sessions need fewer tokens (see A copilot for Claude Code)
+nightskill copilot [--json]                      what it put away, what it learned and what was not sent; copilot open: the same as a page
+nightskill copilot now                           look at the sessions now, not in the background
+nightskill copilot forget --project P --note N   take a note away for good
 nightskill watch --connect claude                once: what Claude does in a browser or a git project becomes a command by itself (see One command, no model)
 nightskill job save NAME [--input N=VALUE]       what your agent just did, as one command (see One command, no model)
 nightskill run NAME [N=VALUE ...]                that job again, without a model; --show-browser: see it work
