@@ -131,6 +131,10 @@ def prepare(work: Path, repo: str) -> Path:
     if not venv.exists():
         subprocess.run(["uv", "venv", "-q", "--seed", "--python", "3.12" if repo in LAST else "3", str(venv)], check=True)
         subprocess.run(["uv", "pip", "install", "-q", "--python", str(venv / "bin/python"), str(src), *code_of(repo)[1]], check=True)
+    for site in venv.glob("lib/python*/site-packages"):  # the project itself runs from the checkout. What was installed has the fixes in it
+        for f in (src / code_of(repo)[0]).glob("*/**/*.py"):
+            if "version" not in f.name:
+                (site / f.relative_to(src / code_of(repo)[0])).unlink(missing_ok=True)
     return src
 
 
