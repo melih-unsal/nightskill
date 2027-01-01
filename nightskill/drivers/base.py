@@ -148,6 +148,9 @@ def parse_short(line: str) -> tuple[str, str, str]:
     return " ".join(role_words), name, rest
 
 
+SILENT = "The app cannot be read"  # said of an app without accessibility (agents/orchestrator.check_readable)
+
+
 class Element(BaseModel):
     id: str  # short id valid for one snapshot, e.g. "e12" (accessibility) or "v3" (vision)
     role: str

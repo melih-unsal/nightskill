@@ -37,6 +37,7 @@ from nightskill.drivers.base import (
     Snapshot,
     UIDriver,
     DRAW_MODES,
+    SILENT,
     drag_points,
     draw_strokes,
     name_apart,
@@ -635,7 +636,20 @@ class LinuxAtspiDriver(UIDriver):
                     + (f": {' / '.join(tail)}" if tail else "")
                 )
             time.sleep(0.3)
-        raise RuntimeError(f"App '{self.app.get('name')}' did not appear on the accessibility bus")
+        silent = self._silent_window()
+        raise RuntimeError(f"App '{self.app.get('name')}' did not appear on the accessibility bus" + (
+            f". {SILENT}: its window {silent!r} is open and tells nothing about its buttons and fields" if silent else ""))
+
+    def _silent_window(self) -> str:
+        """The title of a window the app opened though it is not on the accessibility bus: an app made with an old X toolkit, or
+        a game that draws all of it itself."""
+        with contextlib.suppress(Exception):
+            for wid in xdotool("search", "--onlyvisible", "--name", ".").split():
+                kind = _run(["xprop", "-id", wid, "WM_CLASS"]).stdout
+                words = {str(self.app.get(k) or "").lower() for k in ("process", "wm_class", "name")} - {""}
+                if any(w in kind.lower() for w in words):
+                    return xdotool("getwindowname", wid).strip() or str(self.app.get("name"))
+        return ""
 
     def _answer_startup_question(self, wait: float = STARTUP_QUESTION_S) -> None:
         """Escape, the answer that changes nothing, to a question the app asks as it opens, in front of its main
@@ -930,10 +944,20 @@ class LinuxAtspiDriver(UIDriver):
             try:
                 if self._windows_now(frames := self._frames()) != self.__dict__.get("_windows_seen"):
                     screen.wait(answers=self._answers)  # what the new window shows
+                    self._show_path_box(frames)
                     return
             except Exception:  # noqa: BLE001 - a window closed while it was asked
                 pass
             time.sleep(0.03)
+
+    def _show_path_box(self, frames: list[Any]) -> None:
+        """GTK 3 opens "Open file" without the box a path is typed into, and no setting changes that: only Ctrl+L brings it. No tool
+        that opens a file or puts a picture in could be learned. A dialog that saves has a box for the name already."""
+        for frame in frames:
+            if _role(frame) == FILE_CHOOSER and _active(frame) and toolkit_name(frame).lower().startswith("gtk") and not _has_text_box(frame):
+                xdotool("key", "--clearmodifiers", "ctrl+l")
+                self._screen().wait(answers=self._answers)
+                return
 
     def _rest(self) -> None:
         """Before rows or the whole screen are read: until the last action's changes are over (see still.REST_S)."""
@@ -944,20 +968,10 @@ class LinuxAtspiDriver(UIDriver):
         """Comes back when the app's own loop is free again: the toolkits answer the bus from the loop that also
         handles a click."""
         try:
-                    self._show_path_box(frames)
             for frame in self._frames():
                 frame.getState()
         except Exception:  # noqa: BLE001 - the window closed: an answer too
             pass
-
-    def _show_path_box(self, frames: list[Any]) -> None:
-        """GTK 3 opens "Open file" without the box a path is typed into, and no setting changes that: only Ctrl+L brings it. No tool
-        that opens a file or puts a picture in could be learned. A dialog that saves has a box for the name already."""
-        for frame in frames:
-            if _role(frame) == FILE_CHOOSER and _active(frame) and toolkit_name(frame).lower().startswith("gtk") and not _has_text_box(frame):
-                xdotool("key", "--clearmodifiers", "ctrl+l")
-                self._screen().wait(answers=self._answers)
-                return
 
     @staticmethod
     def _windows_now(frames: list[Any]) -> list[tuple]:
@@ -2241,6 +2255,8 @@ class LinuxAtspiDriver(UIDriver):
         return await self._call(take_screenshot_png)
 
 
+FILE_CHOOSER = "file chooser"  # the role of GTK's window to choose a file or a folder
+PATH_BOX = "Location"  # its box for a path, as GTK 2 calls it
 DOCUMENT_ROLE = "document text"
 SLIDE_ROLE = "document presentation"
 SUGGESTS_NOTHING_S = 0.4  # how long a list of suggestions that has none is shown before it closes: 0.3 s in GTK's file dialog
@@ -2255,8 +2271,6 @@ SCROLL_TURNS = 14  # of the wheel, three notches each, one way
 
 def _check_group(path: str, menu_paths: set[str]) -> tuple[int, str]:
     """The window (its index) and the innermost open menu an element is in ("" for none), from its path."""
-FILE_CHOOSER = "file chooser"  # the role of GTK's window to choose a file or a folder
-PATH_BOX = "Location"  # its box for a path, as GTK 2 calls it
     parts = path.split(".")
     for i in range(len(parts) - 1, 0, -1):
         prefix = ".".join(parts[:i])
@@ -2719,20 +2733,6 @@ def _role(acc: Any) -> str:
         return ""
 
 
-def _parent_role(acc: Any) -> str:
-    try:
-        return _role(acc.parent) if acc.parent is not None else ""
-    except Exception:  # noqa: BLE001
-        return ""
-
-
-def _number_boxes(elements: list[Element]) -> None:
-    """The second box of a slide with the same name gets a number: a slide with two columns has two boxes called
-    PresentationOutliner, and only one of them could be written to."""
-    seen: dict[str, int] = {}
-    for e in elements:
-        if e.attrs.get("box") == "slide":
-            seen[e.name] = seen.get(e.name, 0) + 1
 def _has_text_box(frame: Any, most: int = 400) -> bool:
     """Whether a window shows a field to type into. True when it cannot be told."""
     import pyatspi
@@ -2754,6 +2754,20 @@ def _has_text_box(frame: Any, most: int = 400) -> bool:
     return False
 
 
+def _parent_role(acc: Any) -> str:
+    try:
+        return _role(acc.parent) if acc.parent is not None else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _number_boxes(elements: list[Element]) -> None:
+    """The second box of a slide with the same name gets a number: a slide with two columns has two boxes called
+    PresentationOutliner, and only one of them could be written to."""
+    seen: dict[str, int] = {}
+    for e in elements:
+        if e.attrs.get("box") == "slide":
+            seen[e.name] = seen.get(e.name, 0) + 1
             if seen[e.name] > 1:
                 e.name = f"{e.name} {seen[e.name]}"
 

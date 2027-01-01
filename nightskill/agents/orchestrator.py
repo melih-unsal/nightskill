@@ -1053,6 +1053,25 @@ def app_error_message(app_spec: dict[str, Any], note: str) -> str:
 REACH_RETRY_S = 3.0
 
 
+async def check_readable(run_id: str, app_spec: dict[str, Any]) -> None:
+    """Before anything is read or planned: opens a desktop app once. One whose window tells nothing about its controls (an old X
+    toolkit, a game) cannot be learned, and a run found that out after 19 minutes. Any other failure is left to the groups."""
+    from nightskill.drivers.base import SILENT
+
+    try:
+        async with get_pool().acquire(run_id=run_id, agent_id="reach", platform=app_platform(app_spec)) as (_, driver):
+            await driver.launch(app_spec)
+    except control.StopRequested:
+        raise
+    except Exception as exc:  # noqa: BLE001 - it may start the next time
+        if SILENT in error_text(exc):
+            raise AppUnreachable(f"nightskill cannot learn {app_spec['name']}: it opens, and its window tells nothing about its buttons "
+                                 "and fields. nightskill reads an app through the accessibility interface of the system, and this "
+                                 "one does not use it (apps made with an old X toolkit, most games). Nothing was planned or "
+                                 "explored.") from exc
+        log.warning("first_launch_failed", run_id=run_id, error=error_text(exc)[:300])
+
+
 async def check_reachable(run_id: str, app_spec: dict[str, Any]) -> None:
     """Before planning: open a web app once and stop the run when its address cannot load for good (the host does
     not resolve, nothing listens there). Every group would fail the same way after the plan was paid for. A slow or
@@ -1060,6 +1079,7 @@ async def check_reachable(run_id: str, app_spec: dict[str, Any]) -> None:
     from nightskill.drivers.page_access import permanent_network_error
 
     if app_spec.get("kind") != "web":
+        await check_readable(run_id, app_spec)
         return
     async with get_pool().acquire(run_id=run_id, agent_id="reach", platform=app_platform(app_spec)) as (slot, driver):
         if not hasattr(driver, "page_status"):
