@@ -1010,3 +1010,39 @@ def test_a_field_that_is_open_in_a_cell_shows_in_the_picture(monkeypatch) -> Non
     assert not atspi._field_in_cell((100, 0, 100, 20))
     ImageDraw.Draw(row).rectangle([122, 0, 199, 19], fill=(255, 255, 255))
     assert atspi._field_in_cell((100, 0, 100, 20)) and not atspi._field_in_cell((260, 0, 60, 20))
+
+
+def test_a_window_to_open_a_file_gets_its_box_for_the_path(monkeypatch) -> None:
+    """GTK 3 hides it until Ctrl+L is pressed. A window that saves has a box for the name, and is left alone."""
+    import sys
+    import types
+
+    from nightskill.drivers import atspi
+
+    monkeypatch.setitem(sys.modules, "pyatspi", types.SimpleNamespace(STATE_SHOWING="showing", STATE_ACTIVE="active"))
+
+    class Acc:
+        def __init__(self, role: str, *children: "Acc", kit: str = "gtk") -> None:
+            self.role, self.children, self.kit, self.childCount = role, children, kit, len(children)
+
+        def getRoleName(self) -> str:  # noqa: N802
+            return self.role
+
+        def getChildAtIndex(self, i: int) -> "Acc":  # noqa: N802
+            return self.children[i]
+
+        def getState(self):  # noqa: ANN202, N802
+            return types.SimpleNamespace(contains=lambda s: True)
+
+        def getApplication(self):  # noqa: ANN202, N802
+            return types.SimpleNamespace(get_toolkit_name=lambda: self.kit)
+
+    pressed: list[tuple] = []
+    d = atspi.LinuxAtspiDriver()
+    monkeypatch.setattr(atspi, "xdotool", lambda *a: pressed.append(a))
+    monkeypatch.setattr(d, "_screen", lambda: types.SimpleNamespace(wait=lambda **k: None))
+    d._show_path_box([Acc("frame"), Acc("file chooser", Acc("filler", Acc("text")))])
+    d._show_path_box([Acc("file chooser", Acc("push button"), kit="Qt"), Acc("dialog", Acc("push button"))])
+    assert pressed == []
+    d._show_path_box([Acc("frame"), Acc("file chooser", Acc("filler", Acc("push button")))])
+    assert pressed == [("key", "--clearmodifiers", "ctrl+l")]

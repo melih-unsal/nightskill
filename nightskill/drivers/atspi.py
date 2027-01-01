@@ -928,7 +928,7 @@ class LinuxAtspiDriver(UIDriver):
         screen = self._screen()
         while screen.left() > 0:
             try:
-                if self._windows_now(self._frames()) != self.__dict__.get("_windows_seen"):
+                if self._windows_now(frames := self._frames()) != self.__dict__.get("_windows_seen"):
                     screen.wait(answers=self._answers)  # what the new window shows
                     return
             except Exception:  # noqa: BLE001 - a window closed while it was asked
@@ -944,10 +944,20 @@ class LinuxAtspiDriver(UIDriver):
         """Comes back when the app's own loop is free again: the toolkits answer the bus from the loop that also
         handles a click."""
         try:
+                    self._show_path_box(frames)
             for frame in self._frames():
                 frame.getState()
         except Exception:  # noqa: BLE001 - the window closed: an answer too
             pass
+
+    def _show_path_box(self, frames: list[Any]) -> None:
+        """GTK 3 opens "Open file" without the box a path is typed into, and no setting changes that: only Ctrl+L brings it. No tool
+        that opens a file or puts a picture in could be learned. A dialog that saves has a box for the name already."""
+        for frame in frames:
+            if _role(frame) == FILE_CHOOSER and _active(frame) and toolkit_name(frame).lower().startswith("gtk") and not _has_text_box(frame):
+                xdotool("key", "--clearmodifiers", "ctrl+l")
+                self._screen().wait(answers=self._answers)
+                return
 
     @staticmethod
     def _windows_now(frames: list[Any]) -> list[tuple]:
@@ -1098,7 +1108,9 @@ class LinuxAtspiDriver(UIDriver):
                 if not name and role in ACTIONABLE_ROLES:
                     # The label drawn beside a field before a neighbour's: HomeBank's payee name was called "Payment"
                     # after the combo box next to it in the tree, and a tool that set one would have typed in the other.
-                    beside = _label_left(acc) if role in FORM_FIELD_ROLES and not java and not _label_of(acc) else ""
+                    if role == "text" and _role(frame) == FILE_CHOOSER and kit.lower().startswith("gtk") and not _label_of(acc):
+                        name = PATH_BOX  # it stands beside the list of places, and took the name of one ("Recent")
+                    beside = name or _label_left(acc) if role in FORM_FIELD_ROLES and not java and not _label_of(acc) else ""
                     name = beside or _labelled_by(acc) or _described(acc)
                     if not name and java and role in FORM_FIELD_ROLES:
                         name = _label_before(acc)
@@ -2243,6 +2255,8 @@ SCROLL_TURNS = 14  # of the wheel, three notches each, one way
 
 def _check_group(path: str, menu_paths: set[str]) -> tuple[int, str]:
     """The window (its index) and the innermost open menu an element is in ("" for none), from its path."""
+FILE_CHOOSER = "file chooser"  # the role of GTK's window to choose a file or a folder
+PATH_BOX = "Location"  # its box for a path, as GTK 2 calls it
     parts = path.split(".")
     for i in range(len(parts) - 1, 0, -1):
         prefix = ".".join(parts[:i])
@@ -2719,6 +2733,27 @@ def _number_boxes(elements: list[Element]) -> None:
     for e in elements:
         if e.attrs.get("box") == "slide":
             seen[e.name] = seen.get(e.name, 0) + 1
+def _has_text_box(frame: Any, most: int = 400) -> bool:
+    """Whether a window shows a field to type into. True when it cannot be told."""
+    import pyatspi
+
+    stack = [frame]
+    try:
+        while stack and most:
+            acc, most = stack.pop(), most - 1
+            for i in range(min(acc.childCount, 40)):
+                child = acc.getChildAtIndex(i)
+                if child is None or not child.getState().contains(pyatspi.STATE_SHOWING):
+                    continue
+                if child.getRoleName() in ("text", "entry"):
+                    return True
+                if child.getRoleName() not in ("table", "tree table", "list box"):
+                    stack.append(child)
+    except Exception:  # noqa: BLE001 - it closed
+        return True
+    return False
+
+
             if seen[e.name] > 1:
                 e.name = f"{e.name} {seen[e.name]}"
 
