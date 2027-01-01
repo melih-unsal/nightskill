@@ -78,22 +78,26 @@ LAST = {
     "Kludex/uvicorn": ("", ["pytest", "pytest-mock", "pytest-xdist", "httpx", "websockets", "wsproto", "h11", "httptools", "trustme", "cryptography", "a2wsgi", "watchfiles", "pyyaml", "python-dotenv", "typing_extensions"]),
     "psf/black": ("src", ["pytest", "parameterized", "aiohttp", "colorama", "coverage", "pytest-xdist"]),
     "conan-io/conan": ("", ["pytest", "webtest", "bottle", "parameterized", "mock", "PyJWT", "pluginbase", "docker", "setuptools"]),
-    "python-babel/babel": ("", ["pytest", "freezegun", "pytz", "tzdata", "setuptools"]),
     "simonw/datasette": ("", ["pytest", "pytest-asyncio", "pytest-xdist", "beautifulsoup4", "black", "blacken-docs", "trustme", "cogapp", "multipart"]),
     "simonw/llm": ("", ["pytest", "pytest-httpx", "pytest-asyncio", "pytest-recording", "numpy", "cogapp", "syrupy"]),
-    "tox-dev/filelock": ("src", ["pytest", "pytest-asyncio", "pytest-mock", "pytest-timeout", "virtualenv"]),
     "pypa/pipx": ("src", ["pytest", "pypiserver", "pytest-mock", "pytest-subprocess"]),
     "celery/kombu": ("", ["pytest", "pytest-freezer", "hypothesis", "Pyro4", "pytz", "pytest-sugar", "msgpack", "redis", "pyyaml", "boto3", "pycurl", "sqlalchemy"]),
     "marshmallow-code/webargs": ("src", ["pytest", "pytest-asyncio", "webtest", "webtest-aiohttp", "pytest-aiohttp", "flask", "django", "bottle", "tornado", "pyramid", "falcon", "aiohttp"]),
-    "sympy/sympy": ("", ["pytest", "hypothesis", "mpmath"]),
     "pdm-project/pdm": ("src", ["pytest", "pytest-mock", "pytest-httpx", "pytest-httpserver", "pytest-xdist", "pytest-rerunfailures"]),
     "sanic-org/sanic": ("", ["pytest", "sanic-testing", "pytest-sanic", "beautifulsoup4", "uvicorn", "pytest-benchmark", "chardet", "cryptography", "types-ujson"]),
-    "tobymao/sqlglot": ("", ["pytest", "python-dateutil", "pytz"]),
     "nedbat/coveragepy": ("", ["pytest", "flaky", "hypothesis", "pytest-xdist"]),
     "jazzband/pip-tools": ("", ["pytest", "pytest-rerunfailures", "pytest-xdist", "flit_core", "poetry_core", "tomli-w", "setuptools", "wheel", "build"]),
     "pypa/twine": ("", ["pytest", "pretend", "pytest-socket", "pytest-rerunfailures", "jaraco.envs", "munch", "portend", "pytest-services", "build", "pypiserver"]),
     "redis/redis-py": ("", ["pytest", "pytest-asyncio", "mock", "pytest-timeout", "numpy", "cachetools", "PyJWT"]),
     "falconry/falcon": ("", ["pytest", "pytest-asyncio", "pyyaml", "requests", "httpx", "uvicorn", "websockets", "msgpack", "mujson", "ujson", "jsonschema", "testtools", "aiofiles", "cbor2"]),
+    "sphinx-doc/sphinx": ("", ["pytest", "pytest-xdist", "defusedxml", "cython", "setuptools", "typing_extensions"]),
+    "Textualize/textual": ("src", ["pytest", "pytest-asyncio", "pytest-aiohttp", "pytest-textual-snapshot", "httpx"]),
+    "python-trio/trio": ("src", ["pytest", "trustme", "pyopenssl", "jedi", "astor", "async_generator"]),
+    "python-attrs/cattrs": ("src", ["pytest", "hypothesis", "immutables", "typing_extensions", "pytest-xdist", "pytest-benchmark"]),
+    "fastapi/typer": ("", ["pytest", "pytest-xdist", "pytest-sugar", "coverage", "shellingham", "rich"]),
+    "modelcontextprotocol/python-sdk": ("src", ["pytest", "pytest-xdist", "pytest-examples", "trio", "inline-snapshot", "dirty-equals", "pillow", "pytest-pretty", "logfire", "opentelemetry-sdk", "coverage"]),
+    "pre-commit/pre-commit": ("", ["pytest", "covdefaults", "coverage", "distlib", "pytest-env", "re-assert"]),
+    "pypa/cibuildwheel": ("", ["pytest", "pytest-timeout", "pytest-xdist", "filelock", "jinja2", "tomli_w", "validate-pyproject", "setuptools"]),
 }
 SETS = {"dev": DEV, "test": TEST, "held": HELD, "last": LAST}
 HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3, "last": 2}  # fixes of each project: older ones to learn from, and newer ones to measure
@@ -220,7 +224,7 @@ def tasks(work: Path, which: str) -> None:
             shutil.rmtree(work / "venv" / name_of(repo), ignore_errors=True)
             return []
         found: list[dict[str, Any]] = []
-        for c, t in candidates(src):
+        for n, (c, t) in enumerate(candidates(src)):
             d = work / f"check-{which}" / name_of(repo) / "p"
             checkout(work, repo, c, d, t)
             before = results(work, repo, d, t)
@@ -238,6 +242,11 @@ def tasks(work: Path, which: str) -> None:
                 print(name_of(repo), c, len(prove), "prove", len(keep), "keep", found[-1]["ask"][:90].replace("\n", " "), flush=True)
             if len(found) == HISTORY + NEW[which]:
                 break
+            if n >= 60 and not found:
+                break
+        if which == "last" and len(found) < HISTORY + NEW[which]:
+            print(name_of(repo), "left out, it has too few fixes that can be checked here:", len(found), flush=True)
+            return []
         for i, x in enumerate(found):
             x["role"] = "new" if i < NEW[which] else "history"
         return found
