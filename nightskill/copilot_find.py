@@ -294,21 +294,62 @@ PLACE = re.compile(r"^[-*\d. ]*`?([^\s`:]+\.\w+):(\d+)-(\d+)`?", re.M)
 BRIEF = 8800  # characters of code that go along. Claude Code puts what a hook says into a file when it has more than 10,000, and reading that is a step
 
 
-def brief(said, root):
-    """The code of the places that the small model named. What it wrote beside them is left out: it only says where to look, and the larger model decides."""
-    top, left, out = os.path.realpath(root), BRIEF, []
+def places(said, root):
+    """The places that a small model named: path, first and last line. Only what is a file of the project."""
+    top, out = os.path.realpath(root), []
     for path, a, b in PLACE.findall(said)[:8]:
         file = os.path.realpath(os.path.join(top, path))
-        if not file.startswith(top + os.sep) or not os.path.isfile(file):
-            continue
-        a, b = max(1, int(a)), int(b)
-        with open(file, encoding="utf-8", errors="replace") as f:
-            lines = f.read().split("\n")[a - 1:min(b, a + 250)]
-        text = "\n".join(f"{n}\t{line}" for n, line in enumerate(lines, a))
+        if file.startswith(top + os.sep) and os.path.isfile(file) and int(a) <= int(b):
+            out.append((path, max(1, int(a)), min(int(b), int(a) + 250)))
+    return out
+
+
+def brief(answers, root):
+    """What two searches of a small model say together. A place that both named is right about half of the time, a place that only one named one time in ten
+    (docs/copilot.md). So the first goes along with its code, and of the second only its name. What they wrote beside the places is left out: they only say where to look."""
+    found = [places(x, root) for x in answers if x]
+    sure, unsure = found[0] if len(found) == 1 else [], []
+    if len(found) > 1:
+        def near(x, y):
+            return x[0] == y[0] and x[1] <= y[2] and y[1] <= x[2]
+
+        for one, other in (found[:2], found[1::-1]):
+            for x in one:
+                if any(near(x, y) for y in sure):
+                    continue
+                (sure if any(near(x, y) for y in other) else unsure).append(x)
+    left, out, read = BRIEF, [], {}
+    for path, a, b in sure:
+        if path not in read:
+            with open(os.path.join(root, path), encoding="utf-8", errors="replace") as f:
+                read[path] = f.read()
+        text = "\n".join(f"{n}\t{line}" for n, line in enumerate(read[path].split("\n")[a - 1:b], a))
         if len(text) > left:
-            break
+            unsure.insert(0, (path, a, b))
+            continue
         out.append(f"{path}\n{text}")
         left -= len(text)
-    if not out:
-        return ""
-    return "\n\n".join(["Places in the code that probably belong to this request, found by a search beforehand (nightskill). They are as they are in the files now, so they need not be read again. There may be others.", *out])
+    names = []
+    for path, a, b in unsure:
+        if path not in read:
+            with open(os.path.join(root, path), encoding="utf-8", errors="replace") as f:
+                read[path] = f.read()
+        inside = [u[0] for u in units(path, read[path]) if u[1] <= b and a <= u[2]] if len(read[path]) < LARGE else []
+        names.append(f"- {path}:{a}-{b} {', '.join(inside[:3])}".rstrip())
+    if out:
+        out.insert(0, "Places in the code that probably belong to this request, found by a search beforehand (nightskill). They are as they are in the files now, so they need not be read again. There may be others.")
+    if names:
+        out.append("\n".join(["Less certain, so only where they are (nightskill):", *names]))
+    return "\n\n".join(out)
+
+
+def inside(found, root, folder, most=9000):
+    """What is in the files that hint() named: every function with its lines. For the second search, so that it sees what lies beside the place."""
+    known, out = index(root, folder, 0.5)[0], []
+    for path in list(dict.fromkeys(p for p, _, _ in PLACE.findall(found)))[:3]:
+        line = f"{path}: " + ", ".join(f"{u[0]} {u[1]}-{u[2]}" for u in known.get(path, (0, 0, []))[2])
+        out.append(line[:most])
+        most -= len(out[-1])
+        if most < 200:
+            break
+    return "\n".join(["What is in these files (name, lines):", *out]) if out else ""
