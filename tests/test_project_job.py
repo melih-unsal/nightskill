@@ -283,6 +283,23 @@ def test_a_script_has_to_work_on_top_of_what_the_agent_did(project):
     assert "news.txt has no line '2.0.0 (new)'" in P.wrong(written(silent), w, ch)
 
 
+async def test_what_has_to_happen_in_between_is_said_to_the_agent(project):
+    old_release(project, "1.2.0")
+    (project / "news.txt").write_text("Unreleased\n")
+    sh(project, "add", "-A")
+    sh(project, "commit", "-qm", "News")
+    (project / "news.txt").write_text("1.3.0\n")
+    release(project, "1.3.0")
+    made = GOOD.replace("    open(\"version.txt\", \"w\")", """    if open("news.txt").read() != "Unreleased\\n":
+        sys.exit("news.txt has no Unreleased")
+    open("news.txt", "w").write(i["version"] + "\\n")
+    open("version.txt", "w")""")
+    ch = P.change(asked(project))
+    assert "news.txt has no Unreleased" in P.wrong(written(made), asked(project), ch)
+    job = await P.learn(asked(project), reader(written(made, between="Open a section Unreleased in news.txt")), lambda _: None)
+    assert job.description == "Releases it. It stops when this has not been done before: Open a section Unreleased in news.txt."
+
+
 def test_a_branch_that_you_changed_to_just_before_is_not_part_of_the_job(project):
     old_release(project, "1.2.0")
     sh(project, "checkout", "-qb", "work")
