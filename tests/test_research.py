@@ -480,3 +480,26 @@ def test_the_most_common_tasks_are_learned_first() -> None:
     first = [c["title"] for c in rs.common_first(caps, "title", tasks, {"cherrytree"})]
     assert first == ["Write text into a node", "Add a node at the top level", "Decrease the toolbar icon size", "Export the preferences"]
     assert rs.common_first(caps, "title", []) == caps
+
+
+async def test_an_app_that_ends_with_an_error_is_not_planned(monkeypatch) -> None:  # noqa: ANN001
+    from contextlib import asynccontextmanager
+
+    from nightskill.agents import orchestrator as orch
+
+    starts: list[str] = []
+
+    class Driver:
+        async def launch(self, app: dict) -> None:
+            starts.append(app["name"])
+            raise RuntimeError(f"App '{app['name']}' could not be started: `{app['name']}` exited with code 1: no module gi")
+
+    class Pool:
+        @asynccontextmanager
+        async def acquire(self, **_kw):  # noqa: ANN003, ANN202
+            yield None, Driver()
+
+    monkeypatch.setattr(orch, "get_pool", Pool)
+    with pytest.raises(orch.AppUnreachable, match="no module gi"):
+        await orch.check_readable("r", {"name": "zim", "launch": "zim"})
+    assert starts == ["zim", "zim"]  # a second try: the first start of an app may fail once
