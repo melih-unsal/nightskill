@@ -62,6 +62,7 @@ Each idea was tried on past fixes whose places are known, and had to hold on pro
 | Files that often change together, in the order of the places | no change | no |
 | Showing Haiku the earlier changes that are most like the request | 1 point more, range from 1 less to 3 more | no |
 | Each project tunes the finder on its own past | 62% instead of 65% | no |
+| Stopping Claude when it does the same again | in 169 sessions with 1,340 calls Sonnet never made the same call twice, so there is nothing to stop | no |
 | The same general advice with every request, "try the cases beside it as well" | Sonnet wrote much more, and most of the saving was gone | no |
 
 
