@@ -231,12 +231,18 @@ async def test_stop(fake_world):
     assert (await R.execute_run(run["id"]))["status"] == "stopped"
 
 
-async def test_run_fails_fast_when_the_app_cannot_start(fake_world, monkeypatch):
-    # LibreOffice picked from the UI but not built into the desktop image: every group fails to launch.
-    # The run must end with that reason after one plan, not re-plan and spend budget on it.
+@pytest.mark.parametrize("good_starts", [0, 1])
+async def test_run_fails_fast_when_the_app_cannot_start(fake_world, monkeypatch, good_starts):
+    # LibreOffice picked from the UI but not built into the desktop image: the first look says so, and nothing is planned.
+    # An app that started for the first look and not again: every group fails to launch. The run must end with that reason
+    # after one plan, not re-plan and spend budget on it.
     pool, llm = fake_world
+    starts = []
 
     async def broken_launch(self, app):  # noqa: ANN001, ARG001
+        starts.append(1)
+        if len(starts) <= good_starts:
+            return None
         raise SandboxError("/launch failed (500): RuntimeError: App 'calculator' could not be started: "
                                 "`localc` exited with code 127: bash: localc: command not found")
 
@@ -252,8 +258,8 @@ async def test_run_fails_fast_when_the_app_cannot_start(fake_world, monkeypatch)
         status = (await conn.execute(select(runs.c.status, runs.c.error).where(runs.c.id == run["id"]))).one()
         results = [r.result for r in await conn.execute(select(task_groups.c.result).where(task_groups.c.run_id == run["id"]))]
     assert status.status == "failed" and "could not start 'calculator'" in status.error
-    assert all("command not found" in r["summary"] for r in results)
-    assert llm.calls.count("orchestrator") == 1
+    assert len(results) == 2 * good_starts and all("command not found" in r["summary"] for r in results)
+    assert llm.calls.count("orchestrator") == good_starts
 
 
 def test_group_keys_stay_short_when_the_model_reuses_a_key():

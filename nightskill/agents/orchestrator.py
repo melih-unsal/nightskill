@@ -1078,7 +1078,7 @@ async def check_readable(run_id: str, app_spec: dict[str, Any], again: bool = Fa
         if "could not be started" in error_text(exc) and "exited with code" in error_text(exc):  # it ended by itself
             if not again:
                 return await check_readable(run_id, app_spec, again=True)
-            raise AppUnreachable(f"nightskill cannot learn {app_spec['name']}: {error_text(exc)[:500]} Nothing was planned or explored.") from exc
+            raise AppUnreachable(f"could not start '{app_spec['name']}': {error_text(exc)[:500]} Nothing was planned or explored.") from exc
         log.warning("first_launch_failed", run_id=run_id, error=error_text(exc)[:300])
 
 
