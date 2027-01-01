@@ -821,6 +821,11 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         if wanted:  # a focused run leaves alone what is not about its tasks
             open_items = [i for i in open_items if rs.relevant(i.get("describe", ""), unreached, ignore=generic)]
             untried = [c for c in untried if rs.relevant(c.get("title", ""), unreached, strong=True, ignore=generic)]
+        else:  # the money may not last for everything: what people do every day is learned first
+            common = [t.get("name", "") for t in ((run_settings.get("research") or {}).get("brief") or {}).get("targets") or []]
+            title = rs.words(app.get("title") or app_name)
+            open_items = rs.common_first(open_items, "describe", common, title)
+            untried = rs.common_first(untried, "title", common, title)
         if iteration > 1 and open_items and not untried and done_now <= state.get("open_before", -1):
             # Items are open but the last round clicked nothing new, found no new item and reached no new
             # screen. One such round can be bad luck (a modal in front, a group that lost its way); two in

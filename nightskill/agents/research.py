@@ -716,6 +716,16 @@ def words(text: str) -> set[str]:
     return out
 
 
+def common_first(items: list[dict[str, Any]], field: str, tasks: list[str], ignore: set[str] | None = None) -> list[dict[str, Any]]:
+    """What people do most in the app comes first (`tasks`, the most common first), the rest stays in its order."""
+    wanted = [words(t) - (ignore or set()) for t in tasks]
+
+    def place(item: dict[str, Any]) -> int:
+        have = words(str(item.get(field) or ""))
+        return next((i for i, w in enumerate(wanted) if w and len(w & have) >= 0.6 * len(w)), len(wanted))
+    return sorted(items, key=place)
+
+
 def generic_words(targets: list[str], app_title: str = "") -> set[str]:
     """Words that cannot tell a control's task apart: those in the app's name, and those in more than half of the
     targets. In GIMP 'image' is both, and 'Flatten Image' is not about 'scale the image'."""

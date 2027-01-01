@@ -471,3 +471,12 @@ def test_work_around_the_app_is_no_task_of_a_run() -> None:
     title = {t: "KeePassXC" if "KeePassXC" in t else "CherryTree" for t in out}
     assert [t for t in out if rs.in_the_app(t, title[t])] == [] and [t for t in stay if not rs.in_the_app(t, "CherryTree")] == []
     assert rs.in_the_app("run a program in the terminal", "GNOME Terminal") and rs.in_the_app("open a page in the browser", "GNOME Web Browser")
+
+
+def test_the_most_common_tasks_are_learned_first() -> None:
+    caps = [{"title": "Decrease the toolbar icon size"}, {"title": "Export the preferences"}, {"title": "Add a node at the top level"},
+            {"title": "Write text into a node"}]
+    tasks = ["write text in a node", "add a node", "save the document"]
+    first = [c["title"] for c in rs.common_first(caps, "title", tasks, {"cherrytree"})]
+    assert first == ["Write text into a node", "Add a node at the top level", "Decrease the toolbar icon size", "Export the preferences"]
+    assert rs.common_first(caps, "title", []) == caps
