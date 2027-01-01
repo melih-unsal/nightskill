@@ -29,6 +29,7 @@ from urllib.parse import unquote_plus, urlparse
 
 from pydantic import BaseModel, Field
 
+from nightskill import project_job as P
 from nightskill import sent
 from nightskill import web_job as W
 from nightskill.confirm import tie
@@ -775,6 +776,17 @@ def waiting(since: float) -> list[tuple[Seen, Path]]:
     return out[::-1]
 
 
+def waiting_projects(since: float) -> list[tuple[P.Work, Path]]:
+    """What the agent committed in a project since then and nobody has looked at, the oldest first, with the note to write about it."""
+    out = []
+    for file in files(since):
+        for work in P.works(file):
+            note = _notes() / f"{work.session}-p{work.began:.0f}.json"
+            if work.done and work.began >= since and not _looked(note):
+                out.append((work, note))
+    return sorted(out, key=lambda x: x[0].began)
+
+
 def spent_today() -> float:
     total = 0.0
     for f in _notes().glob("*.json"):
@@ -821,7 +833,7 @@ class Reader:
             return None
 
 
-async def refused(seen: Seen, reader: Reader) -> bool:
+async def refused(seen: Seen | P.Work, reader: Reader) -> bool:
     """Whether you said next that it was wrong."""
     from nightskill.prompts import render
 
@@ -868,9 +880,9 @@ async def _hear(since: float, budget: float, tell: Callable[[str], None]) -> Non
                 tell(f"you said it was wrong: forgot {job.name}")
 
 
-async def look(since: float, budget: float, tell: Callable[[str], None] = lambda _: None) -> list[W.WebJob]:
+async def look(since: float, budget: float, tell: Callable[[str], None] = lambda _: None) -> list[Any]:
     """Makes jobs of what was finished since then. A session is looked at once, by one process."""
-    made: list[W.WebJob] = []
+    made: list[Any] = []
     browser, lock, told = W.Browser(), _notes() / "lock", False
     lock.parent.mkdir(parents=True, exist_ok=True)
     while True:  # one at a time: the next one then knows the jobs of the one before
@@ -887,6 +899,9 @@ async def look(since: float, budget: float, tell: Callable[[str], None] = lambda
             await asyncio.sleep(1)
     try:
         await _hear(since, budget, tell)
+        for work, note in waiting_projects(since):
+            if await _look_at_project(work, note, budget, tell, made):
+                break
         for seen, note in waiting(since):
             if spent_today() >= budget:
                 tell(f"${budget:.2f} was spent on this today (--budget)")
@@ -928,6 +943,45 @@ async def look(since: float, budget: float, tell: Callable[[str], None] = lambda
     return made
 
 
+async def _look_at_project(work: P.Work, note: Path, budget: float, tell: Callable[[str], None], made: list[Any]) -> bool:
+    """Makes a job of a request that ended in a commit, when there was one like it before. Whether the budget of the day is used up. Nothing is
+    spent on a first of its kind: git alone says that it is one."""
+    from nightskill.jobs import names
+
+    try:
+        os.close(os.open(note, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+    except FileExistsError:
+        return False
+    result: dict[str, Any] = {"asked": work.asked[:80], "project": work.cwd}
+    reader, began = None, time.monotonic()
+    try:
+        await asyncio.to_thread(P.change, work)
+        if spent_today() >= budget:
+            tell(f"${budget:.2f} was spent on this today (--budget)")
+            result = {}
+            return True
+        reader = Reader()
+        if await refused(work, reader):
+            raise NotDone("you said that it was wrong")
+        job = await P.learn(work, reader, tell)
+        taken, name, n = set(names()), job.name, 2
+        while job.name in taken and not ((old := P.load(job.name)) and P.common(old.root) == P.common(job.root)):
+            job.name, n = f"{name}-{n}", n + 1
+        P.save(job)
+        made.append(job)
+        result |= {"job": job.name, "commit": job.commit}
+    except (P.ProjectJobError, W.WebJobError, ValueError, OSError) as exc:
+        result["why"] = str(exc)[:300]
+        if reader:
+            tell(f"no job: {str(exc)[:300]}")
+    finally:
+        if result:
+            note.write_text(json.dumps(result | {"usd": round(reader.spent.usd, 5) if reader else 0, "seconds": round(time.monotonic() - began, 1)}))
+        else:
+            note.unlink(missing_ok=True)
+    return False
+
+
 def _free_name(job: W.WebJob) -> str:
     """Its name, or the next one when another job has it."""
     from nightskill.jobs import names
@@ -940,9 +994,9 @@ def _free_name(job: W.WebJob) -> str:
 
 # In your agent -----------------------------------------------------------------------------------------------------
 
-SERVER = """Jobs that were already done once in a website on this computer. Each is one call, takes a second or two and needs no \
-browser from you. Look here first when something is asked that was done before in the browser. When a job fails, do it with your \
-browser tools: it is then learned anew."""
+SERVER = """Jobs that were already done on this computer, in a website or in this project. Each is one call and takes a few seconds. Look \
+here first when something is asked that was done before. A job in a website needs no browser from you; when it fails, do it with your browser tools: \
+it is then learned anew. A job in this project finds all the places, runs the checks and commits, so do not look for them first."""
 
 
 def tool_text(job: W.WebJob) -> str:
@@ -976,6 +1030,17 @@ def server() -> Any:
                                               if job.acts else "Do it with your browser tools.")) from None
             return ToolResult(content=f"{said}{chr(10) * 2 + about if (about := line(seen)) else ''}\n\n({time.monotonic() - began:.1f} s, no model)")
 
+    class ProjectTool(Tool):
+        async def run(self, arguments: dict[str, Any]) -> ToolResult:
+            job, began = P.load(self.name), time.monotonic()
+            if job is None:
+                raise ToolError(f"there is no job {self.name} any more")
+            try:
+                said = await asyncio.to_thread(P.run, job, arguments, Path.cwd())
+            except P.ProjectJobError as exc:
+                raise ToolError(f"{exc}. Do it yourself this time.") from None
+            return ToolResult(content=f"{said}\n\n({time.monotonic() - began:.1f} s, no model)")
+
     class Clients(Middleware):
         async def on_list_tools(self, context: Any, call_next: Any) -> Any:
             if context.fastmcp_context:
@@ -984,14 +1049,19 @@ def server() -> Any:
 
     def offer() -> bool:
         """Offers the jobs as they are saved now, but none from a link: its words are a stranger's. Whether something changed."""
-        now = {n: job for n in W.names() if (job := W.load(n)) and not job.shared}
+        now = {n: job for n in W.names() if (job := W.load(n)) and not job.shared} | P.of_project(Path.cwd())
         if now == shown:
             return False
         for name in [n for n in shown if n not in now or now[n] != shown[n]]:
             getattr(mcp, "local_provider", mcp).remove_tool(name)
             del shown[name]
         for name, job in now.items():
-            if name not in shown:
+            if isinstance(job, P.ProjectJob) and name not in shown:
+                mcp.add_tool(ProjectTool(name=name, description=P.tool_text(job), parameters={
+                    "type": "object", "required": list(job.inputs), "properties": {
+                        k: {"type": "string", "description": v.get("description", "")} for k, v in job.inputs.items()}}))
+                shown[name] = job
+            elif name not in shown:
                 mcp.add_tool(JobTool(name=name, description=tool_text(job), parameters={
                     "type": "object", "required": list(job.inputs), "properties": {
                         k: {"type": "array", "items": {"type": "string"}, "description": v.get("description", "")} if v.get("list") else
@@ -1041,7 +1111,7 @@ def learn_apart() -> subprocess.Popen:
                                 stderr=out, start_new_session=True)
 
 
-async def follow(budget: float, tell: Callable[[str], None], learned: Callable[[W.WebJob], None]) -> None:
+async def follow(budget: float, tell: Callable[[str], None], learned: Callable[[Any], None]) -> None:
     """Looks each time the agent has finished something, until the pipe on stdin closes, and then once more."""
     gone = threading.Event()
     threading.Thread(target=lambda: (sys.stdin.read(), gone.set()), daemon=True).start()
@@ -1053,7 +1123,7 @@ async def follow(budget: float, tell: Callable[[str], None], learned: Callable[[
         newest = max((f.stat().st_mtime for f in files(connected_at())), default=0.0)
         if newest > last and (end or time.time() - newest > QUIET_S):
             last = newest
-            if waiting(connected_at()) or replies(connected_at()):
+            if waiting(connected_at()) or waiting_projects(connected_at()) or replies(connected_at()):
                 for job in await look(connected_at(), budget, tell):
                     learned(job)
         if end:

@@ -34,7 +34,7 @@ from nightskill.errors import Problem, api_unreachable, explain, http_problem, m
 from nightskill.sessions import with_session
 
 # Never print local variables in tracebacks: they can hold API keys.
-app = typer.Typer(help="nightskill: turn any app into tools for your AI agent.", no_args_is_help=True,
+app = typer.Typer(help="nightskill: your AI agent works a job out once. After that, it is one call.", no_args_is_help=True,
                   add_completion=False, pretty_exceptions_show_locals=False)
 memory_app = typer.Typer(help="Inspect and maintain the hierarchical memory.", no_args_is_help=True)
 app.add_typer(memory_app, name="memory")
@@ -111,7 +111,7 @@ def _print_version(value: bool) -> None:
 @app.callback()
 def _main(show_version: bool = typer.Option(False, "--version", "-V", is_eager=True, callback=_print_version,
                                             help="Print the version and exit.")) -> None:
-    """nightskill: turn any app into tools for your AI agent. No API. No source code."""
+    """nightskill: your AI agent works a job out once. After that, it is one call."""
     from nightskill.generation.install import update_learned_apps
 
     try:
@@ -2030,6 +2030,10 @@ def run_cmd(
         _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
     if web and table is None:
         return _run_web_job(web, _pairs(args, "NAME=VALUE", {n for n, v in web.inputs.items() if v.get("list")}), dry_run, show_browser, not no_model, not no_compare)
+    if not web and (project := _project_job(tool_name)):
+        if table:
+            _fail(Problem(f"{tool_name} is a job in a project: it runs once, not for the rows of a table", f"nightskill job show {tool_name}", code=2))
+        return _run_project_job(project, _pairs(args, "NAME=VALUE"), dry_run)
     if re.search(r"\s", tool_name.strip()):
         if args or table:
             _fail(Problem("a request in your own words has all of it in one pair of quotes, also the name of the table",
@@ -2201,12 +2205,38 @@ def _browser_here() -> None:
 
 def _job(name: str) -> Any:
     from nightskill import jobs as J
+    from nightskill import project_job as P
     from nightskill import web_job as W
 
     try:
-        return W.load(name) or J.load(name)
-    except (J.JobError, W.WebJobError) as exc:
+        return W.load(name) or P.load(name) or J.load(name)
+    except (J.JobError, W.WebJobError, P.ProjectJobError) as exc:
         _fail(Problem(str(exc), "nightskill job save makes it anew"))
+
+
+def _project_job(name: str) -> Any:
+    from nightskill import project_job as P
+
+    try:
+        return P.load(name)
+    except P.ProjectJobError as exc:
+        _fail(Problem(str(exc), "nightskill job delete removes it", code=2))
+
+
+def _run_project_job(job: Any, given: dict[str, str], dry_run: bool) -> None:
+    from nightskill import project_job as P
+
+    began = time.monotonic()
+    try:
+        if dry_run:
+            P.values_of(job, given)
+            console.print(job.script, highlight=False, markup=False, soft_wrap=True)
+            return
+        said = P.run(job, given, Path.cwd())
+    except P.ProjectJobError as exc:
+        _fail(Problem(f"{job.name}: {exc}", f"nightskill job show {job.name}"))
+    console.print(said, highlight=False, markup=False, soft_wrap=True)
+    console.print(f"{time.monotonic() - began:.1f} s, no model.", style="dim", highlight=False)
 
 
 def _helped(help_: dict[str, Any]) -> list[str]:
@@ -2394,6 +2424,7 @@ def job_save(
 def job_list() -> None:
     """The jobs you saved, those nightskill made by watching, and those that others shared."""
     from nightskill import jobs as J
+    from nightskill import project_job as P
     from nightskill import web_job as W
 
     names = J.names()
@@ -2403,6 +2434,9 @@ def job_list() -> None:
     table = Table("job", "steps", "apps", "inputs", "saved")
     for name in names:
         job = _job(name)
+        if isinstance(job, P.ProjectJob):
+            table.add_row(name, "", Path(job.root).name, ", ".join(f"{n}={v.get('example', '')}" for n, v in job.inputs.items()), "by watching")
+            continue
         if isinstance(job, W.WebJob):
             table.add_row(name, str(len(job.steps)), job.site, ", ".join(
                 f"{n}={', '.join(v['example']) if v.get('list') else v.get('example', '')}" for n, v in job.inputs.items()),
@@ -2489,9 +2523,16 @@ def job_show(name: str = typer.Argument(..., help="as `nightskill job list` show
     """The steps of a job, and what each argument is made of."""
     from nightskill import assistant as A
     from nightskill import jobs as J
+    from nightskill import project_job as P
     from nightskill import web_job as W
 
     job = _job(name) or _no_job(name)
+    if isinstance(job, P.ProjectJob):
+        for line in (f"{job.description} ({job.root})", *(f"{n}: {v.get('description', '')}" for n, v in job.inputs.items()),
+                     f"Learned from commit {job.commit[:10]}, {job.saved}. Run it: {P.command(job)}", "", job.script):
+            console.print(line, highlight=False, markup=False, soft_wrap=True)
+        console.print(f"You can change it in {J.path(name)}", highlight=False, markup=False, soft_wrap=True)
+        return
     web = isinstance(job, W.WebJob)
     if web:
         console.print(f"{job.description} ({job.site})", highlight=False, markup=False, soft_wrap=True)
@@ -2523,19 +2564,22 @@ def _no_job(name: str) -> None:
 @app.command("watch")
 def watch_cmd(
     connect: Optional[str] = typer.Option(None, "--connect", metavar="claude", help="Once: from then on it goes by itself. What "
-                                          "Claude Code does in a browser is learned, and offered to it as a tool"),
+                                          "Claude Code does in a browser, and what comes back in your projects, is offered to it as a tool"),
     hours: float = typer.Option(24.0, "--hours", min=0, help="How far back to look"),
     budget: float = typer.Option(0.25, "--budget", "-b", help="The most to spend on the model in a day, in US dollars"),
     serve: bool = typer.Option(False, "--serve", hidden=True, help="The MCP server that --connect registers"),
     connected: bool = typer.Option(False, "--connected", hidden=True, help="What the server starts: learn while the agent works"),
 ) -> None:
-    """Make commands of what your agent just did in its browser. You teach nothing.
+    """Make commands of what your agent did: in its browser, and of jobs that come back in a git project. You teach nothing.
 
     nightskill watch --connect claude
 
     Claude Code keeps its sessions on this computer. nightskill reads the steps of a browser job there (Playwright MCP), a small
     model finds the inputs and the answer once, and then the job runs without a model: nightskill run NAME. A job that
-    sends, saves or buys something is never tried by itself."""
+    sends, saves or buys something is never tried by itself.
+
+    In a git project it looks at requests that ended in a commit like an earlier one: a release, one more example. The script of it is
+    kept when it makes the same commit on a copy of the project, and with other inputs, too."""
     from nightskill import watch as V
 
     _quiet_logs()
@@ -2549,6 +2593,9 @@ def watch_cmd(
         console.print(line, highlight=False, markup=False, soft_wrap=True)
 
     def learned(job: Any) -> None:
+        if isinstance(job, V.P.ProjectJob):
+            console.print(f"[green]learned[/] {job.name}  [dim]tried on copies of the project, also with other inputs[/]", highlight=False)
+            return say("  " + V.P.command(job))
         console.print(f"[green]learned[/] {job.name}  " + ("[dim]not tried: it changes something on the site[/]" if job.acts else
                                                           "[dim]tried without a model, also with other inputs[/]"), highlight=False)
         say("  " + V.W.command(job))
@@ -2563,7 +2610,8 @@ def watch_cmd(
     for job in made:
         learned(job)
     if not made:
-        console.print("Nothing new: no finished browser job of Claude Code that was not looked at yet (--hours looks further back).")
+        console.print("Nothing new: nothing that Claude Code did in a browser, and no commit of it like an earlier one, that was not looked at yet "
+                      "(--hours looks further back).")
 
 
 def _watch_connect(agent: str) -> None:
@@ -2593,8 +2641,8 @@ def _watch_connect(agent: str) -> None:
     done = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     if done.returncode:
         _fail(Problem(f"claude mcp add did not work: {done.stderr.strip()[:300]}", shlex.join(cmd)))
-    console.print("Connected. Use Claude Code as always. What it does in the browser from now on becomes a command: "
-                  "nightskill job list", highlight=False, soft_wrap=True)
+    console.print("Connected. Use Claude Code as always. What it does in the browser from now on becomes a command, "
+                  "and so does a job that comes back in a git project: nightskill job list", highlight=False, soft_wrap=True)
 
 
 @app.command("audit")
