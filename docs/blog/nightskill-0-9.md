@@ -102,6 +102,23 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.51: learning an app from its name alone
+
+`nightskill learn` was given the names of apps it had never seen and nothing else. Most of what went wrong was not in the tools, but in how they were tested. What was fixed is
+general, and no app has a rule of its own:
+
+- **It makes an example first.** Many apps open empty, and then half of their menus are grey. nightskill now makes a small file in the app itself (two notes, a project with two
+  tasks), and explores and tests with that. Audio apps get a short sound, image apps a picture.
+- **Every test starts from the same place.** The app is opened again after the old one has closed, its settings are put back, and the windows of the very first start are gone.
+- **It goes to the right view.** A button that only one tab, view or panel has is reached the way the exploration reached it.
+- **More failed tools are corrected without a model.** The reason a test gives often says what is missing: a field, a closing button, a file that has to be open.
+- **Everyday jobs come first**, also those no manual mentions, so a small budget is spent on what people do with the app.
+- **`teach` reads the web too**, before it does your task in the app.
+- **It says so when it cannot.** An app that tells the system nothing about its buttons, or that ends with an error, is refused at once, before anything is paid for.
+
+The last run was Zim, a note app that had played no part in this work: 19 tools passed their tests in 36 minutes for $0.30, among them make, link, find and delete a page. 29 did not
+and were left out. All runs, also the weak ones, are in [the numbers](../numbers.md#learning-an-app).
+
 ## 0.9.50: apps that show two tables at once, and apps you cannot read
 
 nightskill learned three apps it had never seen: Typora and PDF Studio Viewer, which are closed source, and the football manager game Bygfoot. It got the names of the tasks and nothing
