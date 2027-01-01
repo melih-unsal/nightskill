@@ -2110,7 +2110,7 @@ def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, in
     """The files a tool that saves or exports types the path of, with their change time before it runs (None:
     not there yet). Only full paths on this computer: a bare name lands in the dialog's folder. That folder may be
     typed as well, in a field of its own (Audacity's "Folder" and "File Name")."""
-    if not WRITES_RX.search(f"{spec.get('name', '')} {spec.get('description', '')}"):
+    if not WRITES_RX.search(f"{str(spec.get('name', '')).replace('_', ' ')} {spec.get('description', '')}"):
         return {}
     typed = {m for st in spec["steps"] if st.get("op") == "type" for m in re.findall(r"\{(\w+)\}", st.get("text") or "")}
     out: dict[str, int | None] = {}
@@ -2206,14 +2206,21 @@ def left_open(before: tuple[list[str], str] | None) -> str | None:
 
 
 def _asks(window: str) -> str:
-    """The buttons of a window that waits, for the error: "Save" with "Overwrite" and "Cancel" is a question, and
-    whoever fixes the tool learns how to answer it."""
+    """The buttons and the fields of a window that waits, for the error: "Save" with "Overwrite" and "Cancel" is a question, and
+    a window with the field "File name:" waits for a file. Whoever fixes the tool learns how to answer it."""
     try:
-        buttons = [e["name"] for e in snapshot().get("elements", [])
-                   if e["role"] in ("push button", "button") and e.get("window") == window and e.get("name")]
+        its = [e for e in snapshot().get("elements", []) if e.get("window") == window and e.get("name")]
     except Exception:  # noqa: BLE001 - only a hint
         return ""
-    return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
+    buttons = [e["name"] for e in its if e["role"] in ("push button", "button")]
+    if len(buttons) > 6:  # a file window has buttons to go back, up and so on: only those that end it
+        buttons = [b for b in dict.fromkeys(buttons) if _WAITS.match(b)]
+    fields = [e for e in its if e["role"] in ("text", "entry") and "editable" in (e.get("states") or ["editable"])]
+    told = f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
+    if 0 < len(fields) <= 4:
+        told += f"{' and' if told else ', with'} the fields " + ", ".join(
+            repr(e["name"]) + (f" ({str(e['value'])[:60]})" if e.get("value") else "") for e in fields)
+    return told
 
 
 def message_in_front(seen: dict[str, Any] | None) -> str:
