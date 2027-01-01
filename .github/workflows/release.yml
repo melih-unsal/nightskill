@@ -48,11 +48,18 @@ jobs:
         with:
           name: dist
           path: dist/
+      - name: The extension for VS Code
+        run: |
+          cd vscode && npm run package && mkdir -p ../vsix && mv ./*.vsix ../vsix/nightskill-copilot.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: vsix/
       - name: Attach to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+        run: gh release upload "${GITHUB_REF_NAME}" dist/* vsix/* --clobber
 
   publish:
     name: Publish to PyPI
@@ -92,6 +99,10 @@ jobs:
         with:
           name: dist
           path: dist/
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: vsix/
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -100,7 +111,7 @@ jobs:
           tag="v${version}"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "release $tag exists: replacing its files"
-            gh release upload "$tag" dist/* --clobber
+            gh release upload "$tag" dist/* vsix/* --clobber
           else
-            gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "nightskill ${version}" --generate-notes --latest
+            gh release create "$tag" dist/* vsix/* --target "$GITHUB_SHA" --title "nightskill ${version}" --generate-notes --latest
           fi
