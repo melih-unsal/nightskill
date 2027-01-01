@@ -284,7 +284,7 @@ def scout() -> dict[str, str] | None:
     from nightskill.prompts import render
     from nightskill.watch import claude_command
 
-    return {"claude": claude, "ask": render("copilot_ahead")} if (claude := claude_command()) else None
+    return {"claude": claude, "ask": render("copilot_ahead"), "twin": render("copilot_twin")} if (claude := claude_command()) else None
 
 
 def learner() -> list[str]:

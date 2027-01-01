@@ -138,24 +138,33 @@ def model_of(state, event):
 
 
 def ahead(state_file, state, event, root, found):
-    """Has the small model find out what the request needs, with the login of Claude Code. It can read and search, and nothing else."""
+    """Sends the small model ahead twice at the same time, with the login of Claude Code: what both find is mostly right. It can read and search, and nothing else."""
     import subprocess
+    from concurrent.futures import ThreadPoolExecutor as ThreadPool
 
-    ask = "\n\n".join([state["ahead"]["ask"], event["prompt"], found])
     command = [state["ahead"]["claude"], "-p", "--model", "haiku", "--tools", "Read,Grep,Glob", "--allowedTools", "Read", "Grep", "Glob", "--max-turns", "12", "--strict-mcp-config",
                "--no-session-persistence", "--output-format", "json", "--settings", '{"disableAllHooks": true}']
-    started = time.time()
-    try:
-        ran = subprocess.run(command, input=ask.encode(), capture_output=True, cwd=root, timeout=AHEAD)
-        said = json.loads(ran.stdout)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return ""
-    said = said[-1] if isinstance(said, list) else said  # "verbose" is on in Claude Code: every message, the result last
-    row = {"at": started, "session": event.get("session_id"), "seconds": round(time.time() - started, 1), "usd": said.get("total_cost_usd", 0), "tokens": sum(
-        u.get(k, 0) for u in (said.get("modelUsage") or {}).values() for k in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"))}
+    asks = [[state["ahead"]["ask"], event["prompt"], found]]
+    if state["ahead"].get("twin"):
+        asks.append([state["ahead"]["twin"], event["prompt"], found, finder().inside(found, root, os.path.dirname(state_file))])
+    started, answers, row = time.time(), [], {"usd": 0, "tokens": 0}
+    with ThreadPool(len(asks)) as pool:
+        for ran in pool.map(lambda ask: answer(subprocess, command, "\n\n".join(x for x in ask if x), root), asks):
+            row["usd"] += ran.get("total_cost_usd", 0)
+            row["tokens"] += sum(u.get(k, 0) for u in (ran.get("modelUsage") or {}).values() for k in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"))
+            answers.append("" if ran.get("is_error") else str(ran.get("result") or ""))
     with open(os.path.join(os.path.dirname(state_file), "ahead.jsonl"), "a", encoding="utf-8") as f:
-        f.write(json.dumps(row) + "\n")
-    return "" if said.get("is_error") else finder().brief(str(said.get("result") or ""), root)
+        f.write(json.dumps({"at": started, "session": event.get("session_id"), "seconds": round(time.time() - started, 1), **row}) + "\n")
+    return finder().brief(answers, root)
+
+
+def answer(subprocess, command, ask, root):
+    """What the small model said, as Claude Code tells it. Nothing when it did not come to an end in time."""
+    try:
+        said = json.loads(subprocess.run(command, input=ask.encode(), capture_output=True, cwd=root, timeout=AHEAD).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}
+    return said[-1] if isinstance(said, list) else said  # "verbose" is on in Claude Code: every message, the result last
 
 
 def main():

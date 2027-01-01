@@ -331,9 +331,19 @@ def test_the_place_of_a_request_is_found_from_its_words(project, tmp_path):
 
 def test_what_the_small_model_says_is_shown_with_the_code_of_the_project_only(project):
     (project.parent / "other.py").write_text("private = 1\n")
-    said = F.brief("The cause is the rate\n1. src/price.py:8-11 change this\n../other.py:1-1 outside\nsrc/none.py:1-2 no such file", str(project))
+    said = F.brief(["The cause is the rate\n1. src/price.py:8-11 change this\n../other.py:1-1 outside\nsrc/none.py:1-2 no such file"], str(project))
     assert "9\t    def discount_rate(self):" in said and not any(x in said for x in ("private = 1", "cause", "change this"))
-    assert F.brief("I do not know", str(project)) == ""
+    assert F.brief(["I do not know"], str(project)) == "" == F.brief(["", ""], str(project))
+
+
+def test_code_goes_along_only_for_a_place_that_both_searches_name(project):
+    both = F.brief(["src/price.py:8-11 rate\nsrc/mail.ts:1-4 sends", "src/price.py:9-11 the rate\nsrc/price.py:14-15 other"], str(project))
+    code, _, names = both.partition("Less certain")
+    assert "def discount_rate" in code and "sendInvoice" not in code and "unrelated" not in code
+    assert names.split("\n")[1:] == ["- src/mail.ts:1-4 sendInvoice", "- src/price.py:14-15 unrelated"]
+    apart = F.brief(["src/price.py:8-11 rate", "src/mail.ts:1-4 sends"], str(project))  # no two agree: no code at all
+    assert apart.startswith("Less certain") and "def discount_rate" not in apart
+    assert "def discount_rate" in F.brief(["src/price.py:8-11 rate", ""], str(project))  # one did not come back
 
 
 def asks(state: Path, project: Path, prompt: str, session: str = "s1", **more: str) -> str:
@@ -363,6 +373,14 @@ def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_
     assert args[args.index("--tools") + 1] == "Read,Grep,Glob" and "disableAllHooks" in args[-1] and "haiku" in args
     row = json.loads((tmp_path / "state/ahead.jsonl").read_text())
     assert row["usd"] == 0.002 and row["tokens"] == 12
+    twin = json.loads(state.read_text())
+    state.write_text(json.dumps({**twin, "ahead": {**twin["ahead"], "twin": "Look beside it."}}))
+    asked = f"open({str(tmp_path / 'asked')!r} + str('Look beside' in text), 'w').write(text)"
+    claude.write_text(f"#!{sys.executable}\nimport sys\ntext = sys.stdin.read()\n{asked}\nprint({json.dumps(answer)!r})\n")
+    assert asks(state, project, ask, "s2b").startswith("Places in the code")
+    assert "Basket.total 5-6" in (tmp_path / "askedTrue").read_text() and "What is in these" not in (tmp_path / "askedFalse").read_text()
+    row = json.loads((tmp_path / "state/ahead.jsonl").read_text().split("\n")[1])
+    assert row["usd"] == 0.004 and row["tokens"] == 24
     past = tmp_path / "past.jsonl"
     past.write_text('{"message": {"model":"claude-haiku-5-5"}}\n')  # what answers in this session says more than the settings
     assert asks(state, project, ask, "s3", transcript_path=str(past)).startswith("Found in this project")
