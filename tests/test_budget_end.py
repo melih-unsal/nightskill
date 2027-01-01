@@ -5,6 +5,7 @@ import asyncio
 import pytest
 
 from nightskill import control
+from nightskill.config import _base_settings
 from nightskill.generation import pipeline
 from nightskill.models import llm
 from nightskill.models.router import ModelRouter
@@ -36,7 +37,8 @@ def test_a_run_that_wraps_up_does_not_wait_for_a_new_budget(spent) -> None:
         asyncio.run(ask("codegen"))
 
 
-def test_the_model_that_writes_the_tools_fits_what_is_left(monkeypatch) -> None:
+def test_the_model_that_writes_the_tools_fits_what_is_left(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(_base_settings(), "data_dir", tmp_path)  # without the models another test chose
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     monkeypatch.delenv("NIGHTSKILL_ROLE_CODEGEN", raising=False)
     monkeypatch.setattr(pipeline, "get_router", lambda: ModelRouter())

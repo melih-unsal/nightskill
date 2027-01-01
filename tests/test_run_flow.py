@@ -153,8 +153,8 @@ async def test_full_run(fake_world):
     assert {"plan", "observe", "decision", "action", "group_status", "run_status"} <= types
 
     # The agents computed 1+2 and never pressed the dangerous Quit button.
-    first = pool.drivers[0]
-    assert first.clicks[:4] == ["1", "+", "2", "="] and not any(d.quit_pressed for d in pool.drivers)
+    first = pool.drivers[1]  # before the plan, the app is opened once to see whether it can be read
+    assert not pool.drivers[0].clicks and first.clicks[:4] == ["1", "+", "2", "="] and not any(d.quit_pressed for d in pool.drivers)
     graph = await graph_store.export_graph("calculator")
     assert any(e["dangerous"] for e in graph["edges"])
 
