@@ -431,7 +431,7 @@ def type_what_is_given(spec: ToolSpec) -> None:
     for st in spec.steps:
         if st.op == "click" and st.text and (st.role or "") in ("spin button", "text", "entry", "password text"):
             st.op, st.clear = "type", True
-        if st.op == "read" and st.name and st.role and st.source in (None, "text0"):
+        if st.op == "read" and st.name and st.role in ("text", "entry", "spin button", "combo box") and st.source in (None, "text0"):
             st.source = "element"  # a read that names its field answered with the first text on the screen
 
 
