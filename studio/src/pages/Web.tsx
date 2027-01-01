@@ -14,6 +14,7 @@ import { when } from '../words';
 import { isOpen, newer } from '../computers';
 import { DOCS, SITE } from '../site';
 import { PRIVACY } from './Settings';
+import { Proof } from './Copilot';
 import { GET_IT } from './Update';
 
 // Set when a version is out: where the app can be had.
@@ -72,6 +73,7 @@ export function Landing() {
       <section className="jobs teach"><h2>{t('web.ways')}</h2><p>{t('web.ways.sub')}</p>{three(ways)}</section>
       <section className="jobs"><h2>{t('web.jobs')}</h2>{three(jobs)}</section>
       <section className="picture"><h2>{t('web.steps')}</h2><p>{t('web.steps.sub')}</p><Canvas flow={sampleFlow()} trigger={{ kind: 'run', text: t('flow.start.run') }} lit={{ card: '', state: '' }} chosen="" /></section>
+      <div className="coders"><h2>{t('web.coders')}</h2><p>{t('web.coders.sub')}</p><Proof /></div>
       <section className="promise"><h2>{t('web.promise')}</h2><p>{t('hello.p3')} {t('hello.p2')} <a href={PRIVACY}>{t('set.privacy.page')}</a></p></section>
       <section className="last-word"><h2>{t('web.ready')}</h2><Get /></section>
       <footer><a href={HELP}>{t('web.help')}</a><a href={DEVELOPERS}>{t('web.dev')}</a><a href={PRIVACY}>{t('set.privacy')}</a><a href="https://github.com/melih-unsal/nightskill">GitHub</a></footer></main>

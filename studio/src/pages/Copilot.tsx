@@ -3,6 +3,7 @@ import { Gauge } from 'lucide-react';
 import { useStore } from '../store';
 import { useText } from '../text';
 import { Button, Switch } from '../ui';
+import { DOCS } from '../site';
 import { when } from '../words';
 import type { Saved } from '../types';
 
@@ -13,6 +14,24 @@ export function perDay(sessions: Saved['sessions'], now = new Date()) {
   const days = [...Array(14)].map((_, k) => ({ day: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13 + k), sent: 0, less: 0 }));
   for (const s of sessions) { const d = days.find(x => x.day.toDateString() === new Date(s.at * 1000).toDateString()); if (d) { d.sent += s.tokens; d.less += s.not_sent; } }
   return days;
+}
+
+// The fourth measurement, reports/runs/copilot.json. A test compares these with the file.
+export const MEASURED = { runs: 48, bugs: 16, alone: { usd: 0.223, solved: 38 }, with: { usd: 0.131, solved: 39 } };
+
+/** What a bug fix cost alone and with nightskill. */
+export function Proof() {
+  const t = useText(), m = MEASURED, less = Math.round(100 * (1 - m.with.usd / m.alone.usd));
+  return <section className="proof"><h2>{t('copilot.proof', { part: less })}</h2><p>{t('copilot.proof.sub', { n: m.bugs })}</p>
+    {(['alone', 'with'] as const).map(k => <div key={k} className={k === 'with' ? 'ours' : undefined}><span>{t(`copilot.proof.${k}`)}<small>{t('copilot.proof.solved', { n: m[k].solved, of: m.runs })}</small></span><i style={{ width: `${62 * m[k].usd / m.alone.usd}%` }} /><b>{usd(m[k].usd, t.lang)}</b></div>)}
+    <p><a href={`${DOCS}copilot/#what-came-out`} target="_blank" rel="noreferrer">{t('copilot.proof.how')}</a></p></section>;
+}
+
+/** On the web: the sessions stay on the computer, so here is what it does and how it is turned on there. */
+export function CopilotOnWeb() {
+  const t = useText();
+  return <main className="copilot"><div className="with"><div><h1>{t('copilot.title')}</h1><p>{t('copilot.web')}</p></div><Gauge size={40} aria-hidden /></div><Proof />
+    <section><h2>{t('copilot.start')}</h2><p>{t('copilot.start.app')}</p><p>{t('copilot.start.line')}</p><pre>{'uvx nightskill copilot check\nuv tool install nightskill\nnightskill copilot on'}</pre></section></main>;
 }
 
 /** What nightskill does beside Claude Code: what was not sent, what it found out, and what it put away. */
@@ -28,6 +47,7 @@ export function Copilot() {
       {!s.there ? <p className="note">{t('copilot.missing')}</p> : <Switch id="copilot" on={s.on} set={on => { if (!busy) void ask({ what: on ? 'on' : 'off' }); }} label={t('copilot.on')} hint={t('copilot.on.sub')} />}
       {s.on && s.ahead && <Switch id="ahead" on={s.ahead.on} set={on => { if (!busy) void ask({ what: on ? 'ahead' : 'no-ahead' }); }} label={t('copilot.ahead')} hint={t('copilot.ahead.sub') + (s.ahead.times ? ` ${t('copilot.ahead.so', { n: s.ahead.times, usd: usd(s.ahead.usd, t.lang), s: Math.round(s.ahead.seconds) })}` : '') + (s.right?.of ? ` ${t('copilot.right', { n: s.right.times, of: s.right.of })}` : '')} />}
       {s.on && <section className="big">{s.not_sent ? <><b>{n(s.not_sent)}</b><p>{t('copilot.saved', { part: Math.round(100 * s.not_sent / (used + s.not_sent)), n: since.length })}</p></> : <><b>{t(s.waiting ? 'copilot.learns' : 'copilot.ready')}</b><p>{t(s.waiting ? 'copilot.learns.sub' : 'copilot.ready.sub', { n: s.waiting })}</p></>}</section>}
+      {!s.not_sent && <Proof />}
       <section className="tiles">{tiles.map(([name, value]) => <div key={name}><span>{name}</span><b>{value}</b></div>)}</section>
       {s.sessions.length > 0 && <section><h2>{t('copilot.days')}</h2><p className="two"><i />{t('copilot.sent')}<i className="less" />{t('copilot.notsent')}</p>
         <div className="perday">{days.map(d => { const text = `${d.day.toLocaleDateString(t.lang, { day: 'numeric', month: 'short' })}: ${n(d.sent)} ${t('copilot.sent')}, ${n(d.less)} ${t('copilot.notsent')}`; return <div key={+d.day} title={text} role="img" aria-label={text}><i className="less" style={{ height: `${100 * d.less / top}%` }} /><i style={{ height: `${100 * d.sent / top}%` }} /></div>; })}</div>
