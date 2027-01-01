@@ -92,7 +92,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'abs', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_gnumeric_read_chart_types_1():
@@ -123,23 +123,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Pie', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_gnumeric_new_workbook_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["gnumeric_new_workbook"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("gnumeric_new_workbook", {})
         rt.note_removed("gnumeric_new_workbook", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Book', None), f"got {output!r}" + (
+    assert check(str(output), 'Book', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -156,5 +158,5 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Book', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

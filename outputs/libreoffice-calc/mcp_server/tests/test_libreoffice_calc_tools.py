@@ -68,16 +68,18 @@ async def test_libreoffice_calc_write_table_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_write_table"], {'start_cell': 'A1', 'table_text': 'Item\tPrice\nBread\t3.20\nMilk\t1.10'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Item\tPrice\nBread\t3.20\nMilk\t1.10'})
         rt.note_removed("libreoffice_calc_write_table", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'start_cell': 'A1', 'table_text': 'Item\tPrice\nBread\t3.20\nMilk\t1.10'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'start_cell': 'A1', 'table_text': 'Item\tPrice\nBread\t3.20\nMilk\t1.10'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -94,23 +96,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'start_cell': 'A1', 'table_text': 'Item\tPrice\nBread\t3.20\nMilk\t1.10'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'start_cell': 'A1', 'table_text': 'Item\tPrice\nBread\t3.20\nMilk\t1.10'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_calc_write_table_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_write_table"], {'start_cell': 'C5', 'table_text': 'Item\tPrice\nTea\t2.50'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'C5', 'table_text': 'Item\tPrice\nTea\t2.50'})
         rt.note_removed("libreoffice_calc_write_table", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'start_cell': 'C5', 'table_text': 'Item\tPrice\nTea\t2.50'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'start_cell': 'C5', 'table_text': 'Item\tPrice\nTea\t2.50'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -127,7 +131,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'start_cell': 'C5', 'table_text': 'Item\tPrice\nTea\t2.50'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'start_cell': 'C5', 'table_text': 'Item\tPrice\nTea\t2.50'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_calc_read_range_1():
@@ -161,16 +165,18 @@ async def test_libreoffice_calc_format_numbers_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t45\nRent\t800\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_format_numbers"], {'range': 'B2:B5', 'format_code': '#,##0.00 [$€-407]'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_format_numbers", {'range': 'B2:B5', 'format_code': '#,##0.00 [$€-407]'})
         rt.note_removed("libreoffice_calc_format_numbers", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Sum: 995.75 €', None), f"got {output!r}" + (
+    assert check(str(output), 'Sum: 995.75 €', None), rt.shown_note(was, {'range': 'B2:B5', 'format_code': '#,##0.00 [$€-407]'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'range': 'B2:B5', 'format_code': '#,##0.00 [$€-407]'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_format_numbers_2():
@@ -178,16 +184,18 @@ async def test_libreoffice_calc_format_numbers_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t45\nRent\t800\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_format_numbers"], {'range': 'C2:C6', 'format_code': '#,##0.00 [$$-409]'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_format_numbers", {'range': 'C2:C6', 'format_code': '#,##0.00 [$$-409]'})
         rt.note_removed("libreoffice_calc_format_numbers", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'range': 'C2:C6', 'format_code': '#,##0.00 [$$-409]'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'range': 'C2:C6', 'format_code': '#,##0.00 [$$-409]'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_make_chart_1():
@@ -195,16 +203,18 @@ async def test_libreoffice_calc_make_chart_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_make_chart"], {'range': 'A1:B5', 'title': 'Spending'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_make_chart", {'range': 'A1:B5', 'title': 'Spending'})
         rt.note_removed("libreoffice_calc_make_chart", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'range': 'A1:B5', 'title': 'Spending'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'range': 'A1:B5', 'title': 'Spending'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_make_chart_2():
@@ -212,16 +222,18 @@ async def test_libreoffice_calc_make_chart_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_make_chart"], {'range': 'A1:B4', 'title': 'Expenses'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_make_chart", {'range': 'A1:B4', 'title': 'Expenses'})
         rt.note_removed("libreoffice_calc_make_chart", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'range': 'A1:B4', 'title': 'Expenses'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'range': 'A1:B4', 'title': 'Expenses'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_sort_table_1():
@@ -229,16 +241,18 @@ async def test_libreoffice_calc_sort_table_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_sort_table"], {'range': 'A1:B5', 'column': 'Amount'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_sort_table", {'range': 'A1:B5', 'column': 'Amount'})
         rt.note_removed("libreoffice_calc_sort_table", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Amount', None), f"got {output!r}" + (
+    assert check(str(output), 'Amount', None), rt.shown_note(was, {'range': 'A1:B5', 'column': 'Amount'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'range': 'A1:B5', 'column': 'Amount'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_sort_table_2():
@@ -246,16 +260,18 @@ async def test_libreoffice_calc_sort_table_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_sort_table"], {'range': 'A1:B4', 'column': 'Category'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_sort_table", {'range': 'A1:B4', 'column': 'Category'})
         rt.note_removed("libreoffice_calc_sort_table", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Category', None), f"got {output!r}" + (
+    assert check(str(output), 'Category', None), rt.shown_note(was, {'range': 'A1:B4', 'column': 'Category'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'range': 'A1:B4', 'column': 'Category'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_export_csv_1():
@@ -263,16 +279,18 @@ async def test_libreoffice_calc_export_csv_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_export_csv"], {'file_path': '/tmp/spending.csv'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_export_csv", {'file_path': '/tmp/spending.csv'})
         rt.note_removed("libreoffice_calc_export_csv", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'file_path': '/tmp/spending.csv'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_path': '/tmp/spending.csv'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_export_csv_2():
@@ -280,16 +298,18 @@ async def test_libreoffice_calc_export_csv_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_export_csv"], {'file_path': '/tmp/monthly_budget.csv'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_export_csv", {'file_path': '/tmp/monthly_budget.csv'})
         rt.note_removed("libreoffice_calc_export_csv", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'file_path': '/tmp/monthly_budget.csv'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_path': '/tmp/monthly_budget.csv'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_export_pdf_1():
@@ -297,16 +317,18 @@ async def test_libreoffice_calc_export_pdf_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_export_pdf"], {'file_path': '/tmp/spending.pdf'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_export_pdf", {'file_path': '/tmp/spending.pdf'})
         rt.note_removed("libreoffice_calc_export_pdf", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'file_path': '/tmp/spending.pdf'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_path': '/tmp/spending.pdf'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_export_pdf_2():
@@ -314,16 +336,18 @@ async def test_libreoffice_calc_export_pdf_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_export_pdf"], {'file_path': '/tmp/report.pdf'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_export_pdf", {'file_path': '/tmp/report.pdf'})
         rt.note_removed("libreoffice_calc_export_pdf", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'file_path': '/tmp/report.pdf'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_path': '/tmp/report.pdf'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_filter_rows_above_1():
@@ -331,16 +355,18 @@ async def test_libreoffice_calc_filter_rows_above_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_filter_rows_above"], {'range': 'A1:B5', 'column': 'Amount', 'limit': '100'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_filter_rows_above", {'range': 'A1:B5', 'column': 'Amount', 'limit': '100'})
         rt.note_removed("libreoffice_calc_filter_rows_above", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Amount', None), f"got {output!r}" + (
+    assert check(str(output), 'Amount', None), rt.shown_note(was, {'range': 'A1:B5', 'column': 'Amount', 'limit': '100'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'range': 'A1:B5', 'column': 'Amount', 'limit': '100'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_filter_rows_above_2():
@@ -348,16 +374,18 @@ async def test_libreoffice_calc_filter_rows_above_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_filter_rows_above"], {'range': 'A1:B4', 'column': 'Amount', 'limit': '50'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_filter_rows_above", {'range': 'A1:B4', 'column': 'Amount', 'limit': '50'})
         rt.note_removed("libreoffice_calc_filter_rows_above", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Amount', None), f"got {output!r}" + (
+    assert check(str(output), 'Amount', None), rt.shown_note(was, {'range': 'A1:B4', 'column': 'Amount', 'limit': '50'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'range': 'A1:B4', 'column': 'Amount', 'limit': '50'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_save_as_1():
@@ -365,16 +393,18 @@ async def test_libreoffice_calc_save_as_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_save_as"], {'path': '/tmp/spending.ods'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_save_as", {'path': '/tmp/spending.ods'})
         rt.note_removed("libreoffice_calc_save_as", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'spending.ods — LibreOffice Calc', None), f"got {output!r}" + (
+    assert check(str(output), 'spending.ods — LibreOffice Calc', None), rt.shown_note(was, {'path': '/tmp/spending.ods'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'path': '/tmp/spending.ods'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_save_as_2():
@@ -382,16 +412,18 @@ async def test_libreoffice_calc_save_as_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_save_as"], {'path': '/tmp/budget.ods'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_save_as", {'path': '/tmp/budget.ods'})
         rt.note_removed("libreoffice_calc_save_as", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'path': '/tmp/budget.ods'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'path': '/tmp/budget.ods'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_set_cell_1():
@@ -399,16 +431,18 @@ async def test_libreoffice_calc_set_cell_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_set_cell"], {'cell': 'C2', 'value': '42'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_set_cell", {'cell': 'C2', 'value': '42'})
         rt.note_removed("libreoffice_calc_set_cell", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '42', None), f"got {output!r}" + (
+    assert check(str(output), '42', None), rt.shown_note(was, {'cell': 'C2', 'value': '42'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'cell': 'C2', 'value': '42'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_set_cell_2():
@@ -416,16 +450,18 @@ async def test_libreoffice_calc_set_cell_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_set_cell"], {'cell': 'D5', 'value': '17'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_set_cell", {'cell': 'D5', 'value': '17'})
         rt.note_removed("libreoffice_calc_set_cell", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '17', None), f"got {output!r}" + (
+    assert check(str(output), '17', None), rt.shown_note(was, {'cell': 'D5', 'value': '17'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'cell': 'D5', 'value': '17'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_enter_formula_1():
@@ -433,16 +469,18 @@ async def test_libreoffice_calc_enter_formula_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_enter_formula"], {'cell': 'B7', 'formula': '=SUM(B2:B5)'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_enter_formula", {'cell': 'B7', 'formula': '=SUM(B2:B5)'})
         rt.note_removed("libreoffice_calc_enter_formula", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'cell': 'B7', 'formula': '=SUM(B2:B5)'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'cell': 'B7', 'formula': '=SUM(B2:B5)'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_enter_formula_2():
@@ -450,16 +488,18 @@ async def test_libreoffice_calc_enter_formula_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_enter_formula"], {'cell': 'D2', 'formula': '=MAX(B2:B5)'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_enter_formula", {'cell': 'D2', 'formula': '=MAX(B2:B5)'})
         rt.note_removed("libreoffice_calc_enter_formula", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'cell': 'D2', 'formula': '=MAX(B2:B5)'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'cell': 'D2', 'formula': '=MAX(B2:B5)'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_read_cell_1():
@@ -493,16 +533,18 @@ async def test_libreoffice_calc_set_page_orientation_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_set_page_orientation"], {'orientation': 'Landscape'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_set_page_orientation", {'orientation': 'Landscape'})
         rt.note_removed("libreoffice_calc_set_page_orientation", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'orientation': 'Landscape'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'orientation': 'Landscape'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_calc_set_page_orientation_2():
@@ -510,14 +552,16 @@ async def test_libreoffice_calc_set_page_orientation_2():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_calc_write_table", {'start_cell': 'A1', 'table_text': 'Category\tAmount\nFood\t120.50\nCar\t450\nRent\t80\nBooks\t30.25'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_calc_set_page_orientation"], {'orientation': 'Portrait'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_calc_set_page_orientation", {'orientation': 'Portrait'})
         rt.note_removed("libreoffice_calc_set_page_orientation", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'orientation': 'Portrait'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'orientation': 'Portrait'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

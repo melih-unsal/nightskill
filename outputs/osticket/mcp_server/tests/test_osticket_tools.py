@@ -85,7 +85,7 @@ async def test_osticket_list_answered_tickets_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Invoice 4471 shows the wrong amount', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_osticket_search_tickets_1():
@@ -116,7 +116,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'query': 'Invoice'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Invoice 4471', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
     args, other_args = {'query': 'Invoice'}, {'query': 'zzqx no such entry'}
     try:
@@ -150,7 +150,7 @@ async def test_osticket_list_organizations_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'osTicket', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_osticket_list_users_1():
@@ -181,7 +181,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'column': 'Name'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Tom Becker', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
     args, other_args = {'column': 'Name'}, {'column': 'Status'}
     try:
@@ -225,7 +225,7 @@ async def test_osticket_list_open_tickets_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Password reset email never arrives', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_osticket_list_closed_tickets_1():
@@ -249,5 +249,5 @@ async def test_osticket_list_closed_tickets_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Request: dark mode', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

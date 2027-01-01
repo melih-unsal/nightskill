@@ -92,7 +92,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'name': 'Woodgrove'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Woodgrove Bank', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
     args, other_args = {'name': 'Woodgrove'}, {'name': 'zzqx no such entry'}
     try:
@@ -126,7 +126,7 @@ async def test_espocrm_list_cases_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Slow dashboard', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_espocrm_open_account_1():
@@ -165,7 +165,7 @@ async def test_espocrm_list_contacts_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Lucas Silva', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_espocrm_list_leads_1():
@@ -189,7 +189,7 @@ async def test_espocrm_list_leads_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Test Lead', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_espocrm_open_case_1():
@@ -220,7 +220,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'case_name': 'Slow dashboard'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Woodgrove Bank', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_espocrm_list_account_cases_1():
@@ -251,7 +251,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'account_name': 'Woodgrove Bank'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Slow dashboard', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
     args, other_args = {'account_name': 'Woodgrove Bank'}, {'account_name': 'Proseware Media'}
     try:
@@ -302,7 +302,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Northwind renewal 2027', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_espocrm_list_accounts_1():
@@ -326,7 +326,7 @@ async def test_espocrm_list_accounts_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Woodgrove Bank', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_espocrm_sort_cases_by_priority_1():
@@ -357,7 +357,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Slow dashboard', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_espocrm_open_contact_1():
@@ -388,7 +388,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'contact_name': 'Emma Novak'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Proseware Media', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_espocrm_open_lead_1():

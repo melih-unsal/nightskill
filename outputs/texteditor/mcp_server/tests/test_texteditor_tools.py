@@ -68,16 +68,18 @@ async def test_texteditor_write_text_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["texteditor_write_text"], {'text': 'hello world'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("texteditor_write_text", {'text': 'hello world'})
         rt.note_removed("texteditor_write_text", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hello world', None), f"got {output!r}" + (
+    assert check(str(output), 'hello world', None), rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -94,7 +96,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'text': 'hello world'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'hello world', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'text': 'hello world'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_texteditor_find_replace_once_1():
@@ -102,16 +104,18 @@ async def test_texteditor_find_replace_once_1():
     async with Client(server.mcp) as client:
         await client.call_tool("texteditor_write_text", {'text': 'apple banana apple'})  # setup
         before = rt.read_before(server.APP, server.SPECS["texteditor_find_replace_once"], {'search': 'apple', 'replacement': 'pear'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("texteditor_find_replace_once", {'search': 'apple', 'replacement': 'pear'})
         rt.note_removed("texteditor_find_replace_once", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'pear banana apple', None), f"got {output!r}" + (
+    assert check(str(output), 'pear banana apple', None), rt.shown_note(was, {'search': 'apple', 'replacement': 'pear'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'search': 'apple', 'replacement': 'pear'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_texteditor_save_as_1():
@@ -119,16 +123,18 @@ async def test_texteditor_save_as_1():
     async with Client(server.mcp) as client:
         await client.call_tool("texteditor_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["texteditor_save_as"], {'file_path': '~/Documents/test_note.txt'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("texteditor_save_as", {'file_path': '~/Documents/test_note.txt'})
         rt.note_removed("texteditor_save_as", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'test_note.txt', None), f"got {output!r}" + (
+    assert check(str(output), 'test_note.txt', None), rt.shown_note(was, {'file_path': '~/Documents/test_note.txt'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_path': '~/Documents/test_note.txt'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_texteditor_clear_document_1():
@@ -136,14 +142,16 @@ async def test_texteditor_clear_document_1():
     async with Client(server.mcp) as client:
         await client.call_tool("texteditor_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["texteditor_clear_document"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         result = await client.call_tool("texteditor_clear_document", {})
     output = said(result)
-    assert check(str(output), None, ''), f"got {output!r}" + (
+    assert check(str(output), None, ''), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_texteditor_convert_to_uppercase_1():
@@ -151,16 +159,18 @@ async def test_texteditor_convert_to_uppercase_1():
     async with Client(server.mcp) as client:
         await client.call_tool("texteditor_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["texteditor_convert_to_uppercase"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("texteditor_convert_to_uppercase", {})
         rt.note_removed("texteditor_convert_to_uppercase", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'HELLO WORLD', None), f"got {output!r}" + (
+    assert check(str(output), 'HELLO WORLD', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_texteditor_convert_to_lowercase_1():
@@ -168,16 +178,18 @@ async def test_texteditor_convert_to_lowercase_1():
     async with Client(server.mcp) as client:
         await client.call_tool("texteditor_write_text", {'text': 'HELLO World'})  # setup
         before = rt.read_before(server.APP, server.SPECS["texteditor_convert_to_lowercase"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("texteditor_convert_to_lowercase", {})
         rt.note_removed("texteditor_convert_to_lowercase", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hello world', None), f"got {output!r}" + (
+    assert check(str(output), 'hello world', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_texteditor_convert_to_title_case_1():
@@ -185,16 +197,18 @@ async def test_texteditor_convert_to_title_case_1():
     async with Client(server.mcp) as client:
         await client.call_tool("texteditor_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["texteditor_convert_to_title_case"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("texteditor_convert_to_title_case", {})
         rt.note_removed("texteditor_convert_to_title_case", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Hello World', None), f"got {output!r}" + (
+    assert check(str(output), 'Hello World', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_texteditor_convert_to_opposite_case_1():
@@ -202,14 +216,16 @@ async def test_texteditor_convert_to_opposite_case_1():
     async with Client(server.mcp) as client:
         await client.call_tool("texteditor_write_text", {'text': 'Hello'})  # setup
         before = rt.read_before(server.APP, server.SPECS["texteditor_convert_to_opposite_case"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("texteditor_convert_to_opposite_case", {})
         rt.note_removed("texteditor_convert_to_opposite_case", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hELLO', None), f"got {output!r}" + (
+    assert check(str(output), 'hELLO', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

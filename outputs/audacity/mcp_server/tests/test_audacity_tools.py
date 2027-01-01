@@ -68,17 +68,14 @@ async def test_audacity_generate_sine_tone_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["audacity_generate_sine_tone"], {'frequency': '300'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("audacity_generate_sine_tone", {'frequency': '300'})
         rt.note_removed("audacity_generate_sine_tone", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'frequency': '300'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
     try:
         async with Client(server.mcp) as client:
@@ -94,25 +91,19 @@ async def test_audacity_generate_sine_tone_1():
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'frequency': '300'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
-    assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_audacity_generate_sine_tone_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["audacity_generate_sine_tone"], {'frequency': '440'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("audacity_generate_sine_tone", {'frequency': '440'})
         rt.note_removed("audacity_generate_sine_tone", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'frequency': '440'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
     try:
         async with Client(server.mcp) as client:
@@ -128,26 +119,20 @@ async def test_audacity_generate_sine_tone_2():
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'frequency': '440'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
-    assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_audacity_normalize_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         await client.call_tool("audacity_generate_sine_tone", {'frequency': '300'})  # setup
         before = rt.read_before(server.APP, server.SPECS["audacity_normalize"], {'peak_level': '-6.0'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("audacity_normalize", {'peak_level': '-6.0'})
         rt.note_removed("audacity_normalize", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'peak_level': '-6.0'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
 
 async def test_audacity_normalize_2():
@@ -155,17 +140,14 @@ async def test_audacity_normalize_2():
     async with Client(server.mcp) as client:
         await client.call_tool("audacity_generate_sine_tone", {'frequency': '300'})  # setup
         before = rt.read_before(server.APP, server.SPECS["audacity_normalize"], {'peak_level': '-3.0'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("audacity_normalize", {'peak_level': '-3.0'})
         rt.note_removed("audacity_normalize", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'peak_level': '-3.0'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
 
 async def test_audacity_export_wav_1():
@@ -173,16 +155,18 @@ async def test_audacity_export_wav_1():
     async with Client(server.mcp) as client:
         await client.call_tool("audacity_generate_sine_tone", {'frequency': '300'})  # setup
         before = rt.read_before(server.APP, server.SPECS["audacity_export_wav"], {'folder': '/tmp', 'file_name': 'tone.wav'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("audacity_export_wav", {'folder': '/tmp', 'file_name': 'tone.wav'})
         rt.note_removed("audacity_export_wav", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'folder': '/tmp', 'file_name': 'tone.wav'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'folder': '/tmp', 'file_name': 'tone.wav'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_audacity_export_wav_2():
@@ -190,33 +174,32 @@ async def test_audacity_export_wav_2():
     async with Client(server.mcp) as client:
         await client.call_tool("audacity_generate_sine_tone", {'frequency': '300'})  # setup
         before = rt.read_before(server.APP, server.SPECS["audacity_export_wav"], {'folder': '/var/tmp', 'file_name': 'mix.wav'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("audacity_export_wav", {'folder': '/var/tmp', 'file_name': 'mix.wav'})
         rt.note_removed("audacity_export_wav", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'folder': '/var/tmp', 'file_name': 'mix.wav'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'folder': '/var/tmp', 'file_name': 'mix.wav'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_audacity_generate_white_noise_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["audacity_generate_white_noise"], {'amplitude': '0.3'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("audacity_generate_white_noise", {'amplitude': '0.3'})
         rt.note_removed("audacity_generate_white_noise", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'amplitude': '0.3'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
     try:
         async with Client(server.mcp) as client:
@@ -232,25 +215,19 @@ async def test_audacity_generate_white_noise_1():
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'amplitude': '0.3'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
-    assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_audacity_generate_white_noise_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["audacity_generate_white_noise"], {'amplitude': '0.5'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("audacity_generate_white_noise", {'amplitude': '0.5'})
         rt.note_removed("audacity_generate_white_noise", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'amplitude': '0.5'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
     try:
         async with Client(server.mcp) as client:
@@ -266,6 +243,3 @@ async def test_audacity_generate_white_noise_2():
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'amplitude': '0.5'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
-    assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

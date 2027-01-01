@@ -75,20 +75,21 @@ async def test_typora_append_paragraph_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["typora_append_paragraph"], {'text': 'hello world'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("typora_append_paragraph", {'text': 'hello world'})
         rt.note_removed("typora_append_paragraph", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hello world', None), f"got {output!r}" + (
+    assert check(str(output), 'hello world', None), rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'hello world'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("typora_append_paragraph", {'text': 'hello world'})
@@ -104,27 +105,28 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {'text': 'hello world'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'hello world', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'text': 'hello world'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_typora_add_table_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["typora_add_table"], {'rows': 2, 'columns': 3})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("typora_add_table", {'rows': 2, 'columns': 3})
         rt.note_removed("typora_add_table", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '￼ | ￼ | ￼', None), f"got {output!r}" + (
+    assert check(str(output), '￼ | ￼ | ￼', None), rt.shown_note(was, {'rows': 2, 'columns': 3}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'rows': 2, 'columns': 3}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), '￼ | ￼ | ￼'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.shown_note(was, {'rows': 2, 'columns': 3}, output) + rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("typora_add_table", {'rows': 2, 'columns': 3})
@@ -140,23 +142,25 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {'rows': 2, 'columns': 3}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '￼ | ￼ | ￼', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'rows': 2, 'columns': 3}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_typora_switch_theme_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["typora_switch_theme"], {'theme': 'Night'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("typora_switch_theme", {'theme': 'Night'})
         rt.note_removed("typora_switch_theme", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, 'checked'), f"got {output!r}" + (
+    assert check(str(output), None, 'checked'), rt.shown_note(was, {'theme': 'Night'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'theme': 'Night'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -173,7 +177,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'theme': 'Night'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, 'checked'), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'theme': 'Night'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_typora_set_heading_1():
@@ -181,16 +185,18 @@ async def test_typora_set_heading_1():
     async with Client(server.mcp) as client:
         await client.call_tool("typora_append_paragraph", {'text': 'Test heading line'})  # setup
         before = rt.read_before(server.APP, server.SPECS["typora_set_heading"], {'level': 2})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("typora_set_heading", {'level': 2})
         rt.note_removed("typora_set_heading", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, 'checked'), f"got {output!r}" + (
+    assert check(str(output), None, 'checked'), rt.shown_note(was, {'level': 2}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'level': 2}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_typora_replace_text_1():
@@ -198,16 +204,18 @@ async def test_typora_replace_text_1():
     async with Client(server.mcp) as client:
         await client.call_tool("typora_append_paragraph", {'text': 'apple banana apple'})  # setup
         before = rt.read_before(server.APP, server.SPECS["typora_replace_text"], {'search_text': 'apple', 'replacement_text': 'pear'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("typora_replace_text", {'search_text': 'apple', 'replacement_text': 'pear'})
         rt.note_removed("typora_replace_text", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'pear banana pear', None), f"got {output!r}" + (
+    assert check(str(output), 'pear banana pear', None), rt.shown_note(was, {'search_text': 'apple', 'replacement_text': 'pear'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'search_text': 'apple', 'replacement_text': 'pear'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_typora_word_count_1():
@@ -215,16 +223,18 @@ async def test_typora_word_count_1():
     async with Client(server.mcp) as client:
         await client.call_tool("typora_append_paragraph", {'text': 'alpha beta gamma delta epsilon'})  # setup
         before = rt.read_before(server.APP, server.SPECS["typora_word_count"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("typora_word_count", {})
         rt.note_removed("typora_word_count", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '16 Words', None), f"got {output!r}" + (
+    assert check(str(output), '16 Words', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_typora_list_themes_1():
@@ -234,7 +244,7 @@ async def test_typora_list_themes_1():
         blank = rt.picture()
         result = await client.call_tool("typora_list_themes", {})
     output = said(result)
-    assert check(str(output), 'Pixyll', None), f"got {output!r}" + (
+    assert check(str(output), 'Pixyll', None), rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
@@ -242,7 +252,7 @@ async def test_typora_list_themes_1():
 rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Pixyll'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("typora_list_themes", {})
@@ -258,23 +268,25 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Pixyll', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_typora_show_outline_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["typora_show_outline"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("typora_show_outline", {})
         rt.note_removed("typora_show_outline", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, 'checked'), f"got {output!r}" + (
+    assert check(str(output), None, 'checked'), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -291,5 +303,5 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, 'checked'), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
