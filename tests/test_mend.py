@@ -464,3 +464,13 @@ def test_a_test_opens_a_sample_first_when_its_control_is_not_there() -> None:
     assert not M.correct(t, why) and M.correct(t, why, None, [opener])
     assert [(c.tool, c.args[0].value) for c in t.tests[0].setup] == [("tags_open_file", f"{folder}/sound.wav")]
     assert not M.open_something_first(t, why, [opener])  # once
+
+
+def test_a_find_and_replace_window_is_closed_after_its_work() -> None:
+    def replace() -> S.ToolSpec:
+        return tool("app_replace", [dict(op="type", role="text", name="Find what", text="{find}"), dict(op="click", role="push button", name="Replace All"),
+                                    dict(op="read", source="window")], ("find",), args=[S.ArgValue(name="find", value="a")])
+    why = "every step ran, but the window 'Find and Replace' is still open, with the buttons 'Next', 'Replace', 'Replace All', '{}' and the fields 'Find what'"
+    t = replace()
+    assert M.correct(t, why.format("Close")) and [s.name for s in t.steps] == ["Find what", "Replace All", "Close", None]
+    assert not M.close_after_adding(replace(), why.format("Cancel"))  # Cancel may take it back
