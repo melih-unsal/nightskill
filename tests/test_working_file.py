@@ -145,3 +145,27 @@ def test_what_is_there_is_saved_when_the_actions_are_used_up(tmp_path, monkeypat
     Driver.asks = True  # never saved before: the app asks for the name
     asyncio.run(wf.save_as_it_is(Driver(), path, tmp_path, 0))
     assert path.exists() and did == ["Escape", "ctrl+s", str(path), "Return"]
+
+
+def test_the_question_whether_to_save_is_answered_yes(tmp_path, monkeypatch) -> None:
+    from nightskill.drivers.base import Element, Snapshot
+
+    path, did = tmp_path / samples.WORKING / "example.gsb", []
+    path.parent.mkdir()
+
+    async def no_wait(_s: float) -> None:
+        return None
+    monkeypatch.setattr(wf.asyncio, "sleep", no_wait)
+
+    class Driver:
+        async def snapshot(self) -> Snapshot:
+            asks = "ctrl+s" in did
+            buttons = [Element(id=f"e{n}", role="push button", name=b, window="Warning") for n, b in enumerate(("No", "Save"))]
+            return Snapshot(app="a", driver="d", window_title="Warning" if asks else "a", windows=["a", "Warning"][:1 + asks], elements=buttons if asks else [])
+
+        async def act(self, action) -> None:  # noqa: ANN001
+            did.append(action.keys or action.element_id)
+            if action.element_id == "e1":
+                path.write_text("x")
+    asyncio.run(wf.save_as_it_is(Driver(), path, tmp_path, 0))
+    assert path.exists() and did == ["Escape", "ctrl+s", "e1"]
