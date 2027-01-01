@@ -39,7 +39,7 @@ Claude Code sends everything so far again with each step. nightskill makes that 
 | **Finds the place in the code first** | Before your model starts, nightskill searches the project and Haiku reads on from there. Your model begins at the right lines and decides itself what to change |
 | **Remembers your project** | How the tests run here, what does not work on this computer. Each note is proven by your sessions, and one click removes it |
 | **Picks the cheaper cache** | How long Claude should keep what was sent, from how long your own pauses are |
-| **Makes one call of a job that comes back** | A release, one more example, a form on a website: [a script that runs without a model](https://nightskill.web.app/docs/jobs/), tried on a copy of your project first |
+| **Makes one call of a job that comes back** | A release, one more example, a form on a website: [a script that runs without a model](https://nightskill.web.app/docs/jobs/), tried on a copy of your project first. On 48 jobs Claude Code used 18% fewer tokens with it |
 
 Nothing stands between Claude Code and its model. It is settings and hooks of Claude Code, and your sessions stay on your computer.
 

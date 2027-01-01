@@ -1,4 +1,7 @@
 {
+ "what": "18 bug fixes in nine projects that nobody had looked at",
+ "date": "2027-01-01",
+ "log": "scripts/bench/copilot.py count held",
  "about": "The second measurement, with all parts on. One run of each task on each side. The cost of nightskill includes what Haiku cost when it looked first (ahead). \"Same cache\" gives both sides the price of a cache of five minutes.",
  "model": "claude-sonnet-5-6",
  "summary": {
@@ -492,7 +495,6 @@
    "ahead": [
     {
      "at": 1798827364.6171768,
-     "session": "2d734f58-86bd-4172-981a-d9bd25d610c7",
      "seconds": 12.7,
      "usd": 0.002752555,
      "tokens": 34089
@@ -520,7 +522,6 @@
    "ahead": [
     {
      "at": 1798827297.459585,
-     "session": "0f429bfa-534c-4ae0-91ef-eabbf3b90968",
      "seconds": 19.3,
      "usd": 0.00552694,
      "tokens": 94801
@@ -548,7 +549,6 @@
    "ahead": [
     {
      "at": 1798826916.0542338,
-     "session": "7b653b26-6175-473a-9f3f-c51bccbd02b2",
      "seconds": 11.3,
      "usd": 0.002792645,
      "tokens": 47326
@@ -576,7 +576,6 @@
    "ahead": [
     {
      "at": 1798826894.6255033,
-     "session": "b32e8de7-4fb7-47d5-a3b4-c2af15e3ff7b",
      "seconds": 13.0,
      "usd": 0.00546929,
      "tokens": 122266
@@ -608,7 +607,6 @@
    "ahead": [
     {
      "at": 1798827218.8828056,
-     "session": "8e6a96c6-1248-482d-9f71-25b83912c4b0",
      "seconds": 9.6,
      "usd": 0.00245541,
      "tokens": 24055
@@ -636,7 +634,6 @@
    "ahead": [
     {
      "at": 1798827196.5249915,
-     "session": "564fda1d-852e-43db-b09d-2834666940e2",
      "seconds": 4.8,
      "usd": 0.001403235,
      "tokens": 21014
@@ -668,7 +665,6 @@
    "ahead": [
     {
      "at": 1798827109.798855,
-     "session": "55c7491f-0a70-4f7d-83a8-2361fa28fb62",
      "seconds": 8.5,
      "usd": 0.002337625,
      "tokens": 37304
@@ -699,7 +695,6 @@
    "ahead": [
     {
      "at": 1798827062.85794,
-     "session": "98483630-664a-4269-aaf6-b5531027846e",
      "seconds": 11.5,
      "usd": 0.0029655199999999997,
      "tokens": 39631
@@ -727,7 +722,6 @@
    "ahead": [
     {
      "at": 1798826608.3558717,
-     "session": "1dd9f81a-d478-4818-bba9-736523ee7e65",
      "seconds": 8.0,
      "usd": 0.00198183,
      "tokens": 22101
@@ -755,7 +749,6 @@
    "ahead": [
     {
      "at": 1798826702.0510533,
-     "session": "c5d0fbc8-f86f-4f59-945b-9ebd7400db91",
      "seconds": 11.0,
      "usd": 0.0030263,
      "tokens": 40616
@@ -787,7 +780,6 @@
    "ahead": [
     {
      "at": 1798827375.2381675,
-     "session": "20b53546-6d57-46d9-9673-ae6291d801c7",
      "seconds": 9.8,
      "usd": 0.0026573549999999997,
      "tokens": 47735
@@ -815,7 +807,6 @@
    "ahead": [
     {
      "at": 1798827399.9735503,
-     "session": "d3636cf7-df56-428a-a066-be4baa61e481",
      "seconds": 11.7,
      "usd": 0.004743815,
      "tokens": 85629
@@ -846,7 +837,6 @@
    "ahead": [
     {
      "at": 1798826749.234958,
-     "session": "a8bd57e5-0b1d-4af0-9ee4-1afa030880ee",
      "seconds": 7.4,
      "usd": 0.0038702,
      "tokens": 53230
@@ -877,7 +867,6 @@
    "ahead": [
     {
      "at": 1798826787.1477187,
-     "session": "6125c588-bc42-4bab-936d-cffdf4ecb3fa",
      "seconds": 8.8,
      "usd": 0.0026866650000000004,
      "tokens": 55697
@@ -905,7 +894,6 @@
    "ahead": [
     {
      "at": 1798827033.596689,
-     "session": "e60a8dc4-dc30-4048-99e4-1a44c7178f60",
      "seconds": 18.5,
      "usd": 0.00481733,
      "tokens": 70286
@@ -935,7 +923,6 @@
    "ahead": [
     {
      "at": 1798827003.9589636,
-     "session": "51c4b678-02d7-490d-b438-a2d032e58798",
      "seconds": 9.1,
      "usd": 0.00319881,
      "tokens": 47699
@@ -963,7 +950,6 @@
    "ahead": [
     {
      "at": 1798826608.7808733,
-     "session": "a5e41122-a893-4e4d-a1a9-dbd4f19d2971",
      "seconds": 10.3,
      "usd": 0.0029237200000000003,
      "tokens": 41285
@@ -991,7 +977,6 @@
    "ahead": [
     {
      "at": 1798826608.7138,
-     "session": "dec042e4-fd19-49de-863f-8a09ff157740",
      "seconds": 7.8,
      "usd": 0.002516785,
      "tokens": 41234
