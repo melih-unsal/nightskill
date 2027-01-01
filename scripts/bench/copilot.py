@@ -74,13 +74,13 @@ HELD = {
 LAST = {
     "pytest-dev/pytest": ("src", ["attrs", "hypothesis", "xmlschema", "pygments", "argcomplete", "requests", "mock"]),
     "urllib3/urllib3": ("src", ["pytest", "pytest-timeout", "pytest-socket", "trustme", "cryptography", "idna", "PySocks", "h2", "httpx", "hypercorn", "quart", "quart-trio", "trio", "anyio"]),
-    "agronholm/anyio": ("src", ["pytest", "trio", "hypothesis", "psutil", "exceptiongroup", "trustme", "truststore", "pytest-mock", "blockbuster"]),
+    "agronholm/anyio": ("src", ["pytest", "pytest-timeout", "trio", "hypothesis", "psutil", "exceptiongroup", "trustme", "truststore", "pytest-mock", "blockbuster"]),
     "Kludex/uvicorn": ("", ["pytest", "pytest-mock", "pytest-xdist", "httpx", "websockets", "wsproto", "h11", "httptools", "trustme", "cryptography", "a2wsgi", "watchfiles", "pyyaml", "python-dotenv", "typing_extensions"]),
     "psf/black": ("src", ["pytest", "parameterized", "aiohttp", "colorama", "coverage", "pytest-xdist"]),
     "conan-io/conan": ("", ["pytest", "webtest", "bottle", "parameterized", "mock", "PyJWT", "pluginbase", "docker", "setuptools"]),
     "simonw/datasette": ("", ["pytest", "pytest-asyncio", "pytest-xdist", "beautifulsoup4", "black", "blacken-docs", "trustme", "cogapp", "multipart"]),
-    "simonw/llm": ("", ["pytest", "pytest-httpx", "pytest-asyncio", "pytest-recording", "numpy", "cogapp", "syrupy"]),
-    "pypa/pipx": ("src", ["pytest", "pypiserver", "pytest-mock", "pytest-subprocess"]),
+    "simonw/llm": ("", ["pytest", "pytest-httpx", "pytest-asyncio", "pytest-recording", "numpy", "cogapp", "syrupy", "llm-echo", "pytest-httpx2", "httpx2"]),
+    "pypa/pipx": ("src", ["pytest", "pytest-timeout", "flit_core", "pypiserver", "pytest-mock", "pytest-subprocess"]),
     "celery/kombu": ("", ["pytest", "pytest-freezer", "hypothesis", "Pyro4", "pytz", "pytest-sugar", "msgpack", "redis", "pyyaml", "boto3", "pycurl", "sqlalchemy"]),
     "marshmallow-code/webargs": ("src", ["pytest", "pytest-asyncio", "webtest", "webtest-aiohttp", "pytest-aiohttp", "flask", "django", "bottle", "tornado", "pyramid", "falcon", "aiohttp"]),
     "pdm-project/pdm": ("src", ["pytest", "pytest-mock", "pytest-httpx", "pytest-httpserver", "pytest-xdist", "pytest-rerunfailures"]),
@@ -93,11 +93,11 @@ LAST = {
     "sphinx-doc/sphinx": ("", ["pytest", "pytest-xdist", "defusedxml", "cython", "setuptools", "typing_extensions"]),
     "Textualize/textual": ("src", ["pytest", "pytest-asyncio", "pytest-aiohttp", "pytest-textual-snapshot", "httpx"]),
     "python-trio/trio": ("src", ["pytest", "trustme", "pyopenssl", "jedi", "astor", "async_generator"]),
-    "python-attrs/cattrs": ("src", ["pytest", "hypothesis", "immutables", "typing_extensions", "pytest-xdist", "pytest-benchmark"]),
+    "python-attrs/cattrs": ("src", ["pytest", "msgspec", "orjson", "ujson", "attrs", "hypothesis", "immutables", "typing_extensions", "pytest-xdist", "pytest-benchmark"]),
     "fastapi/typer": ("", ["pytest", "pytest-xdist", "pytest-sugar", "coverage", "shellingham", "rich"]),
-    "modelcontextprotocol/python-sdk": ("src", ["pytest", "pytest-xdist", "pytest-examples", "trio", "inline-snapshot", "dirty-equals", "pillow", "pytest-pretty", "logfire", "opentelemetry-sdk", "coverage"]),
+    "modelcontextprotocol/python-sdk": ("src", ["pytest", "pytest-xdist", "blockbuster", "pytest-examples", "trio", "inline-snapshot", "dirty-equals", "pillow", "pytest-pretty", "logfire", "opentelemetry-sdk", "coverage"]),
     "pre-commit/pre-commit": ("", ["pytest", "covdefaults", "coverage", "distlib", "pytest-env", "re-assert"]),
-    "pypa/cibuildwheel": ("", ["pytest", "pytest-timeout", "pytest-xdist", "filelock", "jinja2", "tomli_w", "validate-pyproject", "setuptools"]),
+    "pypa/cibuildwheel": ("", ["pytest", "pytest-timeout", "pytest-xdist", "filelock", "jinja2", "tomli_w", "validate-pyproject", "setuptools", "pytest-rerunfailures", "xdoctest"]),
 }
 SETS = {"dev": DEV, "test": TEST, "held": HELD, "last": LAST}
 HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3, "last": 2}  # fixes of each project: older ones to learn from, and newer ones to measure
@@ -129,7 +129,7 @@ def prepare(work: Path, repo: str) -> Path:
     if not src.exists():
         subprocess.run(["git", "clone", "-q", "--shallow-since=2026-04-01", f"https://github.com/{repo}", str(src)], check=True)
     if not venv.exists():
-        subprocess.run(["uv", "venv", "-q", "--seed", str(venv)], check=True)
+        subprocess.run(["uv", "venv", "-q", "--seed", "--python", "3.12" if repo in LAST else "3", str(venv)], check=True)
         subprocess.run(["uv", "pip", "install", "-q", "--python", str(venv / "bin/python"), str(src), *code_of(repo)[1]], check=True)
     return src
 
@@ -155,6 +155,10 @@ def checkout(work: Path, repo: str, commit: str, d: Path, tests: list[str] | Non
     for a in (["init", "-q", "-b", "main"], ["fetch", "-q", "--no-tags", "--update-shallow", f"file://{src}", parent], ["reset", "-q", "--hard", parent]):
         subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
     (d / ".git/FETCH_HEAD").unlink(missing_ok=True)
+    for f in (work / "venv" / name_of(repo)).glob("lib/python*/site-packages/**/*version*.py"):  # a build writes the version into a file that git ignores
+        mine = d / code_of(repo)[0] / f.relative_to(next(x for x in f.parents if x.name == "site-packages"))
+        if mine.parent.is_dir() and not mine.exists() and not sh("git", "check-ignore", "-q", str(mine), d=d).returncode:
+            shutil.copy(f, mine)
     if tests:
         put_tests(work, repo, commit, d)
     return d
