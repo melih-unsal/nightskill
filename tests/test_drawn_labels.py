@@ -226,3 +226,36 @@ def test_the_buttons_of_the_window_frame_are_no_controls_of_the_app():
     bar = [button(n, f"0.0.{i}") for i, n in enumerate(("Minimize", "Maximize", "Close"))]
     other = button("Restore", "0.4.1")
     assert [p[0].name for p in _without_frame([*bar, other])] == ["Close", "Restore"]
+
+
+def test_buttons_are_named_after_the_captions_under_them() -> None:
+    from nightskill.drivers.atspi import _name_captioned
+
+    def side(n: int, role: str = "toggle button", name: str = "") -> Element:
+        return Element(id=f"e{n}", role=role, name=name, bbox=(8, 100 + 91 * n, 68, 58))
+    said = [("Gantt", (25, 160, 33, 16)), ("Tasks", (24, 251, 36, 16)), ("Resource\nUsage", (12, 342, 60, 33)), ("2 rows", (300, 160, 40, 16))]
+    views = [side(0), side(1), side(2)]
+    _name_captioned(views, said)
+    assert [v.name for v in views] == ["Gantt", "Tasks", "Resource Usage"] and views[0].attrs["nameless"] == "1"
+    alone = [side(0), side(1, name="Zoom")]
+    _name_captioned(alone, said)  # one text under one button is no row of captions
+    assert [v.name for v in alone] == ["", "Zoom"]
+
+
+def test_a_reset_puts_the_gnome_settings_back(monkeypatch, tmp_path) -> None:
+    from nightskill.drivers import atspi
+
+    monkeypatch.setattr(atspi, "own_home", lambda: True)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    d, file = atspi.LinuxAtspiDriver(), tmp_path / ".config/dconf/user"
+    file.parent.mkdir(parents=True)
+    file.write_bytes(b"view=gantt")
+    d._gnome_settings()
+    file.write_bytes(b"view=resources")
+    d._gnome_settings()  # opened again: what it was the first time counts
+    d._gnome_settings(back=True)
+    assert file.read_bytes() == b"view=gantt"
+    monkeypatch.setattr(atspi, "own_home", lambda: False)  # on your own screen they are yours
+    file.write_bytes(b"mine")
+    d._gnome_settings(back=True)
+    assert file.read_bytes() == b"mine"

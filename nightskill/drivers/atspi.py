@@ -577,6 +577,7 @@ class LinuxAtspiDriver(UIDriver):
         self._told_names: dict[tuple[str, str], str] = {}  # the names nameless fields had, by window and path
         self._last_ts = 0.0
         self._tables: list[tuple[Any, str, str]] = []  # spreadsheet tables of the last snapshot: (accessible, path, window)
+        self._dconf: bytes | None = None
         self._click_mode = os.environ.get("NIGHTSKILL_CLICK_MODE", "mouse")  # mouse | action
 
     async def _call(self, fn, *args):  # noqa: ANN001, ANN202
@@ -599,6 +600,7 @@ class LinuxAtspiDriver(UIDriver):
 
     def _launch_sync(self) -> None:
         self._last, self._last_ts = [], 0.0
+        self._gnome_settings()
         cmd = self.app["launch"]
         env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi", **own_tmp()}
         if (prepare := settings_of(self.app)) and own_home():
@@ -750,7 +752,23 @@ class LinuxAtspiDriver(UIDriver):
         time.sleep(0.8)
         _wait_gone(stopped)  # OBS writes its scenes when it ends: after the reset they would be back
         clean_up(self.app)
+        self._gnome_settings(back=True)
         self._launch_sync()
+
+    def _gnome_settings(self, back: bool = False) -> None:
+        """Keeps what the GNOME settings were when the app was opened first, and puts them `back` at a reset: an app that
+        remembers its last view opened in the view the test before had left. Only in a HOME of nightskill's."""
+        if not own_home():
+            return
+        file = Path.home() / ".config/dconf/user"
+        with contextlib.suppress(OSError):
+            if not back:
+                if self._dconf is None:
+                    self._dconf = file.read_bytes() if file.is_file() else b""
+            elif self._dconf:
+                file.write_bytes(self._dconf)
+            elif self._dconf == b"":
+                file.unlink(missing_ok=True)
 
     async def close(self) -> None:
         process = self.app.get("process")
@@ -1258,6 +1276,7 @@ class LinuxAtspiDriver(UIDriver):
                         if child is not None:
                             stack.append((child, f"{path}.{ci}", depth + 1, role, inner, tree, table))
         _name_fields([p[0] for p in pairs], said)
+        _name_captioned([p[0] for p in pairs], said)
         _keep_names([p[0] for p in pairs], self.__dict__.setdefault("_told_names", {}), changing)
         for el, acc in _entries(loose, [p[0] for p in pairs]):
             counter += 1
@@ -2953,6 +2972,26 @@ def _name_fields(elements: list[Element], said: list[tuple[str, tuple[int, int, 
         if near and re.search(r"[^\W\d_]{2,}", name := near[1].strip().rstrip(": ")):
             el.name = name
             el.attrs["nameless"] = "1"  # a tool learned before knows it as the field without a name
+
+
+def _name_captioned(elements: list[Element], said: list[tuple[str, tuple[int, int, int, int]]]) -> None:
+    """Names the buttons without a name after the caption right under them: the big buttons at the side of Planner (Gantt, Tasks,
+    Resources), four alike in the tree, were "toggle button ''" each, and no tool could say which view it opens. Only when
+    two or more of one kind have one: a text that happens to be under a button is no caption."""
+    found: dict[str, list[tuple[Element, str]]] = {}
+    for el in elements:
+        if el.name or not el.bbox or el.role not in ("toggle button", "push button", "radio button"):
+            continue
+        x, y, w, h = el.bbox
+        under = [(b[1] - (y + h), text) for text, b in said
+                 if -2 <= b[1] - (y + h) <= 14 and abs((b[0] + b[2] / 2) - (x + w / 2)) <= 6 and b[2] <= w + 30]
+        if under and re.search(r"[^\W\d_]{2,}", name := " ".join(min(under)[1].split())) and len(name) <= 30:
+            found.setdefault(el.role, []).append((el, name))
+    for named in found.values():
+        if len(named) > 1 and len({n for _, n in named}) == len(named):
+            for el, name in named:
+                el.name = name
+                el.attrs["nameless"] = "1"
 
 
 def _without_frame(pairs: list[tuple[Element, Any]]) -> list[tuple[Element, Any]]:
