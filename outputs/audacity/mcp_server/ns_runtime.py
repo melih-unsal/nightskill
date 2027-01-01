@@ -652,11 +652,12 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
         if not res.get("ok") and _NOT_DONE.search(str(res.get("error"))):
             _entered = was
         if res.get("ok"):
-            global _acted, _settled, _seen, _done_at
+            global _acted, _began, _settled, _seen, _done_at
             waited = res.get("waited")  # None: a driver that pauses for 0.3 s, and the step's own pause follows
             _done_at = time.monotonic() - (0.3 if waited is None else waited)
             _seen, _settled = None, waited is not None and "NIGHTSKILL_STEP_DELAY" not in os.environ
             _acted = _acted or action.get("kind") != "key" or str(action.get("keys")).lower() != "escape"
+            _began = _began or action.get("kind") != "click" or (action.get("selector") or {}).get("role") != "menu"
             return res
         if "not found" in str(res.get("error")) and time.monotonic() > look and (only := _only_field(action.get("selector") or {})):
             action = {**{k: v for k, v in action.items() if k != "selector"}, "element_id": only}
@@ -719,6 +720,57 @@ def _leave_page() -> bool:
             return False
     _warning = f"{_warning} The page the last call had left open was closed with {back!r}.".strip()
     return True
+
+
+_began = False  # the running call did more than open a menu
+_views: list[tuple[str, str]] = []  # the switches (role, path) that were on before a call of this session turned another one on
+_SWITCHES = ("toggle button", "radio button")
+
+
+def _on(snap: dict[str, Any] | None) -> dict[tuple[str, str], bool]:
+    return {(e["role"], e["path"]): "checked" in (e.get("states") or []) for e in (snap or {}).get("elements") or []
+            if e.get("role") in _SWITCHES and e.get("path")}
+
+
+def _switched(first: dict[str, Any] | None, now: dict[str, Any] | None) -> list[tuple[str, str]]:
+    """The switches that went off because the one next to them went on: the buttons at the side of a window for its views."""
+    was, is_ = _on(first), _on(now)
+    if set(was) != set(is_):
+        return []
+    gone = [k for k in was if was[k] and not is_[k]]
+    came = {k[1].rpartition(".")[0].rpartition(".")[0] for k in is_ if is_[k] and not was[k]} | {
+        k[1].rpartition(".")[0] for k in is_ if is_[k] and not was[k]}
+    return [k for k in gone if k[1].rpartition(".")[0] in came or k[1].rpartition(".")[0].rpartition(".")[0] in came]
+
+
+def _in_the_right_view(run: Any) -> str:
+    """A planner has a view for tasks and one for resources, with other menus and buttons, and it stays in the last one. A call that
+    does not find where it begins goes back to the views that earlier calls of this session left, one after the other."""
+    global _seen, _warning, _began
+    try:
+        return run()
+    except ToolError as exc:
+        if "not found" not in str(exc) or _began or not _views:
+            raise
+        for role, path in list(_views):
+            if _acted:  # a menu is open
+                _act({"kind": "key", "keys": "Escape"}, 0)
+            there = next((e for e in snapshot().get("elements") or [] if (e.get("role"), e.get("path")) == (role, path)), None)
+            if there is None or "checked" in (there.get("states") or []):
+                continue
+            with _client() as c:
+                c.post("/act", json={"kind": "click", "element_id": there["id"]})
+            _seen = None
+            time.sleep(0.6)
+            try:
+                out = run()
+            except ToolError as again:
+                if "not found" not in str(again) or _began:
+                    raise
+                continue
+            _warning = f"{_warning} The app was in another view, which an earlier call had opened: it is back in the view this tool needs.".strip()
+            return out
+        raise
 
 
 _IN_TABS = ("check box", "radio button", "push button", "toggle button", "combo box", "spin button", "slider", "text", "password text")
@@ -3952,8 +4004,8 @@ def read_direct(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
 
 
 def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _acted, _entered, _explanation, _warning, _sure, _answer, _unseen, _question, _page_left
-    started, _acted, _entered, _sure = time.monotonic(), False, False, hints(spec)[1]
+    global _acted, _began, _entered, _explanation, _warning, _sure, _answer, _unseen, _question, _page_left
+    started, _acted, _began, _entered, _sure = time.monotonic(), False, False, False, hints(spec)[1]
     _first_field.clear()
     _answer = _sure and bool(spec.get("untested")) and not reaches_others(spec["untested"])
     if not _reply:
@@ -4004,7 +4056,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         desktop = tell and app.get("kind") != "web"
         drawn = desktop and any(t.get("drawn") for t in spec.get("tests") or [])
         blank = _shot() if desktop else None
-        out = (run_outward if spec.get("untested") else run_steps)(chosen(spec, prepared(spec), params), params)
+        steps = chosen(spec, prepared(spec), params)
+        out = run_outward(steps, params) if spec.get("untested") else _in_the_right_view(lambda: run_steps(steps, params))
         if app.get("kind") != "web" and (label := promised(spec)) and label.lower() not in str(out).lower():
             # Another tool left another page open. Escape goes back in many apps, then the tool looks once more.
             with contextlib.suppress(ToolError):
@@ -4033,6 +4086,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
         if app.get("kind") != "web" and not any(st.get("op") in ("type", "select") for st in spec["steps"]):
             back = _way_back(_seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
             _page_left = back if back != _way_back(first) else ""
+        if app.get("kind") != "web":
+            _views.extend(v for v in _switched(first, _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look()) if v not in _views)
         if tell:
             # The look for a window left open was a moment ago, and nothing was done since: the same screen.
             now = _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look()
