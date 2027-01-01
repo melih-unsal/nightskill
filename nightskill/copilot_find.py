@@ -194,12 +194,12 @@ def hint(asked, root, folder, code=True, seconds=3.0):
     return "\n".join(out)
 
 
-PLACE = re.compile(r"^[-* ]*`?([^\s`:]+\.\w+):(\d+)-(\d+)`?", re.M)
+PLACE = re.compile(r"^[-*\d. ]*`?([^\s`:]+\.\w+):(\d+)-(\d+)`?", re.M)
 BRIEF = 16000  # characters of code that go along
 
 
 def brief(said, root):
-    """What the small model found, with the code of the places it names. It says only the lines, so the code is exact and costs it nothing."""
+    """The code of the places that the small model named. What it wrote beside them is left out: it only says where to look, and the larger model decides."""
     top, left, out = os.path.realpath(root), BRIEF, []
     for path, a, b in PLACE.findall(said)[:8]:
         file = os.path.realpath(os.path.join(top, path))
@@ -215,4 +215,4 @@ def brief(said, root):
         left -= len(text)
     if not out:
         return ""
-    return "\n\n".join(["A smaller model looked into this request first (nightskill). It only read. Its findings can be wrong, but the code below is as it is in the files now, so it need not be read again.", said.strip(), *out])
+    return "\n\n".join(["Places in the code that probably belong to this request, found by a search beforehand (nightskill). They are as they are in the files now, so they need not be read again. There may be others.", *out])
