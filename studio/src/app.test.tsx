@@ -38,6 +38,7 @@ describe('the copilot of Claude Code', () => {
     await waitFor(() => expect(screen.queryByText(/npm test -- --run/)).toBeNull());
     screen.getByText(/change together/);
     screen.getByText(/remembers 412 earlier changes/);
+    screen.getByText(/In 7 of 8 a file that it named was changed/);
     fireEvent.click(screen.getByRole('switch', { name: /Work beside/ }));
     await waitFor(() => expect(screen.queryByText(/tokens were not sent/)).toBeNull());
     expect(screen.queryByText('Haiku looks first')).toBeNull();

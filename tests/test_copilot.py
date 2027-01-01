@@ -464,7 +464,7 @@ def test_a_file_that_a_command_changed_counts_as_changed(project):
     assert C.written("sed -n 1,20p src/price.py; grep -rn total src/note.py", root) == set()
 
 
-def test_the_copilot_keeps_quiet_in_a_project_where_it_was_wrong(project, tmp_path):
+def test_the_copilot_keeps_quiet_in_a_project_where_it_was_wrong(project, tmp_path, monkeypatch):
     """What was named is compared with what was changed. Code goes along again when the places are right again."""
     sessions = []
     for n in range(12):
@@ -474,4 +474,7 @@ def test_the_copilot_keeps_quiet_in_a_project_where_it_was_wrong(project, tmp_pa
     right = [{"session": f"s{n}", "named": ["src/price.py", "src/mail.ts"]} for n in range(8)]
     assert C.outcomes(wrong, sessions) == {root: [False] * 8} and C.unsure([False] * 8) and not C.unsure([False] * 7)
     assert not C.unsure(C.outcomes(wrong + right, sessions)[root])
+    monkeypatch.setattr(C, "past", lambda days=0: sessions)
+    monkeypatch.setattr(C, "went", lambda days=0: [{"at": 0, "usd": 0, "seconds": 1, **x} for x in right + wrong[:2]])
+    assert C.status()["right"] == {"of": 10, "times": 8}
     assert C.outcomes([{"session": "s1", "named": []}, {"session": "gone", "named": ["a.py"]}], sessions) == {}
