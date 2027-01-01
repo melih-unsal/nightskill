@@ -2616,9 +2616,9 @@ def watch_cmd(
 
 @app.command("copilot")
 def copilot_cmd(
-    what: str = typer.Argument("status", metavar="[on|off|status|open|now|forget|ahead|no-ahead]", help="on: from then on it goes by itself. off: takes back "
+    what: str = typer.Argument("status", metavar="[check|on|off|status|open|now|forget|ahead|no-ahead]", help="check: what your sessions cost and what of it need not have been, nothing is changed. on: from then on it goes by itself. off: takes back "
                                "exactly what was added. open: the page with what it saved. now: learn from the sessions at once. ahead, no-ahead: whether Haiku looks into a request before a larger model begins"),
-    json_: bool = typer.Option(False, "--json", help="status, for programs"),
+    json_: bool = typer.Option(False, "--json", help="status and check, for programs"),
     project: str = typer.Option("", "--project", help="forget: the folder of the project"),
     note: str = typer.Option("", "--note", help="forget: the note that is wrong, as it is shown"),
     budget: float = typer.Option(0.25, "--budget", "-b", help="now: the most to spend on the model, in US dollars"),
@@ -2644,6 +2644,8 @@ def copilot_cmd(
                           f"nightskill puts tools away after {C.ENOUGH} sessions, there are {n} so far.") + " See it: nightskill copilot", highlight=False, soft_wrap=True)
             if not jobs:
                 console.print('[dim]One call for a job that comes back needs more: uv tool install "nightskill[lite]", then this again.[/]', highlight=False, soft_wrap=True)
+        elif what == "check":
+            _copilot_check(json_)
         elif what == "off":
             console.print("Off. Your settings of Claude Code are as they were before." if C.off() else "It was not on.", highlight=False)
         elif what == "learn":  # the hook starts it
@@ -2675,7 +2677,7 @@ def copilot_cmd(
                 return
             _copilot_status(got)
         else:
-            _fail(Problem(f"copilot has no {what}", "on, off, status, open, now, forget, ahead or no-ahead", code=2))
+            _fail(Problem(f"copilot has no {what}", "check, on, off, status, open, now, forget, ahead or no-ahead", code=2))
     except C.CopilotError as exc:
         _fail(Problem(str(exc), "nightskill copilot status"))
 
@@ -2687,6 +2689,38 @@ def _reader(budget: float) -> Any:
         return Reader(budget)
     except W.WebJobError as exc:
         _fail(Problem(str(exc), "nightskill init sets up a model"))
+
+
+def _copilot_check(json_: bool) -> None:
+    from nightskill import copilot as C
+
+    with console.status("Reading your sessions of the last 30 days") if not json_ else contextlib.nullcontext():
+        sessions, sizes = C.past(), None
+        away = C.unused(sessions, 1)
+        if sessions and any(away.values()):  # two requests that say hi, to Haiku: how much your Claude Code sends with every step
+            with contextlib.suppress(C.CopilotError):
+                sizes = (C.first_request({}), C.first_request(C.settings(away)))
+        got = C.check(sessions, sizes)
+    if json_:
+        print(json.dumps(got, ensure_ascii=False))
+        return
+
+    def say(x: str) -> None:
+        console.print(x, highlight=False, markup=False, soft_wrap=True)
+
+    if not sessions:
+        return say("There are no sessions of Claude Code on this computer from the last 30 days.")
+    say(f"Your last 30 days with Claude Code: {got['sessions']} sessions, {got['requests']:,} steps, {got['tokens'] / 1e6:,.1f}M tokens, ${got['usd']:,.2f} at API prices\n")
+    say("What of it need not have been:")
+    if got["tool_tokens"]:
+        say(f"  {got['tool_tokens'] / 1e6:>7,.1f}M tokens   descriptions of {len(got['tools'])} tools and {len(got['skills'])} skills that you never used, sent {got['requests']:,} times (at least ${got['tool_usd']:,.2f})")
+    if got["cache"]:
+        say(f"  ${got['cache_usd']:>7,.2f}         the cache was kept for {'an hour' if got['cache'] == '5m' else 'five minutes'}, and your pauses are cheaper with {'five minutes' if got['cache'] == '5m' else 'an hour'}")
+    if got["searching"]:
+        say(f"  {got['searching']:>7.0%}          of the steps were reading and searching before the first change")
+    if got["could"] and got["usd"]:
+        say(f"\nAt least ${got['could']:,.2f} of ${got['usd']:,.2f}, {got['could'] / got['usd']:.0%}, without the searching.")
+    say("\nNothing was changed. Switch it on: nightskill copilot on")
 
 
 def _copilot_status(got: dict[str, Any]) -> None:

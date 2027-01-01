@@ -33,7 +33,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from nightskill import copilot_hook
+from nightskill import copilot_find, copilot_hook
 from nightskill.copilot_hook import write
 
 # Built-in tools that a session can do without, with the words of a request that ask for them. Files, the shell, questions, plans,
@@ -71,6 +71,7 @@ class Session:
     first: int = 0  # tokens of the first request: what is sent with every step
     model: str = ""
     answer: str = ""
+    later: list[str] = field(default_factory=list)  # what the person said after Claude had answered
 
 
 def _text(content: Any) -> str:
@@ -95,6 +96,8 @@ def read(file: Path) -> Session | None:
                 said = _text(content)
                 if not e.get("isMeta") and not s.asked and not said.startswith("<"):
                     s.asked = said
+                elif s.asked and s.answer and not e.get("isMeta") and not e.get("isCompactSummary") and not said.startswith("<") and len(said) < 2000:
+                    s.later.append(said)
                 s.skills |= set(re.findall(r"<command-name>/?([\w:.-]+)", said))
             for b in content if isinstance(content, list) else []:
                 if b.get("type") == "tool_result" and b.get("tool_use_id") in open_:
@@ -150,6 +153,7 @@ class Line(BaseModel):
     text: str = Field(description="one fact in under 30 words, without a word about the past jobs")
     command: str = Field("", description="when the fact is how to run something: the command, as it was run in a session and worked")
     sessions: list[int] = Field(description="the numbers of the sessions that show it")
+    corrected: bool = Field(False, description="true when the person had to say it after the agent had answered")
 
 
 class Notes(BaseModel):
@@ -173,7 +177,8 @@ def digest(sessions: list[Session], chars: int = 60_000) -> str:
             keep = 500 if bad or re.search(r"rror|not found|No module|FAILED|usage:", said[-1500:]) else 120
             row = f"{name}{' FAILED' if bad else ''}: {_here(what, s.cwd)[:400]}\n  -> {_here(said.strip()[-keep:], s.cwd)}"
             rows.append("\n".join("(left out: a password or a key)" if SECRET.search(x) else x for x in row.split("\n")))
-        out.append("\n".join(rows)[:each])
+        said = [f"The person said later: {'(left out)' if SECRET.search(x) else ' '.join(x.split())[:300]}" for x in s.later[:8]]
+        out.append("\n".join([rows[0], *said, *rows[1:]])[:each])
     return "\n\n".join(out)
 
 
@@ -190,7 +195,7 @@ def proven(notes: Notes, sessions: list[Session]) -> list[str]:
                 continue
             if line.command.strip() not in text:
                 text = f"{text.rstrip('.')}: `{line.command.strip()}`"
-        elif len({n for n in line.sessions if 0 < n <= len(sessions)}) < 2:
+        elif len(those := {n for n in line.sessions if 0 < n <= len(sessions)}) < (1 if line.corrected and any(sessions[n - 1].later for n in those) else 2):
             continue
         if sum(map(len, out)) + len(text) <= NOTES_CHARS:
             out.append(text)
@@ -536,6 +541,16 @@ async def update(reader: Any, tell: Callable[[str], None] = lambda _: None, now:
             await _update(reader, tell, now)
 
 
+def asked_and_changed(sessions: list[Session]) -> list[tuple[str, list[str]]]:
+    """Which files were changed for which request, for the memory of the finder (copilot_find.py)."""
+    rows = []
+    for x in sessions:
+        top = os.path.realpath(copilot_hook.checkout_of(x.cwd) or x.cwd)
+        paths = {os.path.realpath(p) for name, given, _, wrong in x.steps if name in ("Edit", "Write", "MultiEdit") and not wrong and (p := str(given.get("file_path", "")))}
+        rows.append((x.asked, sorted(os.path.relpath(p, top).replace(os.sep, "/") for p in paths if p.startswith(top + os.sep))))
+    return rows
+
+
 async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
     s, sessions = state(), await asyncio.to_thread(past)
     came_back = any(s["away"].values()) and not any("to" not in x for x in s.get("spans", []))  # what is sent now has to be counted again
@@ -551,6 +566,7 @@ async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
         if x.cwd and Path(x.cwd).is_dir() and (Path(copilot_hook.root_of(x.cwd)) / ".git").exists():
             groups.setdefault(copilot_hook.root_of(x.cwd), []).append(x)
     for root, mine in groups.items():
+        copilot_find.keep_asked(root, str(folder()), asked_and_changed(mine))
         known = state().get("projects", {}).get(root, {})
         seen = set(known.get("sessions", []))
         if len(mine) < 2 or len([x for x in mine if x.file.stem not in seen]) < (1 if now else NEW if known else 2):
@@ -621,6 +637,43 @@ def saved(s: dict[str, Any], sessions: list[Session], first: list[dict[str, Any]
             "learning_usd": round(sum(p.get("usd", 0) for p in s.get("projects", {}).values()), 5),
             "projects": [{"path": k, "name": Path(k).name, "notes": p["notes"], "sessions": len(p["sessions"])} for k, p in s.get("projects", {}).items()],
             "sessions": sorted(rows, key=lambda x: -x["at"]), "waiting": max(0, ENOUGH - len(sessions)) if not any(s.get("away", {}).values()) else 0}
+
+
+SEARCH = re.compile(r"^\s*(?:cd [^;&|]+[;&]+\s*)?(?:rg|grep|find|ls|cat|head|tail|sed -n|tree|wc|git (?:log|show|diff|status|grep|ls-files))\b")
+
+
+def check(sessions: list[Session], sizes: tuple[int, int] | None = None) -> dict[str, Any]:
+    """What these sessions cost and what of it need not have been, from the sessions alone. Nothing is changed.
+
+    sizes: the tokens of the shortest request now, and without the tools that none of these sessions used."""
+    steps = looked = 0
+    tokens, usd, by = 0, 0.0, Counter()
+    for s in sessions:
+        each = [spent(u, s.model) for u in s.calls.values()]
+        tokens, usd = tokens + sum(a for a, _ in each), usd + sum(b for _, b in each)
+        by[next((k for k in PRICES if k in s.model), "other")] += len(s.calls)
+        begun = next((n for n, (name, *_) in enumerate(s.steps) if name in ("Edit", "Write", "MultiEdit", "NotebookEdit")), None)
+        if begun is not None:  # a session that changed something: what it did to find the place
+            steps += len(s.steps)
+            looked += sum(name in ("Read", "Grep", "Glob") or (name == "Bash" and bool(SEARCH.match(str(given.get("command", ""))))) for name, given, *_ in s.steps[:begun])
+    away = unused(sessions, 1)
+    less = sizes[0] - sizes[1] if sizes else 0
+    tools = sum(less * len(s.calls) * p[2] / 1e6 for s in sessions if (p := price(s.model)))
+    kinds = Counter()
+    for s in sessions:
+        for u in s.calls.values():
+            kinds.update({k: int((u.get("cache_creation") or {}).get(f"ephemeral_{k}_input_tokens") or 0) for k in HOLDS})
+    cache, hold = 0.0, None
+    if any(kinds.values()):
+        used = kinds.most_common(1)[0][0]
+        cost = {k: cached(sessions, k) for k in HOLDS}
+        best = min(cost, key=lambda k: cost[k])
+        if best != used and cost[best] < 0.97 * cost[used]:
+            cache, hold = cost[used] - cost[best], best
+    return {"sessions": len(sessions), "requests": sum(len(s.calls) for s in sessions), "tokens": tokens, "usd": round(usd, 4), "models": dict(by),
+            "tools": away["tools"], "skills": away["skills"], "before": sizes[0] if sizes else None, "after": sizes[1] if sizes else None,
+            "tool_tokens": less * sum(len(s.calls) for s in sessions), "tool_usd": round(tools, 4), "cache": hold, "cache_usd": round(cache, 4),
+            "searching": round(looked / steps, 3) if steps else 0, "could": round(tools + cache, 4)}
 
 
 def forget(project: str, note: str) -> bool:
@@ -715,7 +768,7 @@ def bench_learn(work: Path, repo: str, name: str, arm: str) -> None:
     d = work / "data" / name
     d.mkdir(parents=True, exist_ok=True)
     cost = {k: round(cached(every, k), 5) for k in HOLDS}
-    (d / "learned.json").write_text(json.dumps({"away": unused(every, ENOUGH), "cache": min(cost, key=lambda k: cost[k]), "cache_cost": cost, "notes": notes, "usd": reader.spent.usd, "sessions": len(mine), "all sessions": len(every)}, indent=1, ensure_ascii=False))
+    (d / "learned.json").write_text(json.dumps({"away": unused(every, ENOUGH), "cache": min(cost, key=lambda k: cost[k]), "cache_cost": cost, "notes": notes, "asked": asked_and_changed(mine), "usd": reader.spent.usd, "sessions": len(mine), "all sessions": len(every)}, indent=1, ensure_ascii=False))
     print(name, len(mine), "of", len(every), "sessions", f"${reader.spent.usd:.4f}", *notes, sep="\n  ")
 
 
@@ -726,6 +779,8 @@ def bench_dress(data: Path, d: Path, model: str) -> tuple[list[str], dict[str, s
     s, state = d / ".claude/settings.json", d.parent / "state.json"
     write(str(state), {"settings": str(s), "words": OPTIONAL, "away": got["away"] if "trim" in parts else {}, "projects": {str(d.resolve()): {"told": told(got["notes"] if "notes" in parts else [])}},
                        "find": "find" in parts, "ahead": scout() if "ahead" in parts else None})
+    copilot_find.keep_asked(str(d.resolve()), str(d.parent), got.get("asked", []))
+    copilot_find.remember(str(d.resolve()), str(d.parent))  # as in a project that was opened before
     out = settings(got["away"] if "trim" in parts else {})
     command = " ".join(["/usr/bin/python3", "-I", "-S", str(Path(copilot_hook.__file__).resolve()), str(state)])  # a run sees its own /tmp, where the Python of this program may be
     out["hooks"] = {e: [{"hooks": [{"type": "command", "command": command, "timeout": seconds}]}] for e, seconds in WAITS.items()}
