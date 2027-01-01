@@ -14,6 +14,7 @@ Claude Code runs as it comes, with all of its tools, on the login of this comput
 from __future__ import annotations
 
 import concurrent.futures as futures
+import contextlib
 import json
 import math
 import os
@@ -274,7 +275,11 @@ def claude(work: Path, repo: str, d: Path, ask: str, out: Path, more: list[str],
             subprocess.run(cmd, cwd=d, env=env_of(work, repo, d) | extra, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=900)
         except subprocess.TimeoutExpired:
             pass
-    events = [json.loads(x) for x in (out / "events.jsonl").open() if x.startswith("{")]
+    events = []
+    for x in (out / "events.jsonl").open(errors="replace"):
+        with contextlib.suppress(ValueError):  # two processes sometimes write into the same line
+            events.append(json.loads(x))
+    events = [e for e in events if isinstance(e, dict)]
     end = next((e for e in reversed(events) if e.get("type") == "result"), {})
     usage = [u for u in (end.get("modelUsage") or {}).values()]
     kinds = ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
