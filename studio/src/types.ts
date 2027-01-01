@@ -75,3 +75,10 @@ declare global { interface Window { nightskill?: Desktop } }
 export class Problem extends Error {
   constructor(message: string, public problem = 'other') { super(message); }
 }
+/** What the copilot of Claude Code saved (nightskill/copilot.py). */
+export interface Saved {
+  on: boolean; there: boolean; before: number | null; after: number | null; away: { tools: string[]; skills: string[] }; waiting: number;
+  not_sent: number; usd_not_sent: number; tokens: number; usd: number; learning_usd: number;
+  projects: { path: string; name: string; notes: string[]; sessions: number }[];
+  sessions: { id: string; at: number; project: string; asked: string; requests: number; tokens: number; not_sent: number; usd: number }[];
+}

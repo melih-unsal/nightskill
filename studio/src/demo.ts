@@ -1,4 +1,4 @@
-import type { Agent, Bridge, Card, Event, Flow, Look, Repair, Run, Schedule } from './types';
+import type { Agent, Bridge, Card, Event, Flow, Look, Repair, Run, Saved, Schedule } from './types';
 import { Problem } from './types';
 import { settings } from './settings';
 
@@ -51,10 +51,19 @@ function leave(called = ''): Flow {
   };
 }
 
+const sampleSaved = (): Saved => {
+  const l = tr() ? ['Girişteki hatayı düzelt', 'Dışa aktarmaya tarih filtresi ekle', 'Yavaş sorguyu hızlandır', 'Ödeme testlerini güncelle'] : ['Fix the error at sign-in', 'Add a date filter to the export', 'Make the slow query fast', 'Update the payment tests'];
+  const sessions = [...Array(11)].map((_, k) => ({ id: String(k), at: Date.now() / 1000 - k * 86_400 * 0.9 - 3600, project: k % 3 ? 'shop' : 'api', asked: l[k % 4], requests: 9 + k * 7 % 13, tokens: 210_000 + k * 97_000 % 410_000, not_sent: (9 + k * 7 % 13) * 10_900, usd: 0.05 }));
+  const sum = (k: 'tokens' | 'not_sent' | 'usd') => sessions.reduce((a, s) => a + s[k], 0);
+  return { on: true, there: true, before: 23_600, after: 12_700, away: { tools: ['Agent', 'Workflow', 'Monitor', 'NotebookEdit'], skills: ['loop', 'schedule'] }, waiting: 0, not_sent: sum('not_sent'), usd_not_sent: sum('not_sent') * 0.1 / 1e6, tokens: sum('tokens'), usd: sum('usd'), learning_usd: 0.004, sessions,
+    projects: [{ path: '/shop', name: 'shop', sessions: 7, notes: tr() ? ['Testler: `npm test -- --run`. Tarayıcı testleri burada çalışmaz.', 'Fiyat değişince src/price.ts ile docs/prices.md birlikte değişir.'] : ['Tests: `npm test -- --run`. The browser tests do not work here.', 'When a price changes, src/price.ts and docs/prices.md change together.'] }] };
+};
+
 export function demoBridge(speed = 1): Bridge {
   const listeners = new Set<(e: Event) => void>();
   const tell = (e: Event) => listeners.forEach(l => l(e));
   const extra = new Map<string, Flow>(), gone = new Set<string>(), titles = new Map<string, string>();
+  const copilot = sampleSaved();
   let auto = false, broken: Record<string, string> | null = null, called = '';
   const flows = () => [customer(), rate(), { ...leave(called), repair: broken ? sampleRepair() : null }, ...extra.values()].filter(f => !gone.has(f.name)).map(f => ({ ...f, title: titles.get(f.name) || f.title, last: runs.find(r => r.flow === f.name) || null }));
   const day = 86_400_000, at = (ago: number) => new Date(Date.now() - ago).toISOString();
@@ -83,6 +92,7 @@ export function demoBridge(speed = 1): Bridge {
     'schedule.remove': q => (schedules = schedules.filter(s => s.id !== q.schedule)),
     logins: () => [{ site: 'crm.example.com', how: 'password', user: 'melis@example.com', at: 0 }],
     agents: () => agents,
+    copilot: q => { if (q.what === 'on' || q.what === 'off') copilot.on = q.what === 'on'; if (q.what === 'forget') copilot.projects[0].notes = copilot.projects[0].notes.filter(x => x !== q.note); return { ...copilot }; },
     'agent.connect': async q => { await wait(500 * speed); const a = agents.find(x => x.id === q.agent)!; a.connected = a.there = true; return a; },
     'agent.disconnect': q => { const a = agents.find(x => x.id === q.agent)!; a.connected = false; return a; },
     'agent.text': () => JSON.stringify({ mcpServers: { nightskill: { command: 'nightskill', args: ['mcp'] } } }, null, 2),

@@ -3,6 +3,18 @@ import { useSettings } from './settings';
 // Every text of the app: English, then Turkish. {x} is filled in.
 const TEXT: Record<string, [string, string]> = {
   'nav.home': ['Home', 'Ana sayfa'], 'nav.teach': ['New flow', 'Yeni akış'], 'nav.back': ['Back', 'Geri'], 'nav.agents': ['Assistants', 'Asistanlar'], 'nav.runs': ['History', 'Geçmiş'], 'nav.settings': ['Settings', 'Ayarlar'],
+  'nav.copilot': ['Copilot', 'Copilot'],
+  'copilot.title': ['A copilot for Claude Code', 'Claude Code için bir copilot'], 'copilot.sub': ['It learns from your sessions, and the next ones need fewer tokens. Everything stays on this computer.', 'Oturumlarından öğrenir, sonrakiler daha az token harcar. Her şey bu bilgisayarda kalır.'],
+  'copilot.on': ['Work beside Claude Code', 'Claude Code ile birlikte çalış'], 'copilot.on.sub': ['In the terminal, in VS Code and in the Claude app. Off takes back exactly what was added.', 'Terminalde, VS Code içinde ve Claude uygulamasında. Kapatınca eklenen ne varsa geri alınır.'],
+  'copilot.missing': ['Claude Code is not on this computer yet. Once you have used it, turn this on here.', 'Claude Code henüz bu bilgisayarda yok. Bir kez kullandıktan sonra burayı açabilirsin.'],
+  'copilot.saved': ['tokens were not sent, {part}% of what {n} sessions would have used. This is counted: what was put away, times the steps.', 'token gönderilmedi: {n} oturumun harcayacağının %{part} kadarı. Bu bir sayım: kaldırılanlar çarpı adımlar.'],
+  'copilot.learns': ['Learning', 'Öğreniyor'], 'copilot.learns.sub': ['Tools that you never use are put away after {n} more sessions. Use Claude Code as always.', 'Hiç kullanmadığın araçlar {n} oturum sonra kaldırılacak. Claude Code\'u her zamanki gibi kullan.'],
+  'copilot.ready': ['Ready', 'Hazır'], 'copilot.ready.sub': ['Use Claude Code as always. The next session is the first one that counts.', 'Claude Code\'u her zamanki gibi kullan. Sayım sonraki oturumla başlar.'],
+  'copilot.used': ['Tokens in 30 days', '30 günde token'], 'copilot.cost': ['At API prices', 'API fiyatıyla'], 'copilot.each': ['Sent with every step', 'Her adımda giden'], 'copilot.was': ['{now}, was {before}', '{now}, önceden {before}'], 'copilot.least': ['Saved, at least', 'Kazanç, en az'], 'copilot.learning': ['Cost of learning', 'Öğrenmenin maliyeti'],
+  'copilot.days': ['The last 14 days', 'Son 14 gün'], 'copilot.sent': ['sent', 'gönderilen'], 'copilot.notsent': ['not sent', 'gönderilmeyen'],
+  'copilot.notes': ['What it found out about your projects', 'Projelerin hakkında öğrendikleri'], 'copilot.notes.sub': ['Claude is told this when a session begins, so that it does not have to find it out again.', 'Claude bunları oturumun başında öğrenir, yeniden araması gerekmez.'], 'copilot.wrong': ['Wrong, remove it', 'Yanlış, sil'],
+  'copilot.away': ['{n} tools and skills that you never used are put away', 'Hiç kullanmadığın {n} araç ve beceri kaldırıldı'], 'copilot.away.sub': ['A tool comes back by itself when you ask for something that needs it. Skills keep their name and still work.', 'Gereken bir şey istediğinde araç kendiliğinden geri gelir. Becerilerin adı kalır ve çalışmaya devam eder.'],
+  'copilot.sessions': ['Last sessions', 'Son oturumlar'], 'copilot.steps': ['{project}, {n} steps, {when}', '{project}, {n} adım, {when}'],
   'demo.bar': ['This is a demo with sample flows. Nothing here opens a real website.', 'Bu bir demo, akışlar örnek. Burada hiçbir gerçek site açılmaz.'],
 
   'home.title': ['Which boring job should I take over?', 'Hangi sıkıcı işi devralayım?'],

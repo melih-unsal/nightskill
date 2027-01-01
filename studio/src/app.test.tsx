@@ -13,6 +13,7 @@ import { linkCode } from './pages/Open';
 import { barePlan, bareRun } from './cloud';
 import { Ended } from './pages/Flow';
 import { saved } from './pages/Home';
+import { Copilot } from './pages/Copilot';
 import { Match } from './pages/Match';
 import { Get, onPhone } from './pages/Web';
 import type { Flow } from './types';
@@ -26,6 +27,20 @@ const list = (used: Record<string, string>) => ({ path: '/x/a.csv', name: 'a.csv
 const seen = { kind: 'payments', can: true, bank: list({ amount: 'Amount' }), invoices: list({ number: 'No', amount: 'Due' }), missing: [], none: 0, before: 2, taken: 0,
   sure: [pay(1, 'Ada Park', 240, 'number', ['INV-1']), pay(2, 'Bo Lee', 120, 'amount', ['INV-2'])], ask: [pay(3, 'M. Holm', 890, 'nobody', ['INV-3'], [['INV-3']]), pay(4, 'City Water', 31, 'nobody', [], [])],
   open: [['INV-1', 'Ada Park', 240], ['INV-2', 'Bo Lee', 120], ['INV-3', 'Holm Dental', 890]].map(([number, customer, due]) => ({ number, customer, due })) };
+
+describe('the copilot of Claude Code', () => {
+  afterEach(cleanup);
+  it('shows what was not sent, and takes out a note that is wrong', async () => {
+    change({ lang: 'en' });
+    render(<StoreProvider bridge={demoBridge(0)}><Copilot /></StoreProvider>);
+    await screen.findByText(/tokens were not sent, \d+% of what 11 sessions/);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Wrong, remove it' })[0]);
+    await waitFor(() => expect(screen.queryByText(/npm test -- --run/)).toBeNull());
+    screen.getByText(/change together/);
+    fireEvent.click(screen.getByRole('switch'));
+    await waitFor(() => expect(screen.queryByText(/tokens were not sent/)).toBeNull());
+  });
+});
 
 describe('two lists', () => {
   afterEach(() => { cleanup(); delete (window as any).nightskill; });
