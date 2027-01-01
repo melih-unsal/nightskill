@@ -43,6 +43,18 @@ class Engine:
             said = f"{exc.args[0]!r} is missing" if isinstance(exc, KeyError) and exc.args else str(exc) or type(exc).__name__
             self.send({"id": ident, "ok": False, "error": said[:1000], "problem": getattr(exc, "problem", "") or runs.kind_of(exc), "expected": isinstance(exc, EXPECTED)})
 
+    # The copilot of Claude Code (nightskill/copilot.py)
+
+    async def do_copilot(self, q: dict[str, Any]) -> dict[str, Any]:
+        """What it saved. With `what`: on, off, or forget with a project and a note."""
+        from nightskill import copilot
+
+        if q.get("what") == "on":
+            await asyncio.to_thread(copilot.on)
+        elif q.get("what"):
+            copilot.do(q)
+        return {**await asyncio.to_thread(copilot.status), "there": copilot.settings_file().parent.exists()}
+
     # Flows
 
     def _job(self, q: dict[str, Any]) -> W.WebJob:
