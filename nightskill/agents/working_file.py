@@ -106,6 +106,14 @@ def shows(text: str, holds: list[str], name: str) -> bool:
     return any(h.lower() in low for h in holds) or Path(name).stem.lower() in low
 
 
+def other_window(first: list[str], now: list[str]) -> bool:
+    """Whether the app opens with another main window than without a file ("My accounts - Grisbi", not "Grisbi Application"), and with
+    no second one, which would be a message. A number in a title ("Untitled 2") says nothing."""
+    def plain(w: str) -> str:
+        return re.sub(r"\W*\d+\W*", " ", w).strip("* ").lower()
+    return len(now) == 1 and bool(first) and bool(plain(now[0])) and plain(now[0]) not in {plain(w) for w in first}
+
+
 async def save_as_it_is(driver: Any, path: Path, home: Path, since: float) -> None:
     """Saves what the document holds when the actions are used up. Grisbi had its account and refused the first transaction: the
     half empty file opens the 27 entries of the menus that are grey without one."""
@@ -144,6 +152,7 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
     lesson = Lesson(dict(app), task_text(document, example, folder / file_name(ending)), home)
     lesson.dummy = samples.PASSWORD
     started, told = time.time(), [""]
+    first: list[str] = []
 
     def news() -> str:
         """Whether the file is on the disk (a save dialog that stays open for a moment looks like one that failed), and when it
@@ -160,6 +169,7 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
     try:
         try:
             await asyncio.to_thread(lesson.start, _Slot(api_url))
+            first = (await RemoteDriver(api_url).snapshot()).windows
             await show(lesson, ask, say, max_steps=MAX_STEPS, how=how, news=news)
         except Exception as exc:  # noqa: BLE001 - a lesson that ended early may have saved the file all the same
             if saved_file(home, started) is None:
@@ -183,7 +193,7 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
         for _ in range(8):  # a file with much in it is there a moment after the window
             snap = await driver.snapshot()
             text = "\n".join([*snap.windows, *snap.texts, *(f"{e.name} {e.value or ''}" for e in snap.elements)])
-            if shows(text, made.holds, made.name):
+            if shows(text, made.holds, made.name) or other_window(first, snap.windows):
                 made.in_view = any(h.lower() in text.lower() for h in made.holds)
                 say(f"the app opens with {made.name} from now on")
                 return made
