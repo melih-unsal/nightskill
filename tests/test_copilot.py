@@ -332,19 +332,19 @@ def test_the_place_of_a_request_is_found_from_its_words(project, tmp_path):
 
 def test_what_the_small_model_says_is_shown_with_the_code_of_the_project_only(project):
     (project.parent / "other.py").write_text("private = 1\n")
-    said = F.brief(["The cause is the rate\n1. src/price.py:8-11 change this\n../other.py:1-1 outside\nsrc/none.py:1-2 no such file"], str(project))
+    said = F.brief(*F.agreed(["The cause is the rate\n1. src/price.py:8-11 change this\n../other.py:1-1 outside\nsrc/none.py:1-2 no such file"], str(project)), str(project))
     assert "9\t    def discount_rate(self):" in said and not any(x in said for x in ("private = 1", "cause", "change this"))
-    assert F.brief(["I do not know"], str(project)) == "" == F.brief(["", ""], str(project))
+    assert F.brief(*F.agreed(["I do not know"], str(project)), str(project)) == "" == F.brief(*F.agreed(["", ""], str(project)), str(project))
 
 
 def test_code_goes_along_only_for_a_place_that_both_searches_name(project):
-    both = F.brief(["src/price.py:8-11 rate\nsrc/mail.ts:1-4 sends", "src/price.py:9-11 the rate\nsrc/price.py:14-15 other"], str(project))
+    both = F.brief(*F.agreed(["src/price.py:8-11 rate\nsrc/mail.ts:1-4 sends", "src/price.py:9-11 the rate\nsrc/price.py:14-15 other"], str(project)), str(project))
     code, _, names = both.partition("Less certain")
     assert "def discount_rate" in code and "sendInvoice" not in code and "unrelated" not in code
     assert names.split("\n")[1:] == ["- src/mail.ts:1-4 sendInvoice", "- src/price.py:14-15 unrelated"]
-    apart = F.brief(["src/price.py:8-11 rate", "src/mail.ts:1-4 sends"], str(project))  # no two agree: no code at all
+    apart = F.brief(*F.agreed(["src/price.py:8-11 rate", "src/mail.ts:1-4 sends"], str(project)), str(project))  # no two agree: no code at all
     assert apart.startswith("Less certain") and "def discount_rate" not in apart
-    assert "def discount_rate" in F.brief(["src/price.py:8-11 rate", ""], str(project))  # one did not come back
+    assert "def discount_rate" in F.brief(*F.agreed(["src/price.py:8-11 rate", ""], str(project)), str(project))  # one did not come back
 
 
 def asks(state: Path, project: Path, prompt: str, session: str = "s1", **more: str) -> str:
@@ -381,7 +381,9 @@ def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_
     assert asks(state, project, ask, "s2b").startswith("Places in the code")
     assert "Basket.total 5-6" in (tmp_path / "askedTrue").read_text() and "What is in these" not in (tmp_path / "askedFalse").read_text()
     row = json.loads((tmp_path / "state/ahead.jsonl").read_text().split("\n")[1])
-    assert row["usd"] == 0.004 and row["tokens"] == 24
+    assert row["usd"] == 0.004 and row["tokens"] == 24 and row["named"] == ["src/price.py"]
+    state.write_text(json.dumps({**json.loads(state.read_text()), "quiet": [H.root_of(str(project))]}))
+    assert asks(state, project, ask, "s2c") == "Less certain, so only where they are (nightskill):\n- src/price.py:8-11 Basket, Basket.discount_rate"
     past = tmp_path / "past.jsonl"
     past.write_text('{"message": {"model":"claude-haiku-5-5"}}\n')  # what answers in this session says more than the settings
     assert asks(state, project, ask, "s3", transcript_path=str(past)).startswith("Found in this project")
@@ -460,3 +462,16 @@ def test_a_file_that_a_command_changed_counts_as_changed(project):
     assert C.written("sed -i 's/a/b/' src/price.py && cat src/note.py", root) == {price}
     assert C.written("cd src && python3 - <<'E'\np='note.py'\nopen(p, 'w').write('x')\nE", root) == {note}
     assert C.written("sed -n 1,20p src/price.py; grep -rn total src/note.py", root) == set()
+
+
+def test_the_copilot_keeps_quiet_in_a_project_where_it_was_wrong(project, tmp_path):
+    """What was named is compared with what was changed. Code goes along again when the places are right again."""
+    sessions = []
+    for n in range(12):
+        sessions.append(C.read(session(tmp_path, f"s{n}", [("Edit", {"file_path": str(project / "src/price.py")}, "ok", False)], cwd=str(project))))
+    root = H.root_of(str(project))
+    wrong = [{"session": f"s{n}", "named": ["src/mail.ts"]} for n in range(8)]
+    right = [{"session": f"s{n}", "named": ["src/price.py", "src/mail.ts"]} for n in range(8)]
+    assert C.outcomes(wrong, sessions) == {root: [False] * 8} and C.unsure([False] * 8) and not C.unsure([False] * 7)
+    assert not C.unsure(C.outcomes(wrong + right, sessions)[root])
+    assert C.outcomes([{"session": "s1", "named": []}, {"session": "gone", "named": ["a.py"]}], sessions) == {}

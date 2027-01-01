@@ -153,9 +153,11 @@ def ahead(state_file, state, event, root, found):
             row["usd"] += ran.get("total_cost_usd", 0)
             row["tokens"] += sum(u.get(k, 0) for u in (ran.get("modelUsage") or {}).values() for k in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"))
             answers.append("" if ran.get("is_error") else str(ran.get("result") or ""))
+    sure, unsure = finder().agreed(answers, root)
+    row["named"] = list(dict.fromkeys(x[0] for x in sure))  # compared with what is changed later (copilot.outcomes)
     with open(os.path.join(os.path.dirname(state_file), "ahead.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps({"at": started, "session": event.get("session_id"), "seconds": round(time.time() - started, 1), **row}) + "\n")
-    return finder().brief(answers, root)
+    return finder().brief([], sure + unsure, root) if root_of(root) in state.get("quiet", []) else finder().brief(sure, unsure, root)
 
 
 def answer(subprocess, command, ask, root):

@@ -304,9 +304,9 @@ def places(said, root):
     return out
 
 
-def brief(answers, root):
-    """What two searches of a small model say together. A place that both named is right about half of the time, a place that only one named one time in ten
-    (docs/copilot.md). So the first goes along with its code, and of the second only its name. What they wrote beside the places is left out: they only say where to look."""
+def agreed(answers, root):
+    """What two searches of a small model say together: the places that both named, and those that only one named. On past fixes the first were right in 42 of 100,
+    the second in 10 (docs/copilot.md). With one answer all of its places count."""
     found = [places(x, root) for x in answers if x]
     sure, unsure = found[0] if len(found) == 1 else [], []
     if len(found) > 1:
@@ -318,6 +318,12 @@ def brief(answers, root):
                 if any(near(x, y) for y in sure):
                     continue
                 (sure if any(near(x, y) for y in other) else unsure).append(x)
+    return sure, unsure
+
+
+def brief(sure, unsure, root):
+    """What Claude is told: the code of the sure places, and of the others only where they are. What the small model wrote beside them is left out: it only says where to look."""
+    unsure = list(unsure)
     left, out, read = BRIEF, [], {}
     for path, a, b in sure:
         if path not in read:
