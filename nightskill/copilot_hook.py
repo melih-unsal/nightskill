@@ -13,9 +13,6 @@ import sys
 import time
 
 AHEAD = 50  # seconds that the small model has. The hook itself has 60
-# What is missed most often when a change is right where it was asked for. Said with the place, since a check of its own at the end costs more.
-CARE = ("When you try your change, try in the same run what lies beside the case in the request as well: another type, an empty or missing value, the other fields of the same record, "
-        "other line ends (\\r\\n), and the other callers. What goes wrong there for the same reason belongs to the change.")
 
 
 def root_of(cwd):
@@ -118,7 +115,7 @@ def place(state_file, state, event):
     write(told_file, dict(list(told.items())[-50:]))
     if state.get("ahead") and "haiku" not in model_of(state, event):
         text = ahead(state_file, state, event, root, text) or text
-    return f"{text}\n\n{CARE}"
+    return text
 
 
 def model_of(state, event):
