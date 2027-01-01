@@ -68,8 +68,8 @@ entry of the View menu). A setting is proven by opening its window again, a remo
 tool has to pass its test on the app like any other.
 
 Each test starts from the same place. On a private desktop an app is opened again after the old one has closed, its
-GNOME settings are put back (an app that remembers its last view would open in the view of the test before), and its
-very first start, with its welcome windows, is ended once. A link the app opens is only written down
+settings are put back as they were when it was opened first (a test that chose another language left every later one
+with other menus), and its very first start, with its welcome windows, is ended once. A link the app opens is only written down
 (`~/.local/share/nightskill/links.txt` of that desktop), so no browser comes up over the app.
 
 Any other test that fails goes back to codegen with its output, and the fixed tool is tested again, up to two rounds. A
