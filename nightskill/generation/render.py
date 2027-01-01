@@ -172,6 +172,8 @@ def render_server(app: dict[str, Any], tools: list[ToolSpec], run_id: str, root:
                 # A tool that needs no setup is called a second time: it must reach its start state itself. Not one that
                 # removes: what it was told to delete is gone, and its second call failed the tools that worked.
                 "repeat": not setup and not t.form and not t.destructive and any(st.op not in ("read", "wait") for st in t.steps),
+                # A test that fails says where the screen shows what the tool did. A page of a site is too large to read that often.
+                "where": app.get("kind") != "web" and not t.read_only and t.form != "read" and any(st.op not in ("read", "wait") for st in t.steps),
                 # A lookup is also called with another input the app offers: the same answer means it ignores it.
                 "contrast": test_args(t, TestCase(args=case.contrast)) if case.contrast else None,
                 # ... and, for an option, its list of records must not hold a record of the other option only.

@@ -658,6 +658,9 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
             _seen, _settled = None, waited is not None and "NIGHTSKILL_STEP_DELAY" not in os.environ
             _acted = _acted or action.get("kind") != "key" or str(action.get("keys")).lower() != "escape"
             return res
+        if "not found" in str(res.get("error")) and time.monotonic() > look and (only := _only_field(action.get("selector") or {})):
+            action = {**{k: v for k, v in action.items() if k != "selector"}, "element_id": only}
+            continue
         if not (action.get("selector") and "not found" in str(res.get("error"))) or time.monotonic() > deadline:
             sel, told = action.get("selector") or {}, str(res.get("error"))
             if "not found" in told and sel.get("name") and str(sel["name"]) not in told:
@@ -671,6 +674,24 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
                 deadline = time.monotonic() + patience
                 continue
         time.sleep(0.5)
+
+
+_first_field: dict[str, Any] = {}  # the name a call gave the only field of the app's window
+
+
+def _only_field(sel: dict[str, Any]) -> str | None:
+    """The one field of the app's window, when a call begins with a field and none has its name: it was called by the words it
+    shows while it is empty ("Type an expression here"), and an app that opens with its last work does not show them. Not once
+    the call did something: then the field may be in a window that did not open."""
+    if sel.get("role") != "text" or not sel.get("name") or sel.get("css") or _acted and _first_field != sel:
+        return None
+    snap = snapshot()
+    fields = [e for e in snap.get("elements") or [] if e.get("role") == "text" and "editable" in (e.get("states") or [])]
+    if snap.get("platform") == "web" or len(snap.get("windows") or []) != 1 or len(fields) != 1 or (fields[0].get("name") or "").strip():
+        return None
+    _first_field.clear()
+    _first_field.update(sel)
+    return fields[0].get("id")
 
 
 _IN_TABS = ("check box", "radio button", "push button", "toggle button", "combo box", "spin button", "slider", "text", "password text")
@@ -704,10 +725,13 @@ def _in_another_tab(sel: dict[str, Any], most: int = 12) -> bool:
 def _others_there(sel: dict[str, Any], most: int = 20) -> str:
     """The rows that are there in place of one that is not: whoever calls the tool then takes the right name the next time.
     The tool was learned with one document open and knows only that one's names."""
-    if sel.get("role") not in ("tree item", "list item", "table row") or not sel.get("name"):
+    button = sel.get("role") == "push button"
+    if not button and sel.get("role") not in ("tree item", "list item", "table row") or not sel.get("name"):
         return ""
     try:
-        there = [str(e["name"])[:60] for e in snapshot().get("elements") or [] if e.get("role") == sel["role"] and e.get("name")]
+        snap = snapshot()
+        there = [str(e["name"])[:60] for e in snap.get("elements") or [] if e.get("role") == sel["role"] and e.get("name")
+                 and (not button or _WAITS.match(e["name"]) and e.get("window") == snap.get("window_title"))]
     except Exception:  # noqa: BLE001 - only a hint
         return ""
     there = list(dict.fromkeys(there))
@@ -990,6 +1014,11 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     if snap.get("platform") == "web" and (says := next((m for m in snap.get("messages") or [] if LOADING.match(m)), "")):
         # The driver waited for it already (LOADING_MAX_S): the site is slow, and the answer is not on the page.
         _warning = f"{_warning} The page still says {says!r}: the result may be incomplete. Call this tool again.".strip()
+    return _read_from(snap, step, params)
+
+
+def _read_from(snap: dict[str, Any], step: dict[str, Any], params: dict[str, Any]) -> str:
+    """What a read step finds on this screen."""
     source = step.get("source") or "text0"
     if source == "text0":
         return (snap.get("texts") or [""])[0]
@@ -1047,6 +1076,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         for e in found:
             # An empty field reads as "", not as its name: "Replacement" is not what a cleared box holds.
             value = e.get("value")
+            if value is None and want["role"] in ("text", "entry", "password text") and "editable" in (e.get("states") or []):
+                return ""
             if want["role"] == "table cell":
                 return value or ""  # a cell's name is its address: an empty cell holds ""
             return value if value is not None else (e.get("name") or "")
@@ -3014,6 +3045,46 @@ def drew(one: bytes, two: bytes, least: int = DRAWN) -> bool:
 PICTURE_CHANGED = "The picture of the app did change. "
 
 
+SHOWS = "It shows in "
+SHOWN_IN = ("rows", "texts", "window", "fields")  # the most useful answer first
+
+
+def everywhere() -> dict[str, str]:
+    """What each way to read the screen gives now."""
+    try:
+        snap, out = snapshot(), {}
+    except Exception:  # noqa: BLE001 - only a hint for a test that fails
+        return {}
+    for source in SHOWN_IN:
+        try:
+            out[source] = str(_read_from(snap, {"source": source}, {}))
+        except ToolError:
+            out[source] = ""
+    return out
+
+
+def shown_note(was: dict[str, str], params: dict[str, Any], answer: Any = "") -> str:
+    """For a test that read the wrong place: where the screen shows what the tool did. That is a value of the call that was not
+    there before, or a row that is new. The name of a new page is in the tree, and the test had read the page's empty text."""
+    now = everywhere()
+    if not now:
+        return ""
+    values = [str(v) for v in params.values() if isinstance(v, str) and len(v) >= 3 and re.search(r"[^\W\d_]", v)]
+    values += [Path(v).name for v in values if "/" in v and len(Path(v).name) >= 3]
+    for value in sorted(values, key=len, reverse=True):
+        # In its own answer: a message it read and closed ("The pattern 'sample' was not found") is on the screen no more.
+        if value.lower() in str(answer).lower() and not any(value.lower() in x.lower() for x in was.values()):
+            return f"{SHOWS}answer: {json.dumps(value, ensure_ascii=False)}. "
+        for source in SHOWN_IN:
+            if value.lower() in now[source].lower() and newly_said(was.get(source, ""), now[source], value):
+                return f"{SHOWS}{source}: {json.dumps(value, ensure_ascii=False)}. "
+    old, new = _pieces(was.get("rows", "")), _pieces(now["rows"])
+    added = [x for x in new if x not in old]
+    if len(new) > len(old) and added and len(added) <= 3 and added[0].startswith(("{", "[")) is False and re.search(r"[^\W\d_]{3}", added[0]):
+        return f"{SHOWS}rows: {json.dumps(added[0], ensure_ascii=False)}. "
+    return ""
+
+
 def picture_note(blank: bytes) -> str:
     """For a test that found no words of an effect: whether the picture shows one (a page layout, a colour)."""
     return PICTURE_CHANGED if drew(blank, picture()) else ""
@@ -3856,6 +3927,7 @@ def read_direct(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
 def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
     global _acted, _entered, _explanation, _warning, _sure, _answer, _unseen, _question
     started, _acted, _entered, _sure = time.monotonic(), False, False, hints(spec)[1]
+    _first_field.clear()
     _answer = _sure and bool(spec.get("untested")) and not reaches_others(spec["untested"])
     if not _reply:
         _question = None  # any other call leaves the question as it was closed
