@@ -631,6 +631,8 @@ class LinuxAtspiDriver(UIDriver):
                 self._raise_window()
                 self._settle_geometry()
                 self._answer_startup_question()
+                if self._end_first_start():
+                    self._launch_sync()
                 return
             code = self.proc.poll()
             if code not in (None, 0):
@@ -654,6 +656,32 @@ class LinuxAtspiDriver(UIDriver):
         silent = self._silent_window()
         raise RuntimeError(f"App '{self.app.get('name')}' did not appear on the accessibility bus" + (
             f". {SILENT}: its window {silent!r} is open and tells nothing about its buttons and fields" if silent else ""))
+
+    def _end_first_start(self) -> bool:
+        """The very first start of an app in a HOME of nightskill's is not like the others: Freeplane put a read-only help map in
+        front of the file, and nightskill stops an app at a reset before it saves that it has been opened, so each start was the
+        first one. Its window is closed as a person would, once. Whether the app has ended and is to be opened again."""
+        if not own_home() or not self.proc:
+            return False
+        name = re.sub(r"[^\w.-]+", "-", str(self.app.get("name") or self.app.get("process") or "app"))
+        mark = Path.home() / ".local/share/nightskill" / f"started-{name}"
+        try:
+            if mark.exists():
+                return False
+            mark.parent.mkdir(parents=True, exist_ok=True)
+            mark.touch()
+        except OSError:
+            return False
+        xdotool("key", "--clearmodifiers", "alt+F4")
+        end = time.time() + 6
+        while time.time() < end:
+            if self.proc.poll() is not None and not _group(self.proc.pid) and not self._frames():
+                self._dconf = None  # what it saved now is how it starts from here on
+                return True
+            time.sleep(0.2)
+        # It asked something, or it stays in the background: what a stop at a reset leaves is what there is.
+        xdotool("key", "--clearmodifiers", "Escape")
+        return False
 
     def _silent_window(self) -> str:
         """The title of a window the app opened though it is not on the accessibility bus: an app made with an old X toolkit, or

@@ -228,6 +228,9 @@ def read_the_screen(spec: ToolSpec, failure: str) -> bool:
     return True
 
 
+NO_MARK = "The text on the screen after this command of the menu."
+
+
 def read_the_mark(spec: ToolSpec, failure: str) -> bool:
     """A choice in a menu ("Engineering") that changed nothing a person sees yet: the menu marks what is chosen. Qt calls such an
     entry a menu item like any other, so nothing told before that it has a mark."""
@@ -237,6 +240,8 @@ def read_the_mark(spec: ToolSpec, failure: str) -> bool:
             or not re.search(r"inconclusive: the tool read|the same as before it acted|got 'ok'", failure or ""):
         return False
     case = spec.tests[0]
+    if spec.returns == NO_MARK:
+        return False  # it was read already, and has no mark
     if reads and reads[-1].source == "state":
         if not case.drawn:
             return False
@@ -249,6 +254,20 @@ def read_the_mark(spec: ToolSpec, failure: str) -> bool:
     case.expect_equals, case.expect_contains, case.check, case.contrast, case.options = "checked", None, None, None, None
     case.drawn = case.fresh = False
     return True
+
+
+def it_has_no_mark(spec: ToolSpec, failure: str) -> bool:
+    """An entry that stays "unchecked" after the click is a command and no choice ("Map statistics"): the tool answers with the text
+    on the screen, and the picture tells whether it did anything."""
+    reads = [n for n, st in enumerate(spec.steps) if st.op == "read"]
+    if "got 'unchecked'" not in (failure or "") or not reads or len(spec.tests) != 1:
+        return False
+    read, case = spec.steps[reads[-1]], spec.tests[0]
+    if read.source == "state" and read.role == "menu item" and case.expect_equals == "checked":
+        spec.steps[reads[-1]], spec.returns = Step(op="read", source="texts"), NO_MARK
+        case.expect_equals, case.drawn = None, True  # what it changes is in the picture, if anywhere
+        return True
+    return False
 
 
 def give_the_full_path(spec: ToolSpec, failure: str) -> bool:
@@ -400,7 +419,7 @@ def correct(spec: ToolSpec, failure: str, way: Way | None = None) -> bool:
     if way is not None and go_to_its_view(spec, failure, way):
         return True
     return any(rule(spec, failure) for rule in (
-        close_by_its_name, name_the_file, give_the_full_path, say_yes, it_is_gone, prove_it_is_gone, on_or_off, read_where_it_shows, open_it_again,
+        close_by_its_name, name_the_file, give_the_full_path, say_yes, it_is_gone, prove_it_is_gone, on_or_off, it_has_no_mark, read_where_it_shows, open_it_again,
         read_the_entry_not_its_menu, acts_each_time, read_the_mark, read_the_screen, press_the_button_there, a_row_that_is_there, close_after_adding,
         press_on))
 

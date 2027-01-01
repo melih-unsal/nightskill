@@ -274,3 +274,20 @@ def test_a_link_an_app_opens_is_noted_on_the_private_desktop(monkeypatch, tmp_pa
     subprocess.run([opener, "https://example.com/a b"], check=True)
     assert (tmp_path / ".local/share/nightskill/links.txt").read_text() == "https://example.com/a b\n"
     assert "x-scheme-handler/https=nightskill-link.desktop" in (tmp_path / ".config/mimeapps.list").read_text()
+
+
+def test_the_first_start_is_ended_once_and_only_on_the_private_desktop(monkeypatch, tmp_path) -> None:
+    from nightskill.drivers import atspi
+
+    pressed = []
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(atspi, "xdotool", lambda *a: pressed.append(a[-1]) or "")
+    monkeypatch.setattr(atspi, "_group", lambda leader: [])
+    d = atspi.LinuxAtspiDriver()
+    d.app, d.proc = {"name": "notes"}, SimpleNamespace(poll=lambda: 0, pid=1)
+    monkeypatch.setattr(d, "_frames", lambda: [])
+    monkeypatch.setattr(atspi, "own_home", lambda: False)
+    assert not d._end_first_start() and not pressed  # your own copy of the app stays open
+    monkeypatch.setattr(atspi, "own_home", lambda: True)
+    assert d._end_first_start() and pressed == ["alt+F4"]
+    assert not d._end_first_start() and pressed == ["alt+F4"]
