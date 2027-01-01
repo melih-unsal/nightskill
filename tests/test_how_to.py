@@ -9,7 +9,7 @@ import pytest
 from nightskill import search
 from nightskill.agents import how_to as H
 from nightskill.agents import research as rs
-from nightskill.config import get_settings
+from nightskill.config import _base_settings, get_settings
 
 APP = {"name": "homebank", "title": "HomeBank", "kind": "desktop", "platform": "linux", "launch": "homebank", "version": "5.7"}
 PAGE = "Welcome to the manual\n\nChoose Manage > Payees to add a payee.\nPress Add and type the name of the payee.\nThe end"
@@ -32,8 +32,8 @@ class Engine:
 
 @pytest.fixture
 def data(tmp_path, monkeypatch):  # noqa: ANN001, ANN201
-    monkeypatch.setattr(get_settings(), "data_dir", tmp_path)
-    monkeypatch.setattr(get_settings(), "research", True)
+    monkeypatch.setattr(_base_settings(), "data_dir", tmp_path)  # without the settings another test saved
+    monkeypatch.setattr(_base_settings(), "research", True)
     return tmp_path
 
 

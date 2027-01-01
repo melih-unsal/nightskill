@@ -175,7 +175,7 @@ async def test_the_todo_list_drives_exploration_past_a_narrow_plan(db, fake_llm,
     run = await R.create_run("editor", budget_usd=0.2)
     assert await R.execute_run(run["id"]) == {"status": "done"}
 
-    clicked = set(pool.drivers[0].clicks)
+    clicked = set(pool.drivers[1].clicks)  # the first one only opens the app, to see whether it can be read
     # Every menu, every safe menu item and both tabs of the dialog the menus led to.
     assert {"File", "Edit", "View", "New", "Open...", "Copy", "Preferences...", "Zoom In", "Zoom Out", "General", "Advanced"} <= clicked
     # Never: Quit (dangerous by name), Share Online (flagged by the model, it leaves the sandbox), OK (would apply settings).
