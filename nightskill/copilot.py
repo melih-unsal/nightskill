@@ -1,0 +1,652 @@
+"""A copilot for Claude Code: it runs beside it, learns from its sessions, and makes the next ones cheaper.
+
+A request of Claude Code is sent again with every step, so the bill is made of three things: what is sent each time, how many steps
+there are, and what Claude writes. Short tool outputs change little of that. What nightskill does instead, all of it learned
+from the sessions on this computer:
+
+- Tools that no session ever used are put away. Their descriptions are sent with every step. Skills that were never used keep
+  their name and lose their description.
+- What Claude finds out again in each session of a project is written down once: how its tests run, what does not work here.
+- Jobs that come back become one call (watch.py, project_job.py).
+
+Nothing is between Claude Code and its model. Everything here is a setting or a hook of Claude Code, and `nightskill copilot off`
+takes back exactly what was added.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from nightskill import copilot_hook
+from nightskill.copilot_hook import write
+
+# Built-in tools that a session can do without, with the words of a request that ask for them. Files, the shell, questions, plans,
+# the web and the search for other tools always stay.
+OPTIONAL = {
+    "Agent": r"\b(sub-?agents?|agents?|in parallel|parallel)\b",
+    "Workflow": r"\bworkflows?\b|\bultracode\b",
+    "Monitor": r"\b(monitor|watch|wait (for|until))\b",
+    "ScheduleWakeup": r"\b(loop|remind|wake|every \d+|later)\b",
+    "ReportFindings": r"\breview\b",
+    "SavePlugin": r"\bplugins?\b",
+    "SendMessage": r"\b(agents?|sessions?|message)\b",
+    "ListAgents": r"\b(agents?|sessions?)\b",
+    "MarkChapter": r"\bchapters?\b",
+    "PushNotification": r"\b(notif\w*|tell me when|phone)\b",
+    "McpTaskCheck": r"\bbackground\b",
+    "NotebookEdit": r"\b(notebook|jupyter|ipynb)\b",
+    "RemoteTrigger": r"\b(trigger|schedule\w*|routine)\b",
+}
+SAME = {"Task": "Agent"}  # the name of a tool in some sessions, and the one that a setting knows
+ENOUGH = 10  # sessions before anything is put away
+
+
+@dataclass
+class Session:
+    file: Path
+    cwd: str = ""
+    asked: str = ""
+    started: str = ""
+    steps: list[tuple[str, dict[str, Any], str, bool]] = field(default_factory=list)  # tool, input, output, went wrong
+    skills: set[str] = field(default_factory=set)
+    offered: set[str] = field(default_factory=set)  # skills that Claude was told about
+    calls: dict[str, dict[str, int]] = field(default_factory=dict)  # message id: what it was billed for
+    first: int = 0  # tokens of the first request: what is sent with every step
+    model: str = ""
+    answer: str = ""
+
+
+def _text(content: Any) -> str:
+    return content if isinstance(content, str) else "\n".join(x.get("text", "") for x in content or [] if isinstance(x, dict))
+
+
+def read(file: Path) -> Session | None:
+    """A session of Claude Code, without those of its helpers."""
+    from nightskill.watch import entries
+
+    s, open_ = Session(file), {}
+    for e in entries(file, ("user", "assistant", "attachment")):
+        if e.get("isSidechain"):
+            continue
+        s.cwd, s.started = s.cwd or e.get("cwd", ""), s.started or e.get("timestamp", "")
+        m = e.get("message") or {}
+        content = m.get("content")
+        if e.get("type") == "attachment" and (a := e.get("attachment") or {}).get("type") == "skill_listing":
+            s.offered |= set(re.findall(r"^- ([\w.-]+(?::[\w.-]+)*)", a.get("content") or "", re.M))
+        if e.get("type") == "user":
+            if isinstance(content, str) or (isinstance(content, list) and any(b.get("type") == "text" for b in content if isinstance(b, dict))):
+                said = _text(content)
+                if not e.get("isMeta") and not s.asked and not said.startswith("<"):
+                    s.asked = said
+                s.skills |= set(re.findall(r"<command-name>/?([\w:.-]+)", said))
+            for b in content if isinstance(content, list) else []:
+                if b.get("type") == "tool_result" and b.get("tool_use_id") in open_:
+                    name, given = open_.pop(b["tool_use_id"])
+                    s.steps.append((name, given, _text(b.get("content"))[-2000:], bool(b.get("is_error"))))
+        elif e.get("type") == "assistant" and m.get("model") != "<synthetic>":
+            u = m.get("usage") or {}
+            if m.get("id") not in s.calls and not s.calls:
+                s.first = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+            s.calls[m.get("id", "")], s.model = u, m.get("model", "")
+            for b in content or []:
+                if b.get("type") == "tool_use":
+                    open_[b["id"]] = (SAME.get(b["name"], b["name"]), b.get("input") or {})
+                    if b["name"] == "Skill":
+                        s.skills.add(str((b.get("input") or {}).get("skill", "")))
+                elif b.get("type") == "text":
+                    s.answer = b["text"]
+    return s if s.calls else None
+
+
+# What is sent with every step ------------------------------------------------------------------------------------
+
+
+def unused(sessions: Iterable[Session], enough: int = ENOUGH) -> dict[str, list[str]]:
+    """Tools and skills that none of these sessions used. Nothing when there are too few sessions to say so."""
+    sessions = list(sessions)
+    if len(sessions) < enough:
+        return {"tools": [], "skills": []}
+    used = Counter(name for s in sessions for name in {x[0] for x in s.steps})
+    skills = {k for s in sessions for k in s.skills}
+    offered = {k for s in sessions for k in s.offered}
+    return {"tools": [t for t in OPTIONAL if not used[t]], "skills": sorted(offered - skills)}
+
+
+def settings(away: dict[str, list[str]], hook: list[str] | None = None) -> dict[str, Any]:
+    """What is added to the settings of Claude Code."""
+    out: dict[str, Any] = {}
+    if away.get("tools"):
+        out["permissions"] = {"deny": away["tools"]}
+    if away.get("skills"):
+        out["skillOverrides"] = {k: "name-only" for k in away["skills"]}
+    if hook:
+        out["hooks"] = {"SessionStart": [{"hooks": [{"type": "command", "command": " ".join(json.dumps(x) for x in hook), "timeout": 10}]}]}
+    return out
+
+
+# What is found out again in each session ---------------------------------------------------------------------------
+
+NOTES_CHARS = 1200
+SECRET = re.compile(r"(?i)(pass(word|wd)?|secret|token|api_?key|credential|auth)\w*\s*[=:]\s*\S|bearer\s+\S{8}|\b(sk|ghp|gho|xox[bp]|glpat|AKIA)[-_]?\w{12}|://[^/\s:]+:[^@\s]+@")
+
+
+class Line(BaseModel):
+    text: str = Field(description="one fact in under 30 words, without a word about the past jobs")
+    command: str = Field("", description="when the fact is how to run something: the command, as it was run in a session and worked")
+    sessions: list[int] = Field(description="the numbers of the sessions that show it")
+
+
+class Notes(BaseModel):
+    lines: list[Line] = Field(description="at most 8, the most useful first. None when nothing holds for other jobs")
+
+
+def digest(sessions: list[Session], chars: int = 60_000) -> str:
+    """The steps of these sessions, short: what was run, and how it went."""
+    each, out = chars // max(1, len(sessions)), []
+    for n, s in enumerate(sessions, 1):
+        rows = [f"SESSION {n}\nasked: {s.asked[:400]}"]
+        for name, given, said, bad in s.steps:
+            root = s.cwd.rstrip("/") + "/"
+            what = str(given.get("command") or " ".join(str(given.get(k, "")) for k in ("file_path", "pattern", "path")).strip()).replace(root, "")
+            keep = 500 if bad or re.search(r"rror|not found|No module|FAILED|usage:", said[-1500:]) else 120
+            rows.append(f"{name}{' FAILED' if bad else ''}: {what[:400]}\n  -> {said.strip()[-keep:].replace(root, '')}")
+        out.append("\n".join(rows)[:each])
+    return "\n\n".join(out)
+
+
+def proven(notes: Notes, sessions: list[Session]) -> list[str]:
+    """The lines that the sessions show: a command has to have run there without an error, anything else has to be in two sessions."""
+    ran = ["\n".join(str(g.get("command", "")) for name, g, _, bad in s.steps if name == "Bash" and not bad) for s in sessions]
+    out: list[str] = []
+    for line in notes.lines[:8]:
+        text = " ".join(line.text.split())
+        if not text or len(text) > 320 or SECRET.search(f"{text} {line.command}"):
+            continue
+        if line.command:
+            if not any(line.command.strip() in r for r in ran):
+                continue
+            if line.command.strip() not in text:
+                text = f"{text.rstrip('.')}: `{line.command.strip()}`"
+        elif len({n for n in line.sessions if 0 < n <= len(sessions)}) < 2:
+            continue
+        if sum(map(len, out)) + len(text) <= NOTES_CHARS:
+            out.append(text)
+    return out
+
+
+async def learn_notes(sessions: list[Session], reader: Any, wrong: list[str] | None = None) -> list[str]:
+    from nightskill.prompts import render
+
+    if len(sessions) < 2:
+        return []
+    said = await reader(render("copilot_notes"), digest(sessions) + ("\n\nNOT TRUE, the person said so:\n" + "\n".join(wrong) if wrong else ""), Notes)
+    return [x for x in proven(said, sessions) if x not in (wrong or [])] if said else []
+
+
+HABITS = """How to get there in few steps, since everything so far is sent again with each one:
+- Look at several places with one command (grep -n, then sed -n of the parts that matter), not one file per step.
+- Make all edits in one step. Then run the tests that belong to the change once, with everything else you want to check in the same command.
+- When they pass, you are done: no second look at the diff. Answer in a few sentences."""
+
+
+def told(notes: list[str], habits: bool = True) -> str:
+    """What Claude is told when a session begins."""
+    parts = []
+    if notes:
+        parts.append("From earlier sessions in this project (nightskill):\n" + "\n".join(f"- {x}" for x in notes))
+    if habits:
+        parts.append(HABITS)
+    return "\n\n".join(parts)
+
+
+# In Claude Code ---------------------------------------------------------------------------------------------------
+
+DAYS = 30  # of sessions that say what is used
+SESSIONS = 200  # of them, at most
+AGAIN = 7 * 86400  # then it looks again at what is used
+BUDGET = 0.25  # dollars in a day, for the notes
+NEW = 5  # so many new sessions in a project, and its notes are written again
+
+
+class CopilotError(ValueError):
+    pass
+
+
+def folder() -> Path:
+    """Beside the settings that it changes, so that the command, the app and the extension of an editor all see the same."""
+    from nightskill.watch import claude_dir
+
+    return claude_dir().resolve() / "nightskill"
+
+
+def state_file() -> Path:
+    return folder() / "state.json"
+
+
+def state() -> dict[str, Any]:
+    try:
+        return json.loads(state_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(s: dict[str, Any]) -> None:
+    folder().mkdir(parents=True, exist_ok=True)
+    write(str(state_file()), s)
+
+
+def settings_file() -> Path:
+    from nightskill.watch import claude_dir
+
+    return claude_dir() / "settings.json"
+
+
+def _settings() -> dict[str, Any]:
+    f = settings_file()
+    if not f.exists():
+        return {}
+    try:
+        got = json.loads(f.read_text(encoding="utf-8") or "{}")
+        assert isinstance(got, dict)
+        return got
+    except (ValueError, AssertionError):
+        raise CopilotError(f"{f} is not valid JSON, so nothing was changed in it") from None
+
+
+def hook() -> list[str]:
+    if getattr(sys, "frozen", False):  # the app: its program is moved by an update, and it says where it is (studio/connect.py)
+        from nightskill.studio.connect import command
+
+        return [*command()[:-1], "copilot-hook", str(state_file())]
+    return [sys.executable, "-I", "-S", str(Path(copilot_hook.__file__).resolve()), str(state_file())]
+
+
+def learner() -> list[str]:
+    if getattr(sys, "frozen", False):
+        from nightskill.studio.connect import command
+
+        return [*command()[:-1], "copilot-learn"]
+    return [sys.executable, "-P", "-m", "nightskill", "copilot", "learn"]
+
+
+async def learn() -> None:
+    """What the hook starts. It says what it did in log.txt beside the state."""
+    from nightskill.watch import Reader
+    from nightskill.web_job import WebJobError
+
+    def tell(line: str) -> None:
+        print(f"{datetime.now():%Y-%m-%d %H:%M} {line}", flush=True)
+
+    with contextlib.suppress(OSError):
+        if (log := folder() / "log.txt").stat().st_size > 1_000_000:
+            log.write_text("")
+    try:
+        await update(Reader(BUDGET), tell)
+    except (WebJobError, OSError, ValueError) as exc:  # no claude command, no network: the next time
+        tell(str(exc))
+
+
+def _ours(entry: Any) -> bool:
+    return any(re.search(r"copilot[_-]hook", str(h.get("command", ""))) for h in entry.get("hooks", [])) if isinstance(entry, dict) else False
+
+
+def take_out(s: dict[str, Any], added: dict[str, Any]) -> dict[str, Any]:
+    """The settings of Claude Code without what nightskill added. What you wrote there stays as it is."""
+    s = json.loads(json.dumps(s))
+    if deny := s.get("permissions", {}).get("deny"):
+        left = [x for x in deny if x not in added.get("tools", [])]
+        s["permissions"]["deny"] = left
+        if not left:
+            del s["permissions"]["deny"]
+        if not s["permissions"]:
+            del s["permissions"]
+    for k in added.get("skills", []):
+        if s.get("skillOverrides", {}).get(k) == "name-only":
+            del s["skillOverrides"][k]
+    if s.get("skillOverrides") == {}:
+        del s["skillOverrides"]
+    for event in list(s.get("hooks", {})):
+        s["hooks"][event] = [x for x in s["hooks"][event] if not _ours(x)]
+        if not s["hooks"][event]:
+            del s["hooks"][event]
+    if s.get("hooks") == {}:
+        del s["hooks"]
+    return s
+
+
+def put_in(s: dict[str, Any], away: dict[str, list[str]], hooks: bool = True) -> tuple[dict[str, Any], dict[str, list[str]]]:
+    """The settings with what is put away, and what of it is new: what you had written there yourself is never taken out later."""
+    s = json.loads(json.dumps(s))
+    permissions = s.get("permissions", {})
+    yours = {re.sub(r"\(.*", "", x) for k in ("allow", "ask") for x in permissions.get(k, [])}
+    tools = [x for x in away.get("tools", []) if x not in permissions.get("deny", []) and x not in yours]
+    skills = [x for x in away.get("skills", []) if x not in s.get("skillOverrides", {})]
+    if tools:
+        s.setdefault("permissions", {}).setdefault("deny", []).extend(tools)
+    if skills:
+        s.setdefault("skillOverrides", {}).update({k: "name-only" for k in skills})
+    if hooks:
+        command = " ".join(f'"{x}"' if re.search(r"[^\w./:\\-]", x) else x for x in hook())
+        for event in ("SessionStart", "UserPromptSubmit"):
+            s.setdefault("hooks", {}).setdefault(event, []).append({"hooks": [{"type": "command", "command": command, "timeout": 10}]})
+    return s, {"tools": tools, "skills": skills}
+
+
+def first_request(extra: dict[str, Any], model: str = "haiku") -> int:
+    """The tokens of the shortest request there is: what Claude Code sends with every step on this computer."""
+    from nightskill.watch import claude_command
+
+    cmd = [claude_command() or "claude", "-p", "Say hi", "--model", model, "--output-format", "json", "--no-session-persistence", "--max-turns", "1", "--settings", json.dumps(extra | {"disableAllHooks": True})]
+    try:
+        ran = subprocess.run(cmd, cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        said = json.loads(ran.stdout)
+        said = said[-1] if isinstance(said, list) else said
+        u = said["usage"]
+        return sum(int(u.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+    except (OSError, ValueError, KeyError, IndexError, subprocess.TimeoutExpired) as exc:
+        raise CopilotError(f"claude -p did not answer: {str(exc)[:200]}") from None
+
+
+_read: dict[Path, tuple[Any, Session | None]] = {}
+
+
+def past(days: float = DAYS) -> list[Session]:
+    """The sessions of the last weeks, the oldest first."""
+    from nightskill.watch import files
+
+    out = []
+    for f in files(time.time() - days * 86400)[-SESSIONS:]:
+        try:
+            at = f.stat()
+            key = (f, at.st_mtime, at.st_size)
+            if (had := _read.get(f)) is None or had[0] != key:
+                had = _read[f] = (key, read(f))
+        except OSError:
+            continue
+        if had[1] and len(had[1].calls) > 1:
+            out.append(had[1])
+    return out
+
+
+@contextlib.contextmanager
+def alone() -> Iterator[bool]:
+    """One process learns at a time: the command, the app and each window of Claude Code may want to."""
+    lock = folder() / "lock"
+    folder().mkdir(parents=True, exist_ok=True)
+    with contextlib.suppress(OSError):
+        if time.time() - lock.stat().st_mtime > 900:  # of a process that was stopped
+            lock.unlink()
+    try:
+        os.close(os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        yield False
+        return
+    try:
+        yield True
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def on(tell: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
+    """Connects Claude Code. What is unused is put away at once when there are enough sessions, or later by itself."""
+    s = state()
+    s |= {"on": True, "since": s.get("since") or time.time(), "settings": str(settings_file()), "words": OPTIONAL, "told": HABITS, "learn": learner()}
+    s.setdefault("away", {"tools": [], "skills": []})
+    _save(s)
+    settings_file().parent.mkdir(parents=True, exist_ok=True)
+    now, _ = put_in(take_out(_settings(), {}), {})
+    write(str(settings_file()), now)
+    if len(sessions := past()) >= ENOUGH and not any(s["away"].values()):
+        with alone() as free:
+            try:
+                if free and not put_away(sessions, tell):
+                    _save(state() | {"looked": time.time()})
+            except CopilotError as exc:  # it is tried again after the next session
+                tell(str(exc))
+    return state()
+
+
+def off() -> bool:
+    """Takes back exactly what was added. What was learned stays, for the next time."""
+    s = state()
+    if settings_file().exists():
+        write(str(settings_file()), take_out(_settings(), s.get("away", {})))
+    was = bool(s.get("on"))
+    if s:
+        _save(s | {"on": False, "away": {"tools": [], "skills": []}, "spans": closed(s.get("spans", [])), "looked": 0})
+    return was
+
+
+def put_away(sessions: list[Session], tell: Callable[[str], None] = lambda _: None, enough: int = ENOUGH) -> bool:
+    """Puts away what these sessions never used, when a try shows that less is sent."""
+    s = state()
+    found = unused(sessions, enough)
+    found["tools"] = [x for x in found["tools"] if x not in s.get("kept", [])]
+    had = s.get("away", {"tools": [], "skills": []})
+    clean = take_out(_settings(), had)
+    new, added = put_in(clean, found)
+    if not (added["tools"] or added["skills"]):
+        return False
+    before, after = first_request({}) if not (had["tools"] or had["skills"]) else s.get("before", 0), first_request(settings(added))
+    if not before or after >= before:
+        tell(f"nothing put away: {before:,} tokens with every step before, {after:,} after")
+        return False
+    write(str(settings_file()), new)
+    _save(s | {"away": added, "before": before, "after": after, "looked": time.time(), "sessions": len(sessions),
+               "spans": [*closed(s.get("spans", [])), {"from": time.time(), "before": before, "after": after}]})
+    tell(f"put away {len(added['tools'])} tools and the descriptions of {len(added['skills'])} skills that {len(sessions)} sessions never used: "
+         f"{before:,} tokens with every step before, {after:,} now")
+    return True
+
+
+async def update(reader: Any, tell: Callable[[str], None] = lambda _: None, now: bool = False) -> None:
+    """After a session: what is unused, once a week, and the notes of projects with enough new sessions. Or both at once."""
+    with alone() as free:
+        if free and state().get("on"):
+            await _update(reader, tell, now)
+
+
+async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
+    s, sessions = state(), await asyncio.to_thread(past)
+    came_back = any(s["away"].values()) and not any("to" not in x for x in s.get("spans", []))  # what is sent now has to be counted again
+    if now or came_back or time.time() - s.get("looked", 0) > AGAIN:
+        try:
+            if not await asyncio.to_thread(put_away, sessions, tell):
+                _save(state() | ({"looked": time.time()} if len(sessions) >= ENOUGH else {}))
+        except CopilotError as exc:
+            tell(str(exc))
+    groups: dict[str, list[Session]] = {}
+    for x in sessions:
+        if x.cwd and Path(x.cwd).is_dir() and (Path(copilot_hook.root_of(x.cwd)) / ".git").exists():
+            groups.setdefault(copilot_hook.root_of(x.cwd), []).append(x)
+    for root, mine in groups.items():
+        known = state().get("projects", {}).get(root, {})
+        seen = set(known.get("sessions", []))
+        if len(mine) < 2 or len([x for x in mine if x.file.stem not in seen]) < (1 if now else NEW if known else 2):
+            continue
+        if sum(x[1] for x in state().get("spent", []) if time.time() - x[0] < 86400) >= BUDGET and not now:
+            return tell(f"${BUDGET:.2f} was spent on this today")
+        so_far = reader.spent.usd
+        notes = await learn_notes(mine[-8:], reader, known.get("wrong"))
+        fresh = state()
+        fresh.setdefault("projects", {})[root] = {"wrong": known.get("wrong", []), "notes": notes, "told": told(notes), "sessions": [x.file.stem for x in mine], "at": time.time(),
+                                                  "usd": round(known.get("usd", 0) + reader.spent.usd - so_far, 5)}
+        fresh["spent"] = [*fresh.get("spent", [])[-50:], [time.time(), round(reader.spent.usd - so_far, 5)]]
+        _save(fresh)
+        tell(f"{Path(root).name}: {len(notes)} notes from {len(mine)} sessions")
+
+
+# What it saved ----------------------------------------------------------------------------------------------------
+
+# US dollars for a million tokens: input, output, read from the cache. Writing to the cache is 1.25 of the input for five minutes, 2 for an hour.
+PRICES = {"haiku": (0.10, 0.50, 0.01), "sonnet": (2.0, 10.0, 0.10), "opus": (4.0, 20.0, 0.20), "fable": (8.0, 40.0, 0.20)}
+
+
+def price(model: str) -> tuple[float, float, float] | None:
+    return next((p for k, p in PRICES.items() if k in model), None)
+
+
+def spent(u: dict[str, Any], model: str) -> tuple[int, float]:
+    """Tokens and dollars of one request, at the prices of the API."""
+    n = {k: int(u.get(k) or 0) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")}
+    hour = int((u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0)
+    if not (p := price(model)):
+        return sum(n.values()), 0.0
+    usd = n["input_tokens"] * p[0] + n["output_tokens"] * p[1] + n["cache_read_input_tokens"] * p[2] + (n["cache_creation_input_tokens"] - hour) * p[0] * 1.25 + hour * p[0] * 2
+    return sum(n.values()), usd / 1e6
+
+
+def closed(spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [x if "to" in x else x | {"to": time.time()} for x in spans]
+
+
+def at(stamp: str) -> float:
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def saved(s: dict[str, Any], sessions: list[Session]) -> dict[str, Any]:
+    """Only what can be counted: the tokens that were not sent, times the requests that did not send them. What the notes save is
+    not in it, since nobody knows how a session would have gone without them."""
+    rows, kept_out, usd_out = [], 0, 0.0
+    for x in sessions:
+        began = at(x.started)
+        span = next((p for p in s.get("spans", []) if p["from"] <= began < p.get("to", 1e18)), None)
+        each = [spent(u, x.model) for u in x.calls.values()]
+        less = (span["before"] - span["after"]) if span else 0
+        row = {"id": x.file.stem, "at": began, "project": Path(x.cwd).name, "asked": x.asked[:120], "model": x.model, "requests": len(x.calls),
+               "tokens": sum(a for a, _ in each), "usd": round(sum(b for _, b in each), 6), "not_sent": less * len(x.calls), "first": x.first}
+        if less and (p := price(x.model)):
+            row["usd_not_sent"] = round(less * len(x.calls) * p[2] / 1e6, 6)  # as if all of it came from the cache: the least it can be
+            usd_out += row["usd_not_sent"]
+        kept_out += row["not_sent"]
+        rows.append(row)
+    return {"on": bool(s.get("on")), "since": s.get("since"), "before": s.get("before"), "after": s.get("after"), "away": s.get("away", {"tools": [], "skills": []}),
+            "kept": s.get("kept", []), "not_sent": kept_out, "usd_not_sent": round(usd_out, 6), "tokens": sum(x["tokens"] for x in rows), "usd": round(sum(x["usd"] for x in rows), 6),
+            "learning_usd": round(sum(p.get("usd", 0) for p in s.get("projects", {}).values()), 5),
+            "projects": [{"path": k, "name": Path(k).name, "notes": p["notes"], "sessions": len(p["sessions"])} for k, p in s.get("projects", {}).items()],
+            "sessions": sorted(rows, key=lambda x: -x["at"]), "waiting": max(0, ENOUGH - len(sessions)) if not any(s.get("away", {}).values()) else 0}
+
+
+def forget(project: str, note: str) -> bool:
+    """Takes out a note that is wrong. It is not written again."""
+    s = state()
+    p = s.get("projects", {}).get(project)
+    if not p or note not in p["notes"]:
+        return False
+    p["notes"].remove(note)
+    p["told"], p["wrong"] = told(p["notes"]), [*p.get("wrong", []), note]
+    _save(s)
+    return True
+
+
+def status(days: float = DAYS) -> dict[str, Any]:
+    return saved(state(), past(days))
+
+
+def page(port: int = 0) -> tuple[Any, str]:
+    """The page that shows it, for this computer only. Its address holds a word that other pages and programs do not know."""
+    import secrets
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    word = secrets.token_urlsafe(18)
+    shown = (Path(__file__).parent / "copilot.html").read_bytes()
+
+    class Page(BaseHTTPRequestHandler):
+        def log_message(self, *_: Any) -> None:
+            pass
+
+        def _send(self, body: bytes, kind: str, code: int = 200) -> None:
+            self.send_response(code)
+            for k, v in (("content-type", kind), ("content-length", str(len(body))), ("cache-control", "no-store"), ("x-frame-options", "DENY"), ("referrer-policy", "no-referrer")):
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _known(self) -> str | None:
+            host = (self.headers.get("host") or "").rsplit(":", 1)[0]
+            return self.path.removeprefix(f"/{word}/") if self.path.startswith(f"/{word}/") and host in ("127.0.0.1", "localhost") else None
+
+        def do_GET(self) -> None:
+            what = self._known()
+            if what == "":
+                self._send(shown, "text/html; charset=utf-8")
+            elif what == "status":
+                self._send(json.dumps(status()).encode(), "application/json")
+            else:
+                self._send(b"", "text/plain", 404)
+
+        def do_POST(self) -> None:
+            if self._known() != "do" or self.headers.get("content-type") != "application/json":
+                return self._send(b"", "text/plain", 404)
+            try:
+                do(json.loads(self.rfile.read(int(self.headers.get("content-length") or 0))))
+                self._send(b"{}", "application/json")
+            except (CopilotError, ValueError, KeyError) as exc:
+                self._send(json.dumps({"problem": str(exc)}).encode(), "application/json", 400)
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Page)
+    return server, f"http://127.0.0.1:{server.server_address[1]}/{word}/"
+
+
+def do(q: dict[str, Any]) -> None:
+    """What the buttons of the page do, here, in the app and in an editor."""
+    if q["what"] == "on":  # the command also connects what learns in the background
+        ran = subprocess.run([sys.executable, "-P", "-m", "nightskill", "copilot", "on"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        if ran.returncode:
+            raise CopilotError((ran.stdout + ran.stderr).strip()[-300:])
+    elif q["what"] == "off":
+        off()
+    elif q["what"] == "forget":
+        forget(q["project"], q["note"])
+    else:
+        raise ValueError(f"no {q['what']}")
+
+
+# The benchmark (scripts/bench/copilot.py) --------------------------------------------------------------------------
+
+
+def bench_learn(work: Path, repo: str, name: str, arm: str) -> None:
+    from nightskill.watch import Reader, claude_dir
+
+    every = [s for f in sorted((claude_dir() / "projects").glob("*-w-plain-*/*.jsonl")) if (s := read(f)) and s.cwd.startswith(f"{work}/w/plain-")]
+    past = {(json.loads(f.read_text())["session"]) for f in (work / "history").glob("*/result.json")}
+    every = [s for s in every if s.file.stem in past]
+    mine = [s for s in every if Path(s.cwd).name == name]
+    reader = Reader()
+    notes = asyncio.run(learn_notes(mine, reader))
+    d = work / "data" / name
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "learned.json").write_text(json.dumps({"away": unused(every, 6), "notes": notes, "usd": reader.spent.usd, "sessions": len(mine), "all sessions": len(every)}, indent=1, ensure_ascii=False))
+    print(name, len(mine), "of", len(every), "sessions", f"${reader.spent.usd:.4f}", *notes, sep="\n  ")
+
+
+def bench_dress(data: Path, d: Path, out: Path) -> tuple[list[str], dict[str, str]]:
+    """data: WORK/data/ARM/PROJECT. The arm says which parts are on, for the development runs."""
+    arm, got = data.parent.name, json.loads((data.parent.parent / data.name / "learned.json").read_text())
+    on = set(arm.split("-")[1:]) or {"trim", "notes", "habits"}
+    text = told(got["notes"] if "notes" in on else [], "habits" in on)
+    (d.parent / "told.txt").write_text(text)
+    (d.parent / "hook.py").write_text("import sys\nsys.stdout.write(open(sys.argv[1], encoding='utf-8').read())\n")
+    s = settings(got["away"] if "trim" in on else {}, [sys.executable, "-I", "-S", str(d.parent / "hook.py"), str(d.parent / "told.txt")] if text else None)
+    (d / ".claude").mkdir(exist_ok=True)
+    (d / ".claude/settings.json").write_text(json.dumps(s, indent=1))
+    return [], {}

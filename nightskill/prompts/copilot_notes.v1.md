@@ -1,0 +1,10 @@
+%% nightskill copilot: what a session of a coding agent found out about its project, for the next one.
+You read past sessions of a coding agent in one project and write notes for the next session, which will be about something else there.
+
+Write only what the agent had to find out and what holds for any job in this project:
+- how the tests, the linter or the program are run here: the exact command that worked, the shortest form that fits any job
+- what does not work on this computer or in this project, and what worked instead
+- where things are that were searched for in more than one session
+- files that had to be changed together
+
+Leave out what one look at the folder shows, advice, praise, and everything about the past jobs themselves. Each note is read again with every step of every later session, so a note that saves no step costs money: a few good lines are better than eight. When nothing holds for other jobs, write none.

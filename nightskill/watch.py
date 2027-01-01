@@ -14,7 +14,6 @@ import contextlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -111,7 +110,7 @@ def _page_text(result: str, cwd: str) -> str:
     return ""
 
 
-def entries(file: Path) -> Iterator[dict[str, Any]]:
+def entries(file: Path, kinds: tuple[str, ...] = ("user", "assistant")) -> Iterator[dict[str, Any]]:
     """The lines of a session, one after the other. A session of many days can have a gigabyte: only its end is read, where the new things are."""
     with file.open("rb") as f:
         if (size := file.stat().st_size) > SESSION:
@@ -122,7 +121,7 @@ def entries(file: Path) -> Iterator[dict[str, Any]]:
                 entry = json.loads(raw)
             except ValueError:
                 continue
-            if isinstance(entry, dict) and entry.get("type") in ("user", "assistant"):
+            if isinstance(entry, dict) and entry.get("type") in kinds:
                 yield entry
 
 
@@ -738,6 +737,13 @@ def claude_dir() -> Path:
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
 
 
+def claude_command() -> str:
+    """Claude Code on this computer. An app that was started from the desktop does not have the search path of a terminal."""
+    from nightskill.studio.connect import _command_of
+
+    return _command_of({"command": "claude"})
+
+
 def files(since: float) -> list[Path]:
     """The session files of Claude Code that were written to since then, the oldest first."""
     found = [(f.stat().st_mtime, f) for f in (claude_dir() / "projects").glob("*/*.jsonl")]
@@ -827,13 +833,14 @@ class Reader:
         from nightskill.teach import Spent
 
         self.role, self.spent, self.own = role, Spent(budget), bool(get_router().enabled_providers())
-        if not self.own and not shutil.which("claude"):
+        self.claude = "" if self.own else claude_command()
+        if not self.own and not self.claude:
             raise W.WebJobError("no model is set up (nightskill init), and there is no claude command")
 
     async def __call__(self, system: str, text: str, form: type[BaseModel] = Reading) -> Any:
         if self.own:
             return await self.spent.ask(self.role, system, text, form)
-        cmd = ["claude", "-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "",
+        cmd = [self.claude, "-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "",
                "--system-prompt", system, "--json-schema", json.dumps(form.model_json_schema()), "--output-format", "json"]
         run = await asyncio.create_subprocess_exec(*cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                                    cwd=tempfile.gettempdir())
