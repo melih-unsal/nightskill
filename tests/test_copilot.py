@@ -30,6 +30,9 @@ def session(tmp_path: Path, name: str, steps: list[tuple[str, dict, str, bool]],
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    for name in ("HOME", "USERPROFILE"):  # no test sees the other agents of this computer
+        monkeypatch.setenv(name, str(tmp_path / "home"))
+    monkeypatch.delenv("CODEX_HOME", raising=False)
     monkeypatch.setattr("nightskill.watch.claude_command", lambda: "")  # no test asks a model
     return tmp_path
 

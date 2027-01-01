@@ -1,6 +1,6 @@
 """What Claude Code runs when a session begins and when you send a request. It has to be quick: no import of nightskill, no model.
 
-    python -I -S copilot_hook.py STATE_FILE        the event comes on stdin, as JSON
+    python -I -S copilot_hook.py STATE_FILE [AGENT]        the event comes on stdin, as JSON. AGENT: codex, gemini or cursor
 
 When a session begins it has the earlier ones looked at in the background, and says what nightskill knows about the project. When a request asks for a tool that was put away, that
 tool is put back, and stays. With a request about the code it also says where in the project that probably is (copilot_find.py). A hook must never be in the way: whatever goes wrong here, it says nothing and ends well.
@@ -13,6 +13,9 @@ import sys
 import time
 
 AHEAD = 50  # seconds that the small model has. The hook itself has 60
+BEGINS, ASKED = ("SessionStart", "sessionStart"), ("UserPromptSubmit", "BeforeAgent", "beforeSubmitPrompt")  # one thing, by the names that the agents have for it
+# The small model of each agent: how it is called, a part of its name, and dollars for a million tokens (input, output, from the cache)
+SMALL = {"claude": ("haiku", "haiku", (0.10, 0.50, 0.01)), "codex": ("gpt-6-luna", "luna", (0.10, 0.50, 0.01)), "gemini": ("gemini-3.5-flash-lite", "flash-lite", (0.30, 2.50, 0.03))}
 
 
 def root_of(cwd):
@@ -51,6 +54,12 @@ def put_back(state_file, state, names):
     state["spans"] = [x if "to" in x else {**x, "to": time.time()} for x in state.get("spans", [])]  # from here on other tokens are sent
     state["kept"] = sorted({*state.get("kept", []), *names})
     write(state_file, state)
+
+
+def heard(state_file, agent):
+    """Leaves a mark that this agent did run the hook: Codex asks you first, and until then nothing of nightskill works there."""
+    with open(os.path.join(os.path.dirname(state_file), f"heard-{agent}"), "w", encoding="utf-8"):
+        pass
 
 
 def learn(state_file, state):
@@ -95,7 +104,7 @@ def checkout_of(cwd):
     return d
 
 
-def place(state_file, state, event):
+def place(state_file, state, event, agent="claude"):
     """Where in the project this request belongs. Once for a place in a session, since Claude has read it by then."""
     root, folder = checkout_of(event.get("cwd")), os.path.dirname(state_file)
     if not root or event.get("prompt", "").lstrip()[:1] in "/!#":
@@ -113,21 +122,25 @@ def place(state_file, state, event):
         return ""
     told[session] = [*told.pop(session, []), first[0]]
     write(told_file, dict(list(told.items())[-50:]))
-    if state.get("ahead") and "haiku" not in model_of(state, event):
-        text = ahead(state_file, state, event, root, text) or text
+    if (state.get("ahead") or {}).get(agent) and SMALL[agent][1] not in model_of(state, event, agent):
+        text = ahead(state_file, state, event, root, text, agent) or text
     return text
 
 
-def model_of(state, event):
+def model_of(state, event, agent="claude"):
     """The model of this session as far as it can be known: what answered last, or what the settings say. Empty when neither says it."""
+    if event.get("model"):
+        return str(event["model"])
     try:
         with open(event["transcript_path"], "rb") as f:
             f.seek(max(0, os.path.getsize(event["transcript_path"]) - 400_000))
-            last = re.findall(rb'"model":\s?"(claude-[\w.-]+)"', f.read())
+            last = re.findall(rb'"model":\s?"(claude-[\w.-]+)"' if agent == "claude" else rb'"model":\s?"([\w.-]+)"', f.read())
         if last:
             return last[-1].decode()
-    except (OSError, KeyError):
+    except (OSError, KeyError, TypeError):
         pass
+    if agent != "claude":
+        return ""
     if os.environ.get("ANTHROPIC_MODEL"):
         return os.environ["ANTHROPIC_MODEL"]
     try:
@@ -137,22 +150,70 @@ def model_of(state, event):
         return ""
 
 
-def ahead(state_file, state, event, root, found):
-    """Sends the small model ahead twice at the same time, with the login of Claude Code: what both find is mostly right. It can read and search, and nothing else."""
+def agent_command(agent, program):
+    """How its small model is asked something on stdin. It can read and search, and nothing else."""
+    model = SMALL[agent][0]
+    if agent == "codex":
+        home = os.environ.get("CODEX_HOME") or os.path.expanduser("~/.codex")
+        try:
+            with open(os.path.join(home, "config.toml"), encoding="utf-8") as f:
+                own = re.search(r"^\s*model_provider\s*=", f.read(), re.M)  # then the login is in there
+        except OSError:
+            own = None
+        return [program, "exec", "--json", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-m", model, *([] if own else ["--ignore-user-config"]),
+                "-c", "model_reasoning_effort=low", "-c", "web_search=disabled", "--disable", "hooks", "--disable", "apps", "--disable", "plugins", "-"]
+    if agent == "gemini":
+        return [program, "-m", model, "--approval-mode", "plan", "-o", "json"]
+    return [program, "-p", "--model", model, "--tools", "Read,Grep,Glob", "--allowedTools", "Read", "Grep", "Glob", "--max-turns", "12", "--strict-mcp-config",
+            "--no-session-persistence", "--output-format", "json", "--settings", '{"disableAllHooks": true}']
+
+
+def agent_answer(agent, out):
+    """What it said, with its tokens and their price, from what the command wrote."""
+    got = {"text": "", "tokens": 0, "usd": 0.0}
+    if agent == "claude":
+        said = json.loads(out)
+        said = said[-1] if isinstance(said, list) else said  # "verbose" is on in Claude Code: every message, the result last
+        tokens = sum(u.get(k, 0) for u in (said.get("modelUsage") or {}).values() for k in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"))
+        return {"text": "" if said.get("is_error") else str(said.get("result") or ""), "tokens": tokens, "usd": said.get("total_cost_usd", 0)}
+    new = cached = wrote = 0
+    if agent == "codex":
+        for line in out.splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if e.get("type") == "item.completed" and e.get("item", {}).get("type") == "agent_message":
+                got["text"] = e["item"].get("text", "")
+            elif e.get("type") == "turn.completed":
+                u = e.get("usage") or {}
+                new, cached, wrote = new + u.get("input_tokens", 0), cached + u.get("cached_input_tokens", 0), wrote + u.get("output_tokens", 0)
+    else:
+        said = json.loads(out[out.index("{"):])
+        got["text"] = str(said.get("response") or "")
+        for m in ((said.get("stats") or {}).get("models") or {}).values():
+            u = m.get("tokens") or {}
+            new, cached, wrote = new + u.get("prompt", 0), cached + u.get("cached", 0), wrote + u.get("candidates", 0) + u.get("thoughts", 0)
+    p = SMALL[agent][2]
+    got["tokens"], got["usd"] = new + wrote, round(((new - cached) * p[0] + cached * p[2] + wrote * p[1]) / 1e6, 6)
+    return got
+
+
+def ahead(state_file, state, event, root, found, agent="claude"):
+    """Sends the small model ahead twice at the same time, with the login of the agent: what both find is mostly right."""
     import subprocess
     from concurrent.futures import ThreadPoolExecutor as ThreadPool
 
-    command = [state["ahead"]["claude"], "-p", "--model", "haiku", "--tools", "Read,Grep,Glob", "--allowedTools", "Read", "Grep", "Glob", "--max-turns", "12", "--strict-mcp-config",
-               "--no-session-persistence", "--output-format", "json", "--settings", '{"disableAllHooks": true}']
+    command = agent_command(agent, state["ahead"][agent])
     asks = [[state["ahead"]["ask"], event["prompt"], found]]
     if state["ahead"].get("twin"):
         asks.append([state["ahead"]["twin"], event["prompt"], found, finder().inside(found, root, os.path.dirname(state_file))])
     started, answers, row = time.time(), [], {"usd": 0, "tokens": 0}
     with ThreadPool(len(asks)) as pool:
-        for ran in pool.map(lambda ask: answer(subprocess, command, "\n\n".join(x for x in ask if x), root), asks):
-            row["usd"] += ran.get("total_cost_usd", 0)
-            row["tokens"] += sum(u.get(k, 0) for u in (ran.get("modelUsage") or {}).values() for k in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"))
-            answers.append("" if ran.get("is_error") else str(ran.get("result") or ""))
+        for ran in pool.map(lambda ask: answer(subprocess, agent, command, "\n\n".join(x for x in ask if x), root), asks):
+            row["usd"] += ran["usd"]
+            row["tokens"] += ran["tokens"]
+            answers.append(ran["text"])
     sure, unsure = finder().agreed(answers, root)
     row["named"] = list(dict.fromkeys(x[0] for x in sure))  # compared with what is changed later (copilot.outcomes)
     with open(os.path.join(os.path.dirname(state_file), "ahead.jsonl"), "a", encoding="utf-8") as f:
@@ -160,13 +221,21 @@ def ahead(state_file, state, event, root, found):
     return finder().brief([], sure + unsure, root) if root_of(root) in state.get("quiet", []) else finder().brief(sure, unsure, root)
 
 
-def answer(subprocess, command, ask, root):
-    """What the small model said, as Claude Code tells it. Nothing when it did not come to an end in time."""
+def answer(subprocess, agent, command, ask, root):
+    """What the small model said. Nothing when it did not come to an end in time."""
     try:
-        said = json.loads(subprocess.run(command, input=ask.encode(), capture_output=True, cwd=root, timeout=AHEAD).stdout)
+        return agent_answer(agent, subprocess.run(command, input=ask.encode(), capture_output=True, cwd=root, timeout=AHEAD).stdout.decode("utf-8", "replace"))
     except (OSError, ValueError, subprocess.TimeoutExpired):
-        return {}
-    return said[-1] if isinstance(said, list) else said  # "verbose" is on in Claude Code: every message, the result last
+        return {"text": "", "tokens": 0, "usd": 0}
+
+
+def same(event):
+    """The event of any agent in the words of Claude Code."""
+    event = dict(event)
+    if not event.get("cwd") and event.get("workspace_roots"):  # Cursor
+        event["cwd"] = event["workspace_roots"][0]
+    event["prompt"] = re.sub(r"^(\s*<hook_context>.*?</hook_context>)+\s*", "", str(event.get("prompt") or ""), flags=re.S)  # Gemini CLI puts there what the session was told
+    return event
 
 
 def main():
@@ -177,30 +246,36 @@ def main():
         finder().index(sys.argv[3], os.path.dirname(state_file), 120)
         finder().remember(sys.argv[3], os.path.dirname(state_file))
         return
-    event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
+    event = same(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace")))
+    agent = sys.argv[2] if sys.argv[2:] else "claude"
     what, text = event.get("hook_event_name"), ""
-    if what == "SessionStart" and state.get("learn"):
+    begins = what in BEGINS
+    if agent != "claude":
+        heard(state_file, agent)
+        if any(x and event["prompt"].startswith(x[:200]) for x in (state.get("ahead") or {}).values()):  # the question of the small model itself
+            return
+    if begins and state.get("learn"):
         try:
             learn(state_file, state)
         except OSError:  # nightskill is gone or moved: what is known is still said
             pass
-    if what == "SessionStart" and (root := checkout_of(event.get("cwd"))):  # so that the first request does not wait for it
+    if begins and (root := checkout_of(event.get("cwd"))):  # so that the first request does not wait for it
         command = [sys.executable, "copilot-hook"] if getattr(sys, "frozen", False) else [sys.executable, "-I", "-S", os.path.abspath(__file__)]
         try:
             apart(state_file, [*command, os.path.abspath(state_file), "index", root])
         except OSError:
             pass
-    if what == "SessionStart" and event.get("source") != "resume":  # a resumed session has it already
+    if begins and event.get("source") != "resume":  # a resumed session has it already
         text = state.get("projects", {}).get(root_of(event.get("cwd")), {}).get("told") or ""
-    elif what == "UserPromptSubmit":
-        asked = event.get("prompt", "")
-        away = state.get("away", {}).get("tools", [])
+    elif what in ASKED:
+        asked = event["prompt"]
+        away = state.get("away", {}).get("tools", []) if agent == "claude" else []
         names = [n for n in away if re.search(state["words"].get(n, r"(?!)"), asked, re.I)]
         if names:
             put_back(state_file, state, names)
-        text = place(state_file, state, event) if state.get("find") else ""
+        text = place(state_file, state, event, agent) if state.get("find") else ""
     if text:
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": what, "additionalContext": text}}))
+        print(json.dumps({"additional_context": text} if agent == "cursor" else {"hookSpecificOutput": {"hookEventName": what, "additionalContext": text}}))
 
 
 def run():

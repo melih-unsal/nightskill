@@ -10,7 +10,7 @@ from the sessions on this computer:
 - Jobs that come back become one call (watch.py, project_job.py).
 
 Nothing is between Claude Code and its model. Everything here is a setting or a hook of Claude Code, and `nightskill copilot off`
-takes back exactly what was added.
+takes back exactly what was added. Codex, Gemini CLI and Cursor get the same hook (copilot_agents.py), and share what was learned.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
-from nightskill import copilot_find, copilot_hook
+from nightskill import copilot_agents, copilot_find, copilot_hook
 from nightskill.copilot_hook import write
 
 # Built-in tools that a session can do without, with the words of a request that ask for them. Files, the shell, questions, plans,
@@ -74,6 +74,11 @@ class Session:
     model: str = ""
     answer: str = ""
     later: list[str] = field(default_factory=list)  # what the person said after Claude had answered
+    agent: str = "claude"
+    id: str = ""
+
+    def __post_init__(self) -> None:
+        self.id = self.id or self.file.stem
 
 
 def _text(content: Any) -> str:
@@ -124,9 +129,14 @@ def read(file: Path) -> Session | None:
 # What is sent with every step ------------------------------------------------------------------------------------
 
 
+def of_claude(sessions: Iterable[Session]) -> list[Session]:
+    """What can be put away, and how long the cache holds, are settings of Claude Code only."""
+    return [s for s in sessions if s.agent == "claude"]
+
+
 def unused(sessions: Iterable[Session], enough: int = ENOUGH) -> dict[str, list[str]]:
     """Tools and skills that none of these sessions used. Nothing when there are too few sessions to say so."""
-    sessions = list(sessions)
+    sessions = of_claude(sessions)
     if len(sessions) < enough:
         return {"tools": [], "skills": []}
     used = Counter(name for s in sessions for name in {x[0] for x in s.steps})
@@ -281,12 +291,18 @@ def hook() -> list[str]:
     return [sys.executable, "-I", "-S", str(Path(copilot_hook.__file__).resolve()), str(state_file())]
 
 
+def line() -> str:
+    """The hook as one line. Claude Code runs it with bash, on Windows too, where \\ in a path would be lost."""
+    return " ".join(f'"{x}"' if re.search(r"[^\w./:-]", x) else x for x in (y.replace("\\", "/") if os.name == "nt" else y for y in hook()))
+
+
 def scout() -> dict[str, str] | None:
-    """What the hook needs to send the small model ahead of a larger one. None without a claude command."""
+    """What the hook needs to send the small model ahead of a larger one. None when no agent here has one."""
     from nightskill.prompts import render
     from nightskill.watch import claude_command
 
-    return {"claude": claude, "ask": render("copilot_ahead"), "twin": render("copilot_twin")} if (claude := claude_command()) else None
+    found = ({"claude": claude} if (claude := claude_command()) else {}) | copilot_agents.small()
+    return found | {"ask": render("copilot_ahead"), "twin": render("copilot_twin")} if found else None
 
 
 def learner() -> list[str]:
@@ -356,10 +372,8 @@ def put_in(s: dict[str, Any], away: dict[str, list[str]], hooks: bool = True) ->
     if skills:
         s.setdefault("skillOverrides", {}).update({k: "name-only" for k in skills})
     if hooks:
-        # Claude Code runs it with bash, on Windows too, where \ in a path would be lost
-        command = " ".join(f'"{x}"' if re.search(r"[^\w./:-]", x) else x for x in (y.replace("\\", "/") if os.name == "nt" else y for y in hook()))
         for event, seconds in WAITS.items():
-            s.setdefault("hooks", {}).setdefault(event, []).append({"hooks": [{"type": "command", "command": command, "timeout": seconds}]})
+            s.setdefault("hooks", {}).setdefault(event, []).append({"hooks": [{"type": "command", "command": line(), "timeout": seconds}]})
     return s, {"tools": tools, "skills": skills}
 
 
@@ -387,18 +401,32 @@ def past(days: float = DAYS) -> list[Session]:
     """The sessions of the last weeks, the oldest first."""
     from nightskill.watch import files
 
-    out = []
-    for f in files(time.time() - days * 86400)[-SESSIONS:]:
+    since, out = time.time() - days * 86400, []
+    every = [(f.stat().st_mtime, "claude", f) for f in files(since)] + copilot_agents.files(since)
+    for _, agent, f in sorted(every)[-SESSIONS:]:
         try:
             at = f.stat()
             key = (f, at.st_mtime, at.st_size)
             if (had := _read.get(f)) is None or had[0] != key:
-                had = _read[f] = (key, read(f))
+                had = _read[f] = (key, copilot_agents.READ.get(agent, read)(f))
         except OSError:
             continue
-        if had[1] and len(had[1].calls) > 1:
+        if had[1] and len(had[1].calls) > 1 and not had[1].asked.startswith("You go ahead of a better model."):  # a search of the small model itself
             out.append(had[1])
     return out
+
+
+def agents() -> list[dict[str, Any]]:
+    """The agents on this computer, whether nightskill is connected to each, and whether its hook did run there."""
+    claude = settings_file().parent
+    rows = [{"id": "claude", "name": "Claude Code", "on": connected(), "heard": True}] if (claude / "projects").exists() or settings_file().exists() else []
+    return rows + [{"id": k, "name": copilot_agents.NAMES[k], "on": copilot_agents.connected(k), "heard": (folder() / f"heard-{k}").exists()} for k in copilot_agents.HOOKS if copilot_agents.there(k)]
+
+
+def connected() -> bool:
+    with contextlib.suppress(CopilotError):
+        return any(_ours(x) for rows in _settings().get("hooks", {}).values() for x in rows)
+    return False
 
 
 @contextlib.contextmanager
@@ -421,15 +449,23 @@ def alone() -> Iterator[bool]:
 
 
 def on(tell: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
-    """Connects Claude Code. What is unused is put away at once when there are enough sessions, or later by itself."""
+    """Connects the agents that are on this computer. What is unused is put away at once when there are enough sessions, or later by itself."""
+    others = [x["id"] for x in agents()]
     s = state()
     s |= {"on": True, "since": s.get("since") or time.time(), "settings": str(settings_file()), "words": OPTIONAL, "learn": learner(), "find": True, "ahead": None if s.get("ahead_off") else scout()}
     s.setdefault("away", {"tools": [], "skills": []})
     _save(s)
-    settings_file().parent.mkdir(parents=True, exist_ok=True)
-    now, _ = put_in(take_out(_settings(), {}), {})
-    write(str(settings_file()), now)
-    if len(sessions := past()) >= ENOUGH and not any(s["away"].values()):
+    if "claude" in others or not others:
+        settings_file().parent.mkdir(parents=True, exist_ok=True)
+        now, _ = put_in(take_out(_settings(), {}), {})
+        write(str(settings_file()), now)
+    for agent in [x for x in others if x != "claude"]:
+        try:
+            copilot_agents.connect(agent, line())
+            tell(f"connected {copilot_agents.NAMES[agent]}")
+        except (CopilotError, OSError) as exc:  # the others still work
+            tell(str(exc))
+    if len(sessions := of_claude(past())) >= ENOUGH and not any(s["away"].values()):
         with alone() as free:
             try:
                 if free:
@@ -446,6 +482,10 @@ def off() -> bool:
     s = state()
     if settings_file().exists():
         write(str(settings_file()), take_out(_settings(), s.get("away", {}) | {"cache": s.get("cache")}))
+    for agent in copilot_agents.HOOKS:
+        with contextlib.suppress(CopilotError, OSError):
+            copilot_agents.disconnect(agent)
+            (folder() / f"heard-{agent}").unlink(missing_ok=True)
     was = bool(s.get("on"))
     if s:
         _save(s | {"on": False, "away": {"tools": [], "skills": []}, "cache": None, "spans": closed(s.get("spans", [])), "looked": 0})
@@ -569,7 +609,7 @@ def written(command: str, cwd: str) -> set[str]:
 
 def outcomes(rows: list[dict[str, Any]], sessions: list[Session]) -> dict[str, list[bool]]:
     """For each project, the latest last: was one of the files that were named with their code then changed? Only sessions that changed code count."""
-    of = {x.file.stem: (copilot_hook.root_of(x.cwd), set(files)) for x, (_, files) in zip(sessions, asked_and_changed(sessions)) if x.cwd}
+    of = {x.id: (copilot_hook.root_of(x.cwd), set(files)) for x, (_, files) in zip(sessions, asked_and_changed(sessions)) if x.cwd}
     out: dict[str, list[bool]] = {}
     for row in rows:
         root, files = of.get(str(row.get("session")), ("", set()))
@@ -585,12 +625,13 @@ def unsure(got: list[bool]) -> bool:
 
 async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
     s, sessions = state(), await asyncio.to_thread(past)
+    claude = of_claude(sessions)
     came_back = any(s["away"].values()) and not any("to" not in x for x in s.get("spans", []))  # what is sent now has to be counted again
-    if now or came_back or time.time() - s.get("looked", 0) > AGAIN:
+    if claude and (now or came_back or time.time() - s.get("looked", 0) > AGAIN):
         try:
-            set_cache(sessions, tell)
-            if not await asyncio.to_thread(put_away, sessions, tell):
-                _save(state() | ({"looked": time.time()} if len(sessions) >= ENOUGH else {}))
+            set_cache(claude, tell)
+            if not await asyncio.to_thread(put_away, claude, tell):
+                _save(state() | ({"looked": time.time()} if len(claude) >= ENOUGH else {}))
         except CopilotError as exc:
             tell(str(exc))
     _save(state() | {"quiet": sorted(k for k, got in outcomes(went(), sessions).items() if unsure(got))})
@@ -602,14 +643,14 @@ async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
         copilot_find.keep_asked(root, str(folder()), asked_and_changed(mine))
         known = state().get("projects", {}).get(root, {})
         seen = set(known.get("sessions", []))
-        if len(mine) < 2 or len([x for x in mine if x.file.stem not in seen]) < (1 if now else NEW if known else 2):
+        if len(mine) < 2 or len([x for x in mine if x.id not in seen]) < (1 if now else NEW if known else 2):
             continue
         if sum(x[1] for x in state().get("spent", []) if time.time() - x[0] < 86400) >= BUDGET and not now:
             return tell(f"${BUDGET:.2f} was spent on this today")
         so_far = reader.spent.usd
         notes = await learn_notes(mine[-8:], reader, known.get("wrong"))
         fresh = state()
-        fresh.setdefault("projects", {})[root] = {"wrong": known.get("wrong", []), "notes": notes, "told": told(notes), "sessions": [x.file.stem for x in mine], "at": time.time(),
+        fresh.setdefault("projects", {})[root] = {"wrong": known.get("wrong", []), "notes": notes, "told": told(notes), "sessions": [x.id for x in mine], "at": time.time(),
                                                   "usd": round(known.get("usd", 0) + reader.spent.usd - so_far, 5)}
         fresh["spent"] = [*fresh.get("spent", [])[-50:], [time.time(), round(reader.spent.usd - so_far, 5)]]
         _save(fresh)
@@ -619,7 +660,12 @@ async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
 # What it saved ----------------------------------------------------------------------------------------------------
 
 # US dollars for a million tokens: input, output, read from the cache. Writing to the cache is 1.25 of the input for five minutes, 2 for an hour.
-PRICES = {"haiku": (0.10, 0.50, 0.01), "sonnet": (2.0, 10.0, 0.10), "opus": (4.0, 20.0, 0.20), "fable": (8.0, 40.0, 0.20)}
+# The first name that is in the name of the model counts. Gemini has no price for writing to the cache: what is written is counted as input.
+PRICES = {"haiku": (0.10, 0.50, 0.01), "sonnet": (2.0, 10.0, 0.10), "opus": (4.0, 20.0, 0.20), "fable": (8.0, 40.0, 0.20),
+          "gpt-6-luna": (0.10, 0.50, 0.01), "gpt-6.1-terra": (1.0, 5.0, 0.05), "gpt-6-sol": (2.0, 10.0, 0.20), "gpt-6.1-sol": (2.0, 10.0, 0.10), "gpt-6.2-sol": (2.0, 10.0, 0.10),
+          "gpt-6-astra": (10.0, 50.0, 1.0), "gpt-6.2-astra": (8.0, 40.0, 0.40), "gpt-6.3-astra": (8.0, 40.0, 0.40),
+          "gemini-3.1-pro": (2.0, 12.0, 0.20), "gemini-3.1-flash-lite": (0.25, 1.50, 0.025), "gemini-3.5-flash-lite": (0.30, 2.50, 0.03), "gemini-3.6-flash": (1.50, 7.50, 0.15),
+          "gemini-3.8-flash": (1.50, 7.50, 0.15), "gemini-4-carbon": (4.0, 20.0, 0.20), "gemini-4-neon": (3.0, 15.0, 0.15)}
 
 
 def price(model: str) -> tuple[float, float, float] | None:
@@ -653,10 +699,10 @@ def saved(s: dict[str, Any], sessions: list[Session], first: list[dict[str, Any]
     rows, kept_out, usd_out = [], 0, 0.0
     for x in sessions:
         began = at(x.started)
-        span = next((p for p in s.get("spans", []) if p["from"] <= began < p.get("to", 1e18)), None)
+        span = next((p for p in s.get("spans", []) if x.agent == "claude" and p["from"] <= began < p.get("to", 1e18)), None)
         each = [spent(u, x.model) for u in x.calls.values()]
         less = (span["before"] - span["after"]) if span else 0
-        row = {"id": x.file.stem, "at": began, "project": Path(x.cwd).name, "asked": x.asked[:120], "model": x.model, "requests": len(x.calls),
+        row = {"id": x.id, "agent": x.agent, "at": began, "project": Path(x.cwd).name, "asked": x.asked[:120], "model": x.model, "requests": len(x.calls),
                "tokens": sum(a for a, _ in each), "usd": round(sum(b for _, b in each), 6), "not_sent": less * len(x.calls), "first": x.first}
         if less and (p := price(x.model)):
             row["usd_not_sent"] = round(less * len(x.calls) * p[2] / 1e6, 6)  # as if all of it came from the cache: the least it can be
@@ -669,7 +715,7 @@ def saved(s: dict[str, Any], sessions: list[Session], first: list[dict[str, Any]
             "kept": s.get("kept", []), "not_sent": kept_out, "usd_not_sent": round(usd_out, 6), "tokens": sum(x["tokens"] for x in rows), "usd": round(sum(x["usd"] for x in rows), 6),
             "learning_usd": round(sum(p.get("usd", 0) for p in s.get("projects", {}).values()), 5),
             "projects": [{"path": k, "name": Path(k).name, "notes": p["notes"], "sessions": len(p["sessions"])} for k, p in s.get("projects", {}).items()],
-            "sessions": sorted(rows, key=lambda x: -x["at"]), "waiting": max(0, ENOUGH - len(sessions)) if not any(s.get("away", {}).values()) else 0}
+            "sessions": sorted(rows, key=lambda x: -x["at"]), "waiting": max(0, ENOUGH - len(claude)) if (claude := of_claude(sessions)) and not any(s.get("away", {}).values()) else 0}
 
 
 SEARCH = re.compile(r"^\s*(?:cd [^;&|]+[;&]+\s*)?(?:rg|grep|find|ls|cat|head|tail|sed -n|tree|wc|git (?:log|show|diff|status|grep|ls-files))\b")
@@ -691,7 +737,7 @@ def check(sessions: list[Session], sizes: tuple[int, int] | None = None) -> dict
             looked += sum(name in ("Read", "Grep", "Glob") or (name == "Bash" and bool(SEARCH.match(str(given.get("command", ""))))) for name, given, *_ in s.steps[:begun])
     away = unused(sessions, 1)
     less = sizes[0] - sizes[1] if sizes else 0
-    tools = sum(less * len(s.calls) * p[2] / 1e6 for s in sessions if (p := price(s.model)))
+    tools = sum(less * len(s.calls) * p[2] / 1e6 for s in of_claude(sessions) if (p := price(s.model)))
     kinds = Counter()
     for s in sessions:
         for u in s.calls.values():
@@ -699,13 +745,13 @@ def check(sessions: list[Session], sizes: tuple[int, int] | None = None) -> dict
     cache, hold = 0.0, None
     if any(kinds.values()):
         used = kinds.most_common(1)[0][0]
-        cost = {k: cached(sessions, k) for k in HOLDS}
+        cost = {k: cached(of_claude(sessions), k) for k in HOLDS}
         best = min(cost, key=lambda k: cost[k])
         if best != used and cost[best] < 0.97 * cost[used]:
             cache, hold = cost[used] - cost[best], best
     return {"sessions": len(sessions), "requests": sum(len(s.calls) for s in sessions), "tokens": tokens, "usd": round(usd, 4), "models": dict(by),
             "tools": away["tools"], "skills": away["skills"], "before": sizes[0] if sizes else None, "after": sizes[1] if sizes else None,
-            "tool_tokens": less * sum(len(s.calls) for s in sessions), "tool_usd": round(tools, 4), "cache": hold, "cache_usd": round(cache, 4),
+            "tool_tokens": less * sum(len(s.calls) for s in of_claude(sessions)), "tool_usd": round(tools, 4), "cache": hold, "cache_usd": round(cache, 4),
             "searching": round(looked / steps, 3) if steps else 0, "could": round(tools + cache, 4)}
 
 
@@ -730,6 +776,7 @@ def status(days: float = DAYS) -> dict[str, Any]:
         p["remembers"] = len(copilot_find.earlier(p["path"], str(folder()), p["path"]))
         tried = right.get(p["path"], [])
         p["right"] = {"of": len(tried), "times": sum(tried), "quiet": unsure(tried)}
+    got["agents"] = agents()
     return got
 
 

@@ -28,8 +28,8 @@ from urllib.parse import unquote_plus, urlparse
 
 from pydantic import BaseModel, Field
 
+from nightskill import copilot_agents, sent
 from nightskill import project_job as P
-from nightskill import sent
 from nightskill import web_job as W
 from nightskill.confirm import tie
 from nightskill.js_steps import NotUnderstood, parse, statements
@@ -826,7 +826,7 @@ class Verdict(BaseModel):
 
 
 class Reader:
-    """The model that reads a session once: the one `nightskill init` set up, or Claude Code itself when there is none."""
+    """The model that reads a session once: the one `nightskill init` set up, or Claude Code itself when there is none, or Codex or Gemini CLI."""
 
     def __init__(self, budget: float = 0.05, role: str = "watcher") -> None:
         from nightskill.models.router import get_router
@@ -834,12 +834,21 @@ class Reader:
 
         self.role, self.spent, self.own = role, Spent(budget), bool(get_router().enabled_providers())
         self.claude = "" if self.own else claude_command()
-        if not self.own and not self.claude:
-            raise W.WebJobError("no model is set up (nightskill init), and there is no claude command")
+        self.other = {} if self.own or self.claude else copilot_agents.small()
+        if not self.own and not self.claude and not self.other:
+            raise W.WebJobError("no model is set up (nightskill init), and there is no claude, codex or gemini command")
 
     async def __call__(self, system: str, text: str, form: type[BaseModel] = Reading) -> Any:
         if self.own:
             return await self.spent.ask(self.role, system, text, form)
+        if self.other:
+            agent, command = next(iter(self.other.items()))
+            said, usd = await asyncio.to_thread(copilot_agents.ask, agent, command, f"{system}\n\nAnswer with nothing but one JSON object of this form: {json.dumps(form.model_json_schema())}", text)
+            self.spent.usd += usd
+            try:
+                return form.model_validate(said)
+            except ValueError:
+                return None
         cmd = [self.claude, "-p", "--model", "haiku", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--setting-sources", "",
                "--system-prompt", system, "--json-schema", json.dumps(form.model_json_schema()), "--output-format", "json"]
         run = await asyncio.create_subprocess_exec(*cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

@@ -37,7 +37,7 @@ nightskill run TOOL [NAME=VALUE ...]             run a learned tool once, withou
 nightskill run TOOL --fresh                      the same, with the desktop app opened anew first
 nightskill run TOOL --from FILE                  once for each row of a CSV or Excel table (see Tables)
 nightskill copilot check [--json]                what your sessions cost and what of it need not have been; changes nothing
-nightskill copilot on | off                      works beside Claude Code and makes the next sessions need fewer tokens (see A copilot for Claude Code)
+nightskill copilot on | off                      works beside Claude Code, Codex, Gemini CLI and Cursor and makes the next sessions need fewer tokens (see A copilot for your coding agent)
 nightskill copilot [--json]                      what it put away, what it learned and what was not sent; copilot open: the same as a page
 nightskill copilot now                           look at the sessions now, not in the background
 nightskill copilot ahead | no-ahead              whether Haiku looks into a request before a larger model begins
