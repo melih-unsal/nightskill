@@ -938,8 +938,8 @@ async def plan(state: RunState, config: RunnableConfig) -> dict[str, Any]:
         lead = f"First, unless it is already done on the screen: {start}\n"
         if get_app(app_name).get("kind") != "web":  # an edit on an empty document shows nothing: a sample file has content
             lead = (f"First, unless a file with content is already open: open the sample file the app edits, "
-                    f"{samples.samples_dir() / samples.PHOTO} (a picture) or {samples.samples_dir() / samples.NOTES} "
-                    f"(text), by typing its path into the app's open dialog, not an empty new document, whose edits "
+                    f"{samples.samples_dir() / samples.PHOTO} (a picture), {samples.samples_dir() / samples.NOTES} "
+                    f"(text) or {samples.samples_dir() / samples.SOUND} (a sound), by typing its path into the app's open dialog, not an empty new document, whose edits "
                     f"show nothing. Only when the app opens no files: {start}\n")
         planned = [g.model_copy(update={"objective": lead + g.objective[:1500 - len(lead)]})
                    if not g.objective.startswith(lead) else g for g in planned]

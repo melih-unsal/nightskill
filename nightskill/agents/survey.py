@@ -387,7 +387,7 @@ def greyed_menus(s: Survey) -> set[str]:
 
 def sample_for(app: dict[str, Any], brief_text: str) -> str:
     """The sample file to open a desktop app with, so its document menus are enabled: the picture for an image
-    or drawing app, the text for an editor; '' for anything else."""
+    or drawing app, the sound for an audio app, the text for an editor; '' for anything else."""
     from nightskill import samples
 
     if app.get("kind") == "web" or not str(app.get("launch") or "").strip():
@@ -395,6 +395,8 @@ def sample_for(app: dict[str, Any], brief_text: str) -> str:
     text = f"{app.get('title', '')} {app.get('name', '')} {brief_text}".lower()
     if any(w in text for w in ("image", "photo", "picture", "raster", "drawing", "paint", "graphic")):
         return str(samples.samples_dir() / samples.PHOTO)
+    if re.search(r"\b(audio|music|mp3|sound (editor|recorder)|podcasts?)\b", text):
+        return str(samples.samples_dir() / samples.SOUND)
     if any(w in text for w in ("text editor", "document", "notes", "word processor", "code editor")):
         return str(samples.samples_dir() / samples.NOTES)
     return ""

@@ -596,6 +596,6 @@ def test_sample_files_are_a_colorful_photo_and_a_text_file(monkeypatch: pytest.M
     (d / samples.PHOTO).write_bytes(b"exported over")
     (d / "result.png").write_bytes(b"an earlier export")
     samples.ensure()  # an export over the photo is undone before the next launch, and what was saved is gone
-    assert sorted(p.name for p in d.iterdir()) == [samples.NOTES, samples.PHOTO]
+    assert sorted(p.name for p in d.iterdir()) == [samples.NOTES, samples.PHOTO, samples.SOUND]
     assert Image.open(d / samples.PHOTO).size == (640, 400)
     assert str(d / samples.PHOTO) in samples.describe() and (d / samples.NOTES).read_text().startswith("Shopping")
