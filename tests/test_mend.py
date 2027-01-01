@@ -263,7 +263,7 @@ def test_a_call_leaves_the_page_the_last_one_opened(monkeypatch) -> None:
 
         def json(self): return {"ok": True}
     monkeypatch.setattr(rt, "_client", Client)
-    monkeypatch.setattr(rt, "snapshot", lambda: screen("OK", "Cancel"))
+    monkeypatch.setattr(rt, "snapshot", lambda: screen("Close", "OK", "Cancel"))
     monkeypatch.setattr(rt, "_acted", False)
     monkeypatch.setattr(rt, "_warning", "")
     monkeypatch.setattr(rt, "_page_left", "")
