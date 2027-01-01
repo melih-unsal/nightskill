@@ -130,15 +130,13 @@ def unused(sessions: Iterable[Session], enough: int = ENOUGH) -> dict[str, list[
     return {"tools": [t for t in OPTIONAL if not used[t]], "skills": sorted(offered - skills)}
 
 
-def settings(away: dict[str, list[str]], hook: list[str] | None = None) -> dict[str, Any]:
+def settings(away: dict[str, list[str]]) -> dict[str, Any]:
     """What is added to the settings of Claude Code."""
     out: dict[str, Any] = {}
     if away.get("tools"):
         out["permissions"] = {"deny": away["tools"]}
     if away.get("skills"):
         out["skillOverrides"] = {k: "name-only" for k in away["skills"]}
-    if hook:
-        out["hooks"] = {"SessionStart": [{"hooks": [{"type": "command", "command": " ".join(json.dumps(x) for x in hook), "timeout": 10}]}]}
     return out
 
 
@@ -219,6 +217,7 @@ DAYS = 30  # of sessions that say what is used
 SESSIONS = 200  # of them, at most
 AGAIN = 7 * 86400  # then it looks again at what is used
 BUDGET = 0.25  # dollars in a day, for the notes
+WAITS = {"SessionStart": 10, "UserPromptSubmit": 60}  # the events of Claude Code that the hook is for, and how long it may take (copilot_hook.AHEAD)
 NEW = 5  # so many new sessions in a project, and its notes are written again
 
 
@@ -273,6 +272,14 @@ def hook() -> list[str]:
 
         return [*command()[:-1], "copilot-hook", str(state_file())]
     return [sys.executable, "-I", "-S", str(Path(copilot_hook.__file__).resolve()), str(state_file())]
+
+
+def scout() -> dict[str, str] | None:
+    """What the hook needs to send the small model ahead of a larger one. None without a claude command."""
+    from nightskill.prompts import render
+    from nightskill.watch import claude_command
+
+    return {"claude": claude, "ask": render("copilot_ahead")} if (claude := claude_command()) else None
 
 
 def learner() -> list[str]:
@@ -344,8 +351,8 @@ def put_in(s: dict[str, Any], away: dict[str, list[str]], hooks: bool = True) ->
     if hooks:
         # Claude Code runs it with bash, on Windows too, where \ in a path would be lost
         command = " ".join(f'"{x}"' if re.search(r"[^\w./:-]", x) else x for x in (y.replace("\\", "/") if os.name == "nt" else y for y in hook()))
-        for event in ("SessionStart", "UserPromptSubmit"):
-            s.setdefault("hooks", {}).setdefault(event, []).append({"hooks": [{"type": "command", "command": command, "timeout": 10}]})
+        for event, seconds in WAITS.items():
+            s.setdefault("hooks", {}).setdefault(event, []).append({"hooks": [{"type": "command", "command": command, "timeout": seconds}]})
     return s, {"tools": tools, "skills": skills}
 
 
@@ -409,7 +416,7 @@ def alone() -> Iterator[bool]:
 def on(tell: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
     """Connects Claude Code. What is unused is put away at once when there are enough sessions, or later by itself."""
     s = state()
-    s |= {"on": True, "since": s.get("since") or time.time(), "settings": str(settings_file()), "words": OPTIONAL, "learn": learner()}
+    s |= {"on": True, "since": s.get("since") or time.time(), "settings": str(settings_file()), "words": OPTIONAL, "learn": learner(), "find": True, "ahead": None if s.get("ahead_off") else scout()}
     s.setdefault("away", {"tools": [], "skills": []})
     _save(s)
     settings_file().parent.mkdir(parents=True, exist_ok=True)
@@ -436,6 +443,25 @@ def off() -> bool:
     if s:
         _save(s | {"on": False, "away": {"tools": [], "skills": []}, "cache": None, "spans": closed(s.get("spans", [])), "looked": 0})
     return was
+
+
+def go_ahead(yes: bool) -> None:
+    """Whether the small model looks into a request before a larger one begins."""
+    _save(state() | {"ahead_off": not yes, "ahead": scout() if yes else None})
+
+
+def went(days: float = DAYS) -> list[dict[str, Any]]:
+    """The times that the small model went ahead (copilot_hook.ahead)."""
+    try:
+        lines = (folder() / "ahead.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    rows = []
+    for line in lines:
+        with contextlib.suppress(ValueError, KeyError):
+            if (row := json.loads(line))["at"] > time.time() - days * 86400:
+                rows.append(row)
+    return rows
 
 
 def put_away(sessions: list[Session], tell: Callable[[str], None] = lambda _: None, enough: int = ENOUGH) -> bool:
@@ -572,7 +598,7 @@ def at(stamp: str) -> float:
         return 0.0
 
 
-def saved(s: dict[str, Any], sessions: list[Session]) -> dict[str, Any]:
+def saved(s: dict[str, Any], sessions: list[Session], first: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Only what can be counted: the tokens that were not sent, times the requests that did not send them. What the notes save is
     not in it, since nobody knows how a session would have gone without them."""
     rows, kept_out, usd_out = [], 0, 0.0
@@ -590,6 +616,7 @@ def saved(s: dict[str, Any], sessions: list[Session]) -> dict[str, Any]:
         rows.append(row)
     return {"on": bool(s.get("on")), "since": s.get("since"), "before": s.get("before"), "after": s.get("after"), "away": s.get("away", {"tools": [], "skills": []}),
             "cache": {"holds": s["cache"], "less": s.get("cache_less", 0), "sessions": s.get("cache_sessions", 0)} if s.get("cache") else None,
+            "ahead": {"on": bool(s.get("ahead")), "times": len(first or []), "usd": round(sum(x["usd"] for x in first or []), 5), "seconds": round(sum(x["seconds"] for x in first) / len(first), 1) if first else 0},
             "kept": s.get("kept", []), "not_sent": kept_out, "usd_not_sent": round(usd_out, 6), "tokens": sum(x["tokens"] for x in rows), "usd": round(sum(x["usd"] for x in rows), 6),
             "learning_usd": round(sum(p.get("usd", 0) for p in s.get("projects", {}).values()), 5),
             "projects": [{"path": k, "name": Path(k).name, "notes": p["notes"], "sessions": len(p["sessions"])} for k, p in s.get("projects", {}).items()],
@@ -609,7 +636,7 @@ def forget(project: str, note: str) -> bool:
 
 
 def status(days: float = DAYS) -> dict[str, Any]:
-    return saved(state(), past(days))
+    return saved(state(), past(days), went(days))
 
 
 def page(port: int = 0) -> tuple[Any, str]:
@@ -665,6 +692,8 @@ def do(q: dict[str, Any]) -> None:
             raise CopilotError((ran.stdout + ran.stderr).strip()[-300:])
     elif q["what"] == "off":
         off()
+    elif q["what"] in ("ahead", "no-ahead"):
+        go_ahead(q["what"] == "ahead")
     elif q["what"] == "forget":
         forget(q["project"], q["note"])
     else:
@@ -690,16 +719,18 @@ def bench_learn(work: Path, repo: str, name: str, arm: str) -> None:
     print(name, len(mine), "of", len(every), "sessions", f"${reader.spent.usd:.4f}", *notes, sep="\n  ")
 
 
-def bench_dress(data: Path, d: Path, out: Path) -> tuple[list[str], dict[str, str]]:
-    """data: WORK/data/ARM/PROJECT. The arm says which parts are on, for the development runs."""
+def bench_dress(data: Path, d: Path, model: str) -> tuple[list[str], dict[str, str]]:
+    """data: WORK/data/ARM/PROJECT. The arm says which parts are on, for the development runs. The hook is the one that people get."""
     arm, got = data.parent.name, json.loads((data.parent.parent / data.name / "learned.json").read_text())
-    on = set(arm.split("-")[1:]) or {"trim", "notes", "cache"}
-    text = told(got["notes"] if "notes" in on else [])
-    (d.parent / "told.txt").write_text(text)
-    (d.parent / "hook.py").write_text("import sys\nsys.stdout.write(open(sys.argv[1], encoding='utf-8').read())\n")
-    s = settings(got["away"] if "trim" in on else {}, [sys.executable, "-I", "-S", str(d.parent / "hook.py"), str(d.parent / "told.txt")] if text else None)
-    if "cache" in on and got.get("cache"):
-        s["promptCacheTtl"] = got["cache"]
-    (d / ".claude").mkdir(exist_ok=True)
-    (d / ".claude/settings.json").write_text(json.dumps(s, indent=1))
-    return [], {}
+    parts = set(arm.split("-")[1:]) or {"trim", "notes", "cache", "find", "ahead"}
+    s, state = d / ".claude/settings.json", d.parent / "state.json"
+    write(str(state), {"settings": str(s), "words": OPTIONAL, "away": got["away"] if "trim" in parts else {}, "projects": {str(d.resolve()): {"told": told(got["notes"] if "notes" in parts else [])}},
+                       "find": "find" in parts, "ahead": scout() if "ahead" in parts else None})
+    out = settings(got["away"] if "trim" in parts else {})
+    command = " ".join([sys.executable, "-I", "-S", str(Path(copilot_hook.__file__).resolve()), str(state)])
+    out["hooks"] = {e: [{"hooks": [{"type": "command", "command": command, "timeout": seconds}]}] for e, seconds in WAITS.items()}
+    if "cache" in parts and got.get("cache"):
+        out["promptCacheTtl"] = got["cache"]
+    s.parent.mkdir(exist_ok=True)
+    s.write_text(json.dumps(out, indent=1))
+    return [], {"ANTHROPIC_MODEL": model}

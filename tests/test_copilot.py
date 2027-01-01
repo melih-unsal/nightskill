@@ -28,6 +28,7 @@ def session(tmp_path: Path, name: str, steps: list[tuple[str, dict, str, bool]],
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
+    monkeypatch.setattr("nightskill.watch.claude_command", lambda: "")  # no test asks a model
     return tmp_path
 
 
@@ -299,3 +300,88 @@ def test_the_cache_is_kept_for_as_long_as_it_pays_off(home):
     assert C._settings()["promptCacheTtl"] == "1h"
     C.off()
     assert C._settings() == {"promptCacheTtl": "1h"}
+
+
+# Where a request belongs ------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "shop"
+    (root / "src").mkdir(parents=True)
+    (root / "tests").mkdir()
+    (root / "src/price.py").write_text("import os\n\n\nclass Basket:\n    def total(self):\n        return 1\n\n    @property\n    def discount_rate(self):\n        # a voucher lowers the price\n        return self.voucher.rate\n\n\ndef unrelated():\n    return os\n")
+    (root / "src/mail.ts").write_text("export async function sendInvoice(to: string) {\n  const text = invoiceText(to)\n  return post(text)\n}\n\nconst later = (x: number) => {\n  return x\n}\n")
+    (root / "tests/test_price.py").write_text("def test_voucher_discount():\n    assert True\n")
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    return root
+
+
+def test_the_place_of_a_request_is_found_from_its_words(project, tmp_path):
+    from nightskill import copilot_find as F
+
+    known, whole = F.index(str(project), str(tmp_path / "kept"))
+    assert whole and [u[:3] for u in known["src/price.py"][2]] == [("Basket", 4, 11), ("Basket.total", 5, 6), ("Basket.discount_rate", 8, 11), ("unrelated", 14, 15)]
+    assert [u[:3] for u in known["src/mail.ts"][2]] == [("sendInvoice", 1, 5), ("later", 6, 9)]
+    said = F.hint("The voucher should not lower `discount_rate` below zero", str(project), str(tmp_path / "kept"))
+    assert said.split("\n")[1] == "- src/price.py:8-11 Basket.discount_rate" and "tests/test_price.py" in said and "11\t        return self.voucher.rate" in said
+    assert F.hint("commit this please", str(project), str(tmp_path / "kept")) == ""
+    (project / "src/price.py").write_text("def rounding():\n    pass\n")  # what changed is read again
+    assert [u[0] for u in F.index(str(project), str(tmp_path / "kept"))[0]["src/price.py"][2]] == ["rounding"]
+
+
+def test_what_the_small_model_says_is_shown_with_the_code_of_the_project_only(project):
+    from nightskill import copilot_find as F
+
+    (project.parent / "other.py").write_text("private = 1\n")
+    said = F.brief("WHY: the rate\nREAD:\nsrc/price.py:8-11 the rate\n../other.py:1-1 outside\nsrc/none.py:1-2 no such file", str(project))
+    assert "9\t    def discount_rate(self):" in said and "private = 1" not in said
+    assert F.brief("I do not know", str(project)) == ""
+
+
+def asks(state: Path, project: Path, prompt: str, session: str = "s1", **more: str) -> str:
+    event = {"hook_event_name": "UserPromptSubmit", "session_id": session, "cwd": str(project / "src"), "prompt": prompt, **more}
+    ran = subprocess.run([sys.executable, "-I", "-S", H.__file__, str(state)], input=json.dumps(event), capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin"} if sys.platform != "win32" else None)
+    assert ran.returncode == 0 and not ran.stderr
+    return json.loads(ran.stdout)["hookSpecificOutput"]["additionalContext"] if ran.stdout else ""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the stand-in for claude is a script")
+def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_path):
+    claude, settings = tmp_path / "claude", tmp_path / "settings.json"
+    answer = {"result": "WHY: no lower end\nREAD:\nsrc/price.py:8-11 the rate", "total_cost_usd": 0.002, "modelUsage": {"h": {"inputTokens": 5, "outputTokens": 7}}}
+    claude.write_text(f"#!{sys.executable}\nimport json, sys\njson.dump([sys.argv[1:], sys.stdin.read()], open({str(tmp_path / 'asked.json')!r}, 'w'))\nprint({json.dumps(answer)!r})\n")
+    claude.chmod(0o755)
+    settings.write_text('{"model": "haiku"}')
+    (tmp_path / "state").mkdir()
+    state = tmp_path / "state/state.json"
+    state.write_text(json.dumps({"settings": str(settings), "words": {}, "away": {}, "find": True, "ahead": {"claude": str(claude), "ask": "Go ahead."}}))
+    ask = "The voucher should not lower `discount_rate` below zero"
+    assert asks(state, project, ask).startswith("Found in this project") and not (tmp_path / "asked.json").exists()
+    assert asks(state, project, ask) == ""  # once for a place in a session
+    settings.write_text('{"model": "opus"}')
+    said = asks(state, project, ask, "s2")
+    args, text = json.loads((tmp_path / "asked.json").read_text())
+    assert "WHY: no lower end" in said and "def discount_rate" in said and text.startswith("Go ahead.\n\n" + ask)
+    assert args[args.index("--tools") + 1] == "Read,Grep,Glob" and "disableAllHooks" in args[-1] and "haiku" in args
+    row = json.loads((tmp_path / "state/ahead.jsonl").read_text())
+    assert row["usd"] == 0.002 and row["tokens"] == 12
+    past = tmp_path / "past.jsonl"
+    past.write_text('{"message": {"model":"claude-haiku-5-5"}}\n')  # what answers in this session says more than the settings
+    assert asks(state, project, ask, "s3", transcript_path=str(past)).startswith("Found in this project")
+    claude.write_text("#!/bin/sh\nexit 1\n")
+    assert asks(state, project, ask, "s4").startswith("Found in this project")
+    assert asks(state, project, "/compact the voucher discount rate price", "s5") == ""
+
+
+def test_the_small_model_can_be_kept_from_going_ahead(home, monkeypatch):
+    monkeypatch.setattr("nightskill.watch.claude_command", lambda: "/usr/bin/claude")
+    C.on()
+    assert C.state()["ahead"]["claude"] == "/usr/bin/claude" and C.status()["ahead"] == {"on": True, "times": 0, "usd": 0, "seconds": 0}
+    assert C._settings()["hooks"]["UserPromptSubmit"][0]["hooks"][0]["timeout"] > H.AHEAD
+    C.do({"what": "no-ahead"})
+    C.on()
+    assert not C.status()["ahead"]["on"]
+    (C.folder() / "ahead.jsonl").write_text(json.dumps({"at": time.time(), "usd": 0.002, "seconds": 9.0, "tokens": 5}) + "\nbroken\n")
+    C.do({"what": "ahead"})
+    assert C.status()["ahead"] == {"on": True, "times": 1, "usd": 0.002, "seconds": 9.0}
