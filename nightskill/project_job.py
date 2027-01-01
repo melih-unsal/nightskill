@@ -340,7 +340,7 @@ def _tags(root: Path, base: str, tip: str) -> list[str]:
 def _env(d: Path) -> dict[str, str]:
     """The environment of a run: as it is here, without keys, and never with a question on the screen."""
     secret = re.compile(r"(KEY|TOKEN|SECRET|PASSW|CREDENTIAL)", re.I)
-    env = {k: v for k, v in os.environ.items() if not secret.search(k) and k not in ("PYTHONPATH", "VIRTUAL_ENV") and not k.startswith("GIT_")}
+    env = {k: v for k, v in os.environ.items() if not secret.search(k) and k not in ("PYTHONPATH", "VIRTUAL_ENV") and not k.startswith(("GIT_", "NIGHTSKILL_"))}
     own = [str(d / v / b) for v in (".venv", "venv") for b in ("bin", "Scripts") if (d / v / b).is_dir()]
     return env | {"PATH": os.pathsep.join([*own, env.get("PATH", "")]), "GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true", "PYTHONDONTWRITEBYTECODE": "1",
                   "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1"}
@@ -357,6 +357,11 @@ def _execute(script: str, d: Path, values: dict[str, str]) -> subprocess.Complet
         return subprocess.CompletedProcess([], 1, "", f"it was not done after {RUN_S:.0f} s")
     finally:
         os.unlink(name)
+
+
+def _said(ran: subprocess.CompletedProcess[str]) -> str:
+    """The end of both outputs: a test says on the first one what failed, and Python on the second one where."""
+    return "\n".join(x for x in (ran.stdout.strip()[-900:], ran.stderr.strip()[-700:]) if x)
 
 
 def _programs(commands: list[str]) -> set[str]:
@@ -592,7 +597,7 @@ def wrong(w: Written, work: Work, ch: Change) -> str:
             ran = _execute(w.script, d, values)
             said = json.dumps(values, ensure_ascii=False)
             if ran.returncode:
-                return f"with {what} {said} it ended with {ran.returncode}: {(ran.stderr or ran.stdout).strip()[-900:]}"
+                return f"with {what} {said} it ended with {ran.returncode}: {_said(ran)}"
             if why := differs(ch, d, old, values):
                 place = ". If the values decide the place, choose `other` values that go to the same place" if values is new else ""
                 return f"with {what} {said}: {why}{place}"
@@ -666,7 +671,7 @@ def run(job: ProjectJob, given: dict[str, Any], folder: Path | None = None) -> s
     ran = _execute(job.script, root, values)
     if not ran.returncode and git(root, "rev-parse", "HEAD").strip() != head:
         return ran.stdout.strip()[-1500:]
-    why = (ran.stderr or ran.stdout).strip()[-800:] or "it made no commit"
+    why = _said(ran) or "it made no commit"
     git(root, "reset", "-q", "--hard")
     git(root, "checkout", "-q", "-f", *([branch] if branch else ["--detach", head]))
     git(root, "reset", "-q", "--hard", head)
