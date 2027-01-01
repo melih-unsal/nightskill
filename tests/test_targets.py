@@ -484,6 +484,20 @@ async def test_a_server_that_was_starting_goes_on_to_planning(monkeypatch) -> No
     assert d.launches == 2
 
 
+async def test_a_desktop_app_that_tells_nothing_about_its_window_stops_before_planning(monkeypatch) -> None:
+    class Driver:
+        said = "App 'xfig' did not appear on the accessibility bus. The app cannot be read: its window 'Xfig' is open"
+
+        async def launch(self, app: dict) -> None:  # noqa: ARG002
+            raise RuntimeError(self.said)
+
+    _reach_pool(monkeypatch, d := Driver())
+    with pytest.raises(orch.AppUnreachable, match="cannot learn xfig.*accessibility"):
+        await orch.check_reachable("r1", {"name": "xfig", "kind": "desktop"})
+    d.said = "exited with code 1"  # it may start the next time: the groups try again
+    await orch.check_reachable("r1", {"name": "xfig", "kind": "desktop"})
+
+
 @pytest.mark.db
 async def test_an_unreachable_app_fails_the_run_without_a_plan(db, fake_llm, monkeypatch) -> None:
     from nightskill.config import load_apps_config
