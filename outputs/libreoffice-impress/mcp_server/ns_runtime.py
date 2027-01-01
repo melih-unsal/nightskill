@@ -1011,8 +1011,8 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
         want = _selector(step, params)
         if want["role"] == "table cell" and (ends := cell_range(want["name"])):
             return _json(sheet_rows(snap, ends))
-        same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
-        found = [e for e in same if not want["name"] or e["name"] == want["name"]]
+        same = _same_role(snap, want)
+        found = [e for e in same if not want["name"] or _called(e, want["name"])]
         label = re.match(r"^([^:]{2,40}):\s+\S", want["name"])
         if not found and label:  # "Flavor: PCRE2" now says "Flavor: Python": the same control, by its label
             found = [e for e in same if (e.get("name") or "").startswith(label.group(1) + ":")]
@@ -1028,8 +1028,23 @@ def _read(step: dict[str, Any], params: dict[str, Any]) -> str:
     raise ToolError(f"unknown read source {source}")
 
 
-def _find(snap: dict[str, Any], want: dict[str, Any]) -> dict[str, Any] | None:
+def _same_role(snap: dict[str, Any], want: dict[str, Any]) -> list[dict[str, Any]]:
+    """The controls of a role. A field for a password that shows what is in it is a plain text field, until it hides it again."""
     same = [e for e in snap.get("elements", []) if e["role"] == want["role"]]
+    other = {"password text": "text", "text": "password text"}.get(want["role"])
+    if other and want["name"] and not any(_called(e, want["name"]) for e in same):
+        same += [e for e in snap.get("elements", []) if e["role"] == other and _called(e, want["name"])]
+    return same
+
+
+def _called(e: dict[str, Any], name: str) -> bool:
+    """Whether a control has this name, which may be cut short after 60 characters as the screens list it."""
+    own = e.get("name") or ""
+    return own == name or len(name) >= 60 and own.startswith(name)
+
+
+def _find(snap: dict[str, Any], want: dict[str, Any]) -> dict[str, Any] | None:
+    same = _same_role(snap, want)
     return next((e for e in same if e["name"] == want["name"]), None) \
         or next((e for e in same if (e.get("name") or "").strip().lower() == want["name"].strip().lower()), None)
 
@@ -1746,8 +1761,7 @@ def _next_of_this_name(steps: list[dict[str, Any]], i: int, params: dict[str, An
         n += _selector(st, params) == want
     if not n or not want["name"]:
         return None
-    alike = [e for e in snapshot().get("elements") or [] if e.get("role") == want["role"] and (
-        e.get("name") == want["name"] or len(want["name"]) >= 50 and str(e.get("name")).startswith(want["name"]))]
+    alike = [e for e in _same_role(snapshot(), want) if _called(e, want["name"])]
     return alike[n] if len(alike) > n else None
 
 
@@ -2106,6 +2120,18 @@ def saved_note(files: dict[str, int | None]) -> str:
     return "\n".join(lines)
 
 
+CHECKED = "(checked by nightskill)."
+_REMOVES = re.compile(r"(?<![a-z])(delete|remove|discard|erase)", re.I)
+
+
+def gone_note(spec: dict[str, Any], params: dict[str, Any], before: dict[str, Any] | None, after: dict[str, Any] | None) -> str:
+    """What a tool that deletes took away: a value of the call that was on the screen before it and is nowhere on it now."""
+    if not before or not after or not _REMOVES.search(spec.get("name") or ""):
+        return ""
+    gone = [v for v in params.values() if isinstance(v, str) and len(v.strip()) > 1 and _shows(before, v) and not _shows(after, v)]
+    return "\n".join(f"{v!r} is gone {CHECKED}" for v in gone)
+
+
 def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, int | None]:
     """The files a tool that saves or exports types the path of, with their change time before it runs (None:
     not there yet). Only full paths on this computer: a bare name lands in the dialog's folder. That folder may be
@@ -2238,13 +2264,15 @@ _WAITS = re.compile(r"^_?(ok|apply|save|cancel|dismiss|yes|no|continue|next(?!\s
 
 
 def sets_at_once(window: str) -> bool:
-    """Whether a window that is still open waits for nothing: it has fields, and no button that would confirm or cancel
-    them. What is set in it is in effect at once (Inkscape's Document Properties), so the tool is done and closes it."""
+    """Whether a window that is still open waits for nothing: it has fields or a list, and no button that would confirm or cancel
+    them. What is set in it is in effect at once (Inkscape's Document Properties), or it lists what was found, so the tool is
+    done and closes it."""
     try:
         controls = [e for e in snapshot().get("elements", []) if e.get("window") == window]
     except Exception:  # noqa: BLE001 - then it counts as one that waits
         return False
-    fields = [e for e in controls if e["role"] in (*_VALUE_ROLES, "check box", "checkbox", "radio button", "radio", "slider")]
+    fields = [e for e in controls if e["role"] in (*_VALUE_ROLES, "check box", "checkbox", "radio button", "radio", "slider",
+                                                    "table row", "list item", "tree item", "table cell")]
     return bool(fields) and not any("button" in e["role"] and _WAITS.match((e.get("name") or "").strip()) for e in controls)
 
 
@@ -2832,14 +2860,22 @@ def _pieces(said: str) -> list[str]:
     return [_json(x) if isinstance(x, (dict, list)) else str(x) for x in data] if isinstance(data, list) else [said]
 
 
+def took(answer: Any, args: dict[str, Any]) -> bool:
+    """Whether the app showed each value of the call in the field it was typed into, as the explanation of the answer says."""
+    data = getattr(answer, "data", None)
+    data = data if isinstance(data, dict) else {}
+    told = str(data.get("explanation") or "")
+    return bool(args) and all(f"-> {v}" in told or f"was {v} already" in told for v in args.values())
+
+
 def newly_said(before: str, after: str, expected: str) -> bool:
     """Whether what a test expects is in a part of the answer that the tool brought about. It may have been on the screen
     before, somewhere else: two players that changed places are both in the table all the time, in other rows."""
     want = " ".join(expected.split()).lower()
     if want not in " ".join(before.split()).lower():
         return True
-    if any(line.endswith(WRITTEN) and line not in before for line in after.splitlines()):
-        return True  # the call wrote a file, and that was looked at: more than any text on the screen says
+    if any(line.endswith(CHECKED) and line not in before for line in after.splitlines()):
+        return True  # the call wrote a file or took a row away, and that was looked at: more than any text on the screen says
     import difflib
 
     old, new = _pieces(before), _pieces(after)
@@ -3855,6 +3891,8 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             out = f"{out}\n{saved_note(files)}"
         elif written := saved_again(opened):
             out = f"{out}\n{saved_note(written)}"
+        if app.get("kind") != "web" and (note := gone_note(spec, params, first, _look())):
+            out = f"{out}\n{note}"
         if _trace is not None:
             _trace["said"][1] = list((_look() or {}).get("texts") or [])
         if tell:
