@@ -577,7 +577,6 @@ class LinuxAtspiDriver(UIDriver):
         self._told_names: dict[tuple[str, str], str] = {}  # the names nameless fields had, by window and path
         self._last_ts = 0.0
         self._tables: list[tuple[Any, str, str]] = []  # spreadsheet tables of the last snapshot: (accessible, path, window)
-        self._dconf: bytes | None = None
         self._old_java = False
         self._click_mode = os.environ.get("NIGHTSKILL_CLICK_MODE", "mouse")  # mouse | action
 
@@ -601,7 +600,7 @@ class LinuxAtspiDriver(UIDriver):
 
     def _launch_sync(self) -> None:
         self._last, self._last_ts = [], 0.0
-        self._gnome_settings()
+        self._settings()
         cmd = self.app["launch"]
         env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi", **own_tmp(), **links_noted()}
         if (prepare := settings_of(self.app)) and own_home():
@@ -676,7 +675,7 @@ class LinuxAtspiDriver(UIDriver):
         end = time.time() + 6
         while time.time() < end:
             if self.proc.poll() is not None and not _group(self.proc.pid) and not self._frames():
-                self._dconf = None  # what it saved now is how it starts from here on
+                _kept_settings.pop(str(self.app.get("name") or ""), None)  # what it saved now is how it starts from here on
                 return True
             time.sleep(0.2)
         # It asked something, or it stays in the background: what a stop at a reset leaves is what there is.
@@ -786,23 +785,33 @@ class LinuxAtspiDriver(UIDriver):
         time.sleep(0.8)
         _wait_gone(stopped)  # OBS writes its scenes when it ends: after the reset they would be back
         clean_up(self.app)
-        self._gnome_settings(back=True)
+        self._settings(back=True)
         self._launch_sync()
 
-    def _gnome_settings(self, back: bool = False) -> None:
-        """Keeps what the GNOME settings were when the app was opened first, and puts them `back` at a reset: an app that
-        remembers its last view opened in the view the test before had left. Only in a HOME of nightskill's."""
+    def _settings(self, back: bool = False) -> None:
+        """Keeps what the settings on this desktop were when the app was opened first, and puts them `back` at a reset: a test that
+        chose Catalan left every later one with a menu "Fitxer", and an app that remembers its last view opened in it. Only in a
+        HOME of nightskill's, and nothing that is big (a mail folder, a browser profile)."""
         if not own_home():
             return
-        file = Path.home() / ".config/dconf/user"
-        with contextlib.suppress(OSError):
-            if not back:
-                if self._dconf is None:
-                    self._dconf = file.read_bytes() if file.is_file() else b""
-            elif self._dconf:
-                file.write_bytes(self._dconf)
-            elif self._dconf == b"":
-                file.unlink(missing_ok=True)
+        name, now = str(self.app.get("name") or ""), settings_files(Path.home())
+        if not back:
+            _kept_settings.setdefault(name, now)
+            return
+        was = _kept_settings.get(name)
+        if was is None:
+            return
+        for top in {*was, *now}:
+            before, after = was.get(top, {}), now.get(top, {})
+            if before is None or after is None:
+                continue
+            with contextlib.suppress(OSError):
+                for file in after.keys() - before.keys():
+                    file.unlink(missing_ok=True)
+                for file, held in before.items():
+                    if after.get(file) != held:
+                        file.parent.mkdir(parents=True, exist_ok=True)
+                        file.write_bytes(held)
 
     async def close(self) -> None:
         process = self.app.get("process")
@@ -3187,6 +3196,32 @@ def _field_in_cell(box: tuple[int, int, int, int]) -> bool:
     sides = [image.crop(c) for c in ((0, 0, max(1, x - left - 12), image.height), (x - left + w + 12, 0, image.width, image.height)) if c[2] - c[0] > 4]
     own = ground(inside)
     return bool(sides) and all(sum(abs(a - b) for a, b in zip(own, ground(s), strict=True)) > 60 for s in sides)
+
+
+SETTINGS_BYTES = 5_000_000
+_NO_SETTINGS = {".config", ".cache", ".local", ".dbus", ".runtime", ".ssh", ".gnupg", ".mozilla", ".thunderbird", "mimeapps.list", "pulse", "fontconfig", "openbox"}
+_kept_settings: dict[str, dict[Path, dict[Path, bytes] | None]] = {}  # of each app this process opened
+
+
+def settings_files(home: Path) -> dict[Path, dict[Path, bytes] | None]:
+    """What each folder or file of settings in a home holds: those in ~/.config and the hidden ones beside it. None: too big to keep."""
+    out: dict[Path, dict[Path, bytes] | None] = {}
+    for top in [*(home / ".config").glob("*"), *home.glob(".*")]:
+        if top.name in _NO_SETTINGS or top.is_symlink():
+            continue
+        held: dict[Path, bytes] | None = {}
+        size = 0
+        with contextlib.suppress(OSError):
+            for file in [top] if top.is_file() else top.rglob("*"):
+                if file.is_symlink() or not file.is_file():
+                    continue
+                size += file.stat().st_size
+                if size > SETTINGS_BYTES:
+                    held = None
+                    break
+                held[file] = file.read_bytes()
+        out[top] = held
+    return out
 
 
 def links_noted() -> dict[str, str]:

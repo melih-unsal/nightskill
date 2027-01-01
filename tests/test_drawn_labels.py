@@ -242,23 +242,35 @@ def test_buttons_are_named_after_the_captions_under_them() -> None:
     assert [v.name for v in alone] == ["", "Zoom"]
 
 
-def test_a_reset_puts_the_gnome_settings_back(monkeypatch, tmp_path) -> None:
+def test_a_reset_puts_the_settings_back(monkeypatch, tmp_path) -> None:
     from nightskill.drivers import atspi
 
     monkeypatch.setattr(atspi, "own_home", lambda: True)
+    monkeypatch.setattr(atspi, "_kept_settings", {})
+    monkeypatch.setattr(atspi, "SETTINGS_BYTES", 1000)
     monkeypatch.setenv("HOME", str(tmp_path))
-    d, file = atspi.LinuxAtspiDriver(), tmp_path / ".config/dconf/user"
-    file.parent.mkdir(parents=True)
-    file.write_bytes(b"view=gantt")
-    d._gnome_settings()
-    file.write_bytes(b"view=resources")
-    d._gnome_settings()  # opened again: what it was the first time counts
-    d._gnome_settings(back=True)
-    assert file.read_bytes() == b"view=gantt"
+    d, config = atspi.LinuxAtspiDriver(), tmp_path / ".config"
+    d.app = {"name": "tags"}
+    (config / "dconf").mkdir(parents=True)
+    (config / "dconf/user").write_bytes(b"view=gantt")
+    (config / "Mail").mkdir()
+    (config / "Mail/inbox").write_bytes(b"m" * 2000)
+    d._settings()
+    (config / "dconf/user").write_bytes(b"view=resources")
+    (config / "Tags").mkdir()
+    (config / "Tags/Tags.conf").write_text("Language=ca")
+    (tmp_path / ".tagsrc").write_text("x")
+    (tmp_path / "my notes.txt").write_text("x")
+    (config / "Mail/inbox").write_bytes(b"n" * 2000)
+    d._settings()  # opened again: what it was the first time counts
+    d._settings(back=True)
+    assert (config / "dconf/user").read_bytes() == b"view=gantt"
+    assert not (config / "Tags/Tags.conf").exists() and not (tmp_path / ".tagsrc").exists()
+    assert (tmp_path / "my notes.txt").exists() and (config / "Mail/inbox").read_bytes()[:1] == b"n"  # no settings, or too much
     monkeypatch.setattr(atspi, "own_home", lambda: False)  # on your own screen they are yours
-    file.write_bytes(b"mine")
-    d._gnome_settings(back=True)
-    assert file.read_bytes() == b"mine"
+    (config / "dconf/user").write_bytes(b"mine")
+    d._settings(back=True)
+    assert (config / "dconf/user").read_bytes() == b"mine"
 
 
 def test_a_link_an_app_opens_is_noted_on_the_private_desktop(monkeypatch, tmp_path) -> None:
