@@ -69,6 +69,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - name: The extension for VS Code
+        run: cd ../vscode && npm test
       - name: Type check
         run: npx tsc -b
       - name: Test
