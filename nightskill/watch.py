@@ -20,7 +20,7 @@ import sys
 import tempfile
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -39,6 +39,7 @@ PASSWORD = re.compile(r"passw|passwort|parola|sifre|contrase|mot de passe|\bpwd\
 SKIPS = re.compile(r"\)[*+]|\)\{\d*,|\[\\s\\S\][*+]")
 PAGE_CHARS = 24000
 TRIES = 7
+SESSION = 64_000_000  # bytes of the end of a session file that are read
 QUIET_S = 2.0  # a session file that was not written to for so long: the answer is there
 LOCK_S = 300.0  # so old, a lock is of a process that is gone
 IDLE_S = 600.0  # then the browser of the jobs is closed
@@ -110,15 +111,26 @@ def _page_text(result: str, cwd: str) -> str:
     return ""
 
 
+def entries(file: Path) -> Iterator[dict[str, Any]]:
+    """The lines of a session, one after the other. A session of many days can have a gigabyte: only its end is read, where the new things are."""
+    with file.open("rb") as f:
+        if (size := file.stat().st_size) > SESSION:
+            f.seek(size - SESSION)
+            f.readline()
+        for raw in f:
+            try:
+                entry = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(entry, dict) and entry.get("type") in ("user", "assistant"):
+                yield entry
+
+
 def sessions(file: Path) -> list[Seen]:
     """The browser jobs in a Claude Code session file: one for each thing you asked."""
     jobs: list[Seen] = []
     waits: dict[str, str] = {}
-    for raw in file.read_text(encoding="utf-8", errors="replace").splitlines():
-        try:
-            entry = json.loads(raw)
-        except ValueError:
-            continue
+    for entry in entries(file):
         message = entry.get("message") or {}
         content, at = message.get("content"), _stamp(entry.get("timestamp") or "")
         if entry.get("type") == "user" and isinstance(content, str) and not entry.get("isMeta"):
@@ -764,13 +776,18 @@ def _looked(note: Path) -> bool:
     return False
 
 
+def _note(file: Path, seen: Seen, n: int) -> Path:
+    """Its number in the session names a request. In a long one, of which only the end is read, its time does."""
+    return _notes() / f"{seen.session}-{n if file.stat().st_size <= SESSION else f't{seen.began:.0f}'}.json"
+
+
 def waiting(since: float) -> list[tuple[Seen, Path]]:
     """What the agent finished in a browser since then and nobody has looked at, the newest first, with the note to write
     about it."""
     out = []
     for file in files(since):
         for n, seen in enumerate(sessions(file)):
-            note = _notes() / f"{seen.session}-{n}.json"
+            note = _note(file, seen, n)
             if seen.done and seen.began >= since and not _looked(note):
                 out.append((seen, note))
     return out[::-1]
@@ -851,7 +868,7 @@ def replies(since: float) -> list[tuple[Seen, Path, dict[str, Any]]]:
         for n, seen in enumerate(sessions(file)):
             if seen.reply and seen.began >= since:
                 try:
-                    note = json.loads((path := _notes() / f"{seen.session}-{n}.json").read_text() or "{}")
+                    note = json.loads((path := _note(file, seen, n)).read_text() or "{}")
                 except (OSError, ValueError):
                     continue
                 if note.get("job") and "reply" not in note:

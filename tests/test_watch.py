@@ -811,3 +811,19 @@ async def test_claude_reads_a_session_also_with_verbose_on(tmp_path, monkeypatch
     reader.own = False
     assert (await reader("system", "text", watch.Verdict)).wrong
     assert reader.spent.usd == 0.002
+
+
+def test_only_the_end_of_a_very_long_session_is_read(tmp_path, monkeypatch):
+    def line(kind: str, text: str) -> str:
+        return json.dumps({"type": kind, "timestamp": "2027-01-01T10:00:00Z", "message": {"content": text}}) + "\n"
+
+    file = tmp_path / "s.jsonl"
+    file.write_text(line("system", "x") + "no json\n" + "".join(line("user", f"request {n}") for n in range(100)))
+    assert [e["message"]["content"] for e in watch.entries(file)] == [f"request {n}" for n in range(100)]
+    monkeypatch.setattr(watch, "SESSION", 1000)
+    last = [e["message"]["content"] for e in watch.entries(file)]
+    assert 5 < len(last) < 12 and last[-1] == "request 99"
+    seen = watch.Seen("s", "x", began=5.0)
+    assert watch._note(file, seen, 3).name == "s-t5.json"
+    monkeypatch.setattr(watch, "SESSION", 10**6)
+    assert watch._note(file, seen, 3).name == "s-3.json"
