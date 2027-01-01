@@ -424,3 +424,12 @@ def test_an_assistant_that_counts_its_pages_is_gone_through() -> None:
     assert M.correct(t, why) and [s.name for s in t.steps] == ["New", "Following", "Following", "Following", None]
     why = "every step ran, but the window 'New file (4 of 4)' is still open, with the buttons 'Cancel', 'Previous', 'Close': the app did not finish"
     assert M.correct(t, why) and [s.name for s in t.steps][-2:] == ["Close", None]
+
+
+def test_a_path_that_is_typed_is_confirmed_with_return() -> None:
+    t = tool("app_open_folder", [dict(op="type", role="text", name="Directory:", text="{folder}"), dict(op="click", role="push button", name="Choose"),
+                                 dict(op="read", source="window")], ("folder",), args=[S.ArgValue(name="folder", value="/tmp/samples")])
+    why = ("every step ran, but the window 'Find Directory' is still open, with the buttons 'Create New Folder', 'Cancel' and the fields "
+           "'Directory:' (/tmp/samples): the app did not finish")
+    assert M.correct(t, why) and [(s.op, s.keys) for s in t.steps][2] == ("key", "Return")
+    assert not M.confirm_the_path(t, why)

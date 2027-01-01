@@ -16,6 +16,7 @@ from pathlib import Path
 
 PHOTO = "photo.png"
 NOTES = "notes.txt"
+SOUND = "sound.wav"
 PHOTO_SIZE = (640, 400)
 NOTES_TEXT = "Shopping list\napples\nbread\nmilk\n"
 
@@ -94,6 +95,22 @@ def photo() -> bytes:
     return buf.getvalue()
 
 
+def sound() -> bytes:
+    """One second of a 440 Hz tone that gets louder and softer, with a title and an artist: a player, an editor and a tag editor
+    each have something to show."""
+    import math
+    import struct
+
+    rate = 22050
+    wave = b"".join(struct.pack("<h", int(12000 * math.sin(math.pi * n / rate) * math.sin(2 * math.pi * 440 * n / rate))) for n in range(rate))
+    info = b"INFO"
+    for key, text in ((b"INAM", b"Example tone\0\0"), (b"IART", b"Example artist\0\0")):  # an even length
+        info += key + struct.pack("<I", len(text)) + text
+    body = (b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, rate, rate * 2, 2, 16) + b"data" + struct.pack("<I", len(wave)) + wave
+            + b"LIST" + struct.pack("<I", len(info)) + info)
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
 def ensure(app: str = "") -> Path:
     """Writes the sample files when they are missing or changed (an export over the photo), removes everything else
     in the folder, and returns it. A file an earlier test exported would make the next export ask "Replace?", and
@@ -101,7 +118,7 @@ def ensure(app: str = "") -> Path:
     first one may be testing an export there right now."""
     d = samples_dir()
     d.mkdir(parents=True, exist_ok=True)
-    want = {PHOTO: photo(), NOTES: NOTES_TEXT.encode()}
+    want = {PHOTO: photo(), NOTES: NOTES_TEXT.encode(), SOUND: sound()}
     if own := working_file(app):
         want[own.name] = own.read_bytes()
     for p in d.iterdir():
@@ -120,6 +137,7 @@ def describe(app: str = "") -> str:
     w, h = PHOTO_SIZE
     return (f"- {d / PHOTO}: a {w}x{h} PNG picture (a sky, a yellow sun, a green hill, a red house)\n"
             f"- {d / NOTES}: a short text file (a shopping list)\n"
+            f"- {d / SOUND}: a sound of one second (title 'Example tone', artist 'Example artist')\n"
             + (f"- {d / own.name}: a file of this app, the same as the one it opens with: use it to open, import or merge one"
                + (f" (its password: {PASSWORD})" if locked(app) else "") + "\n" if (own := working_file(app)) else "") +
             f"Save or export results under a new name in the same folder, such as {d / 'result.png'}.")

@@ -175,6 +175,19 @@ def read_the_entry_not_its_menu(spec: ToolSpec, failure: str) -> bool:
     return True
 
 
+def confirm_the_path(spec: ToolSpec, failure: str) -> bool:
+    """A file window that is still open though its path is typed and its button was pressed: the list of suggestions took the click
+    (Qt). Return in the field takes the path."""
+    m = WAITS.search(failure or "")
+    acts = [st for st in spec.steps if st.op != "read"]
+    given = [a.value for case in spec.tests for a in case.args if a.value.startswith("/")]
+    if not m or not any(f"({v}" in (m[4] or "") or f"({v}" in failure for v in given) or not any(st.op == "type" for st in acts) \
+            or acts[-1].keys == "Return":
+        return False
+    spec.steps.insert(next(n for n, st in enumerate(spec.steps) if st is acts[-1]) + 1, Step(op="key", keys="Return"))
+    return True
+
+
 def acts_each_time(spec: ToolSpec, failure: str) -> bool:
     """A button that sets a format and takes it away again, in an app that shows no mark at it: the second call undoes the first.
     That is what the tool does, and its description says so; the test then expects each call to change something."""
@@ -424,7 +437,7 @@ def correct(spec: ToolSpec, failure: str, way: Way | None = None) -> bool:
     if way is not None and go_to_its_view(spec, failure, way):
         return True
     return any(rule(spec, failure) for rule in (
-        close_by_its_name, name_the_file, give_the_full_path, say_yes, it_is_gone, prove_it_is_gone, on_or_off, it_has_no_mark, read_where_it_shows, open_it_again,
+        close_by_its_name, confirm_the_path, name_the_file, give_the_full_path, say_yes, it_is_gone, prove_it_is_gone, on_or_off, it_has_no_mark, read_where_it_shows, open_it_again,
         read_the_entry_not_its_menu, acts_each_time, read_the_mark, read_the_screen, press_the_button_there, a_row_that_is_there, close_after_adding,
         press_on))
 

@@ -176,3 +176,13 @@ def test_a_file_shows_by_the_window_it_opens() -> None:
     assert not wf.other_window(["Grisbi Application"], ["Grisbi Application", "Error"])
     assert not wf.other_window(["Untitled 1 - Writer"], ["Untitled 2 - Writer"])
     assert not wf.other_window([], ["Writer"])
+
+
+def test_the_sample_sound_is_a_real_one_with_tags(tmp_path) -> None:
+    import io
+    import wave
+
+    data = samples.sound()
+    with wave.open(io.BytesIO(data)) as w:
+        assert (w.getnchannels(), w.getframerate(), w.getnframes()) == (1, 22050, 22050)
+    assert b"INAM" in data and b"Example tone" in data and int.from_bytes(data[4:8], "little") == len(data) - 8
