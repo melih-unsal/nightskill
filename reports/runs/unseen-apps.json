@@ -1,0 +1,171 @@
+{
+ "what": "Apps nightskill had never seen, learned from their name alone, with nobody helping",
+ "date": "2026-12-31 and 2027-01-01",
+ "asked": "nightskill learn APP with a budget of about $0.30, without tasks or hints",
+ "model": "Claude Haiku 5.5",
+ "runs": [
+  {
+   "app": "KeePassXC 2.7.6",
+   "nightskill": "0.9.50, before this work",
+   "minutes": 57.7,
+   "cost_usd": 0.4634,
+   "screens": 84,
+   "actions": 245,
+   "tools_passed": 2,
+   "tools_failed": 10
+  },
+  {
+   "app": "SpeedCrunch 0.12",
+   "nightskill": "0.9.50, before this work",
+   "minutes": 51.6,
+   "cost_usd": 0.2941,
+   "screens": 115,
+   "actions": 433,
+   "tools_passed": 14,
+   "tools_failed": 18
+  },
+  {
+   "app": "KeePassXC 2.7.6",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 46.8,
+   "cost_usd": 0.3596,
+   "screens": 176,
+   "actions": 415,
+   "tools_passed": 10,
+   "tools_failed": 41
+  },
+  {
+   "app": "CherryTree 1.1.2",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 38.4,
+   "cost_usd": 0.3516,
+   "screens": 183,
+   "actions": 352,
+   "tools_passed": 29,
+   "tools_failed": 28
+  },
+  {
+   "app": "KeePassXC 2.7.6",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 39.4,
+   "cost_usd": 0.3014,
+   "screens": 159,
+   "actions": 343,
+   "tools_passed": 12,
+   "tools_failed": 31
+  },
+  {
+   "app": "CherryTree 1.1.2",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 36.5,
+   "cost_usd": 0.3015,
+   "screens": 206,
+   "actions": 392,
+   "tools_passed": 19,
+   "tools_failed": 35
+  },
+  {
+   "app": "SpeedCrunch 0.12",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 27.2,
+   "cost_usd": 0.3021,
+   "screens": 153,
+   "actions": 443,
+   "tools_passed": 6,
+   "tools_failed": 27
+  },
+  {
+   "app": "Planner 0.14.91",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 27.0,
+   "cost_usd": 0.2984,
+   "screens": 178,
+   "actions": 397,
+   "tools_passed": 14,
+   "tools_failed": 25
+  },
+  {
+   "app": "Freeplane 1.7.10",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 54.1,
+   "cost_usd": 0.3006,
+   "screens": 176,
+   "actions": 350,
+   "tools_passed": 2,
+   "tools_failed": 45
+  },
+  {
+   "app": "Grisbi 3.0.3",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 15.6,
+   "cost_usd": 0.1575,
+   "screens": 37,
+   "actions": 116,
+   "tools_passed": 4,
+   "tools_failed": 5
+  },
+  {
+   "app": "Kid3 3.9.5",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 34.9,
+   "cost_usd": 0.303,
+   "screens": 87,
+   "actions": 230,
+   "tools_passed": 10,
+   "tools_failed": 32
+  },
+  {
+   "app": "Grisbi 3.0.3",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 35.3,
+   "cost_usd": 0.3014,
+   "screens": 126,
+   "actions": 337,
+   "tools_passed": 11,
+   "tools_failed": 20
+  },
+  {
+   "app": "Kid3 3.9.5",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 46.1,
+   "cost_usd": 0.3009,
+   "screens": 107,
+   "actions": 257,
+   "tools_passed": 18,
+   "tools_failed": 22
+  },
+  {
+   "app": "SpeedCrunch 0.12",
+   "nightskill": "0.9.51, in the making",
+   "minutes": 30.7,
+   "cost_usd": 0.3015,
+   "screens": 140,
+   "actions": 461,
+   "tools_passed": 23,
+   "tools_failed": 43
+  },
+  {
+   "app": "Zim 0.75.2",
+   "nightskill": "0.9.51, all but one rule",
+   "minutes": 36.0,
+   "cost_usd": 0.3019,
+   "screens": 182,
+   "actions": 402,
+   "tools_passed": 19,
+   "tools_failed": 29
+  }
+ ],
+ "not_learned": [
+  {
+   "app": "xfig 3.2.9",
+   "why": "its window tells the system nothing about its buttons and fields; nightskill says so at once"
+  }
+ ],
+ "notes": [
+  "What failed in one run was fixed in nightskill before the next one, in general and never for one app. So the runs in the making are with different versions. Only Zim had played no part in the work before its run. One rule came from it afterwards (a window is closed after its Replace All).",
+  "Seven more runs made no tools: CherryTree with the old version (stopped after an hour), Freeplane three times (it did not start yet, or the run was stopped), Grisbi twice (stopped, its example file was not kept yet), and Zim once (it did not start with the Python of that computer).",
+  "A tool that failed is not shipped. Freeplane has two tools because it was opened again while the old one was still closing. That was fixed afterwards, and it was not learned again.",
+  "The budget was $0.30, except in the three runs that cost more."
+ ],
+ "log": "'minutes' and 'cost_usd' are in the last line of each run ('done in 36.0 min, cost $0.3019'), 'tools_passed' and 'tools_failed' in the line before it, 'screens' and 'actions' in its report.md"
+}
