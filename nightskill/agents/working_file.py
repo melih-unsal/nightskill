@@ -112,19 +112,23 @@ async def save_as_it_is(driver: Any, path: Path, home: Path, since: float) -> No
     from nightskill.drivers.base import Action
 
     await driver.act(Action(kind="key", keys="Escape"))
-    before = len((await driver.snapshot()).windows)
+    before = (await driver.snapshot()).windows
     await driver.act(Action(kind="key", keys="ctrl+s"))
-    for n in range(8):
+    for n in range(10):
         await asyncio.sleep(0.5)
         if saved_file(home, since):
             return
-        if n == 3:
-            snap = await driver.snapshot()
-            name = next((e for e in snap.elements if e.role == "text" and e.window == snap.window_title and NAME_RX.match(e.name or "")), None)
-            if len(snap.windows) <= before or name is None:
-                continue
+        if n not in (2, 6):
+            continue
+        snap = await driver.snapshot()
+        mine = [e for e in snap.elements if e.window == snap.window_title and snap.window_title not in before]
+        name = next((e for e in mine if e.role == "text" and NAME_RX.match(e.name or "")), None)
+        yes = next((e for e in mine if e.role == "push button" and re.fullmatch(r"_?(save|yes|ok)", e.name or "", re.I)), None)
+        if name:
             await driver.act(Action(kind="type", element_id=name.id, text=str(path), clear=True))
             await driver.act(Action(kind="key", keys="Return"))
+        elif yes:  # "Save changes in 'example.gsb' file?"
+            await driver.act(Action(kind="click", element_id=yes.id))
 
 
 async def make(app: dict[str, Any], document: str, example: str, api_url: str, home: Path, ask: Any, *, how: str = "", ending: str = "",
