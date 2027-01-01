@@ -3,6 +3,7 @@ waits for a name, a question that waits for a yes. Each corrected tool is tested
 
 from __future__ import annotations
 
+import json
 import re
 
 from nightskill import samples
@@ -18,6 +19,9 @@ YES = re.compile(r"_?(yes|ok|delete|remove|discard|clear|erase)\b", re.I)
 NO = re.compile(r"_?(no|cancel|keep)\b", re.I)
 ENDINGS = ("pdf", "html", "csv", "xml", "txt", "png", "jpg", "svg", "json", "ods", "odt", "md", "rtf", "xlsx", "docx", "zip", "gif",
            "bmp", "tiff", "eps", "ps")
+
+
+GO_ON = re.compile(r"(?!.*\bfolder\b)_?(ok|apply|done|finish|continue|next|insert|export|import|save|create|print|add|yes)\b", re.I)
 
 
 def quoted(text: str | None) -> list[str]:
@@ -80,11 +84,10 @@ def on_or_off(spec: ToolSpec, failure: str) -> bool:
     on or off, and is tested with the one that changes something and then with the other."""
     marks = [st for st in spec.steps if st.state and st.op == "click"]
     reads = [st for st in spec.steps if st.op == "read"]
-    m = re.search(r"inconclusive: the tool read '(checked|unchecked)', the same as before|"
-                  r"inconclusive: the tool read '(checked|unchecked)' and the picture", failure or "")
+    m = re.search(r"inconclusive: the tool read '(checked|unchecked)', the same as before", failure or "")
     if not m or spec.params or len(marks) != 1 or not reads or reads[-1].source != "state" or reads[-1].name != marks[0].name:
         return False
-    shows = m[1] or m[2]
+    shows = m[1]
     if (shows == "checked") != (marks[0].state == "on"):
         return False  # the click changed nothing though it should have: not a matter of how the app starts
     now, other = ("on", "off") if shows == "checked" else ("off", "on")
@@ -119,8 +122,128 @@ def acts_each_time(spec: ToolSpec, failure: str) -> bool:
     return True
 
 
+def read_where_it_shows(spec: ToolSpec, failure: str) -> bool:
+    """The tool did its work and its test looked in the wrong place: the name of the new page is in the tree, and the tool read
+    the page's empty text. The runtime saw where the value of the call came up (shown_note): the tool reads that."""
+    m = re.search(r'It shows in (answer|rows|texts|window|fields): ("(?:[^"\\]|\\.)*")\. ', failure or "")
+    if not m or len(spec.tests) != 1 or spec.again:
+        return False
+    try:
+        value = json.loads(m[2])
+    except ValueError:
+        return False
+    case, read = spec.tests[0], next((st for st in reversed(spec.steps) if st.op == "read"), None)
+    if m[1] == "answer":
+        if case.expect_contains == value and not case.check:
+            return False
+        case.expect_contains, case.expect_equals, case.check, case.drawn, case.fresh = value, None, None, False, not case.setup
+        return True
+    if read and read.source == m[1] and not read.name and case.expect_contains == value and not case.check:
+        return False
+    after = spec.steps[spec.steps.index(read) + 1:] if read else []  # what closes the window again
+    acts = [st for st in spec.steps if st.op != "read" and not any(st is a for a in after)]
+    spec.steps = [*acts, Step(op="read", source=m[1]), *after]
+    case.expect_contains, case.expect_equals, case.check, case.contrast, case.options = value, None, None, None, None
+    case.drawn, case.fresh = False, not case.setup
+    spec.returns = {"rows": "The rows on the screen after it.", "texts": "The text on the screen after it.",
+                    "window": "The title of the window.", "fields": "The fields on the screen and what they hold."}[m[1]]
+    return True
+
+
+def read_the_screen(spec: ToolSpec, failure: str) -> bool:
+    """A tool whose last step reads a control that is not there, or that reads nothing: every step before it ran. It reads the
+    text on the screen, and the next test says where the effect shows."""
+    if "got 'ok'" in (failure or "") and not any(st.op == "read" for st in spec.steps) and len(spec.tests) == 1:
+        spec.steps.append(Step(op="read", source="texts"))
+        return True
+    if not re.search(r"not found to read(?! its state)|no table with a column", failure or "") or len(spec.tests) != 1:
+        return False
+    read = next((n for n in range(len(spec.steps) - 1, -1, -1) if spec.steps[n].op == "read"), None)
+    if read is None or spec.steps[read].source in ("texts", "window"):
+        return False
+    spec.steps[read] = Step(op="read", source="texts")
+    return True
+
+
+def read_the_mark(spec: ToolSpec, failure: str) -> bool:
+    """A choice in a menu ("Engineering") that changed nothing a person sees yet: the menu marks what is chosen. Qt calls such an
+    entry a menu item like any other, so nothing told before that it has a mark."""
+    acts = [st for st in spec.steps if st.op not in ("read", "wait")]
+    reads = [st for st in spec.steps if st.op == "read"]
+    if not acts or acts[-1].op != "click" or "menu item" not in (acts[-1].role or "") or not acts[-1].name or len(spec.tests) != 1 \
+            or not re.search(r"inconclusive: the tool read|the same as before it acted|got 'ok'", failure or ""):
+        return False
+    case = spec.tests[0]
+    if reads and reads[-1].source == "state":
+        if not case.drawn:
+            return False
+        case.drawn = case.fresh = False  # its mark is the proof, also when the picture stays the same
+        return True
+    if "picture of the app did change" in failure:
+        return False
+    spec.steps = [*acts, Step(op="read", source="state", role=acts[-1].role, name=acts[-1].name)]
+    spec.returns = "Whether the menu marks it as chosen: checked or unchecked."
+    case.expect_equals, case.expect_contains, case.check, case.contrast, case.options = "checked", None, None, None, None
+    case.drawn = case.fresh = False
+    return True
+
+
+def give_the_full_path(spec: ToolSpec, failure: str) -> bool:
+    """A tool that saves under a bare name saves somewhere: in the folder the app used last, and nobody knows whether the file is
+    there. Its argument is the full path, and the runtime looks at the file."""
+    typed = next((st for st in spec.steps if st.op == "type" and NAME_FIELD.match(st.name or "")), None)
+    param = re.fullmatch(r"\{(\w+)\}", (typed.text if typed else "") or "")
+    if not param or not failure or not WRITES.search(f"{spec.name.replace('_', ' ')} {spec.description}"):
+        return False
+    given = [a for case in spec.tests for a in case.args if a.name == param[1]]
+    if not given or any("/" in a.value for a in given):
+        return False
+    for p in spec.params:
+        if p.name == param[1]:
+            p.description = "The full path of the file to write"
+    for case in spec.tests:
+        for a in case.args:
+            if a.name == param[1]:
+                a.value = str(samples.samples_dir() / (a.value if "." in a.value else a.value + ending(spec, "", "")))
+                case.expect_contains, case.expect_equals, case.check, case.contrast, case.drawn = f"Saved {a.value}", None, None, None, False
+    return True
+
+
+def press_the_button_there(spec: ToolSpec, failure: str) -> bool:
+    """"Open" in a window whose button is called "Save": there is one button that goes on, and it is that one."""
+    m = re.search(r"click failed: element not found in the current screen: push button '([^']+)'\. There are: ((?:'[^']+'(?:, )?)+)", failure or "")
+    go = [b for b in quoted(m[2]) if GO_ON.match(b)] if m else []
+    mine = [st for st in spec.steps if m and st.op == "click" and st.role == "push button" and st.name == m[1]]
+    if len(go) != 1 or not mine or not re.match(r"_?(open|ok|save|export|import|apply|yes|done|finish)\b", m[1], re.I):
+        return False
+    mine[-1].name = go[0]
+    return True
+
+
+def press_on(spec: ToolSpec, failure: str) -> bool:
+    """A tool that stopped at a window with an OK: it presses it. A window that only has an OK says something ("0 Matches"): the
+    tool reads that first and then closes the window."""
+    m = WAITS.search(failure or "")
+    if not m or waits_for_a_file(failure):
+        return False
+    buttons = quoted(m[3])
+    go = [b for b in buttons if GO_ON.match(b)]
+    last = max((n for n, st in enumerate(spec.steps) if st.op != "read"), default=-1)
+    if len(go) != 1 or sum(st.name == go[0] for st in spec.steps) >= 3:
+        return False
+    if len(buttons) == 1:
+        if any(st.name == go[0] and st.optional for st in spec.steps):
+            return False
+        spec.steps = [*(st for st in spec.steps if st.op != "read"), Step(op="read", source="texts"),
+                      Step(op="click", role="push button", name=go[0], optional=True)]
+        return True
+    spec.steps.insert(last + 1, Step(op="click", role="push button", name=go[0]))
+    return True
+
+
 def correct(spec: ToolSpec, failure: str) -> bool:
-    return any(rule(spec, failure) for rule in (name_the_file, say_yes, it_is_gone, on_or_off, acts_each_time))
+    return any(rule(spec, failure) for rule in (name_the_file, give_the_full_path, say_yes, it_is_gone, on_or_off, read_where_it_shows,
+                                                acts_each_time, read_the_mark, read_the_screen, press_the_button_there, press_on))
 
 
 def type_what_is_given(spec: ToolSpec) -> None:

@@ -86,6 +86,8 @@ async def test_rendered_server_exposes_the_tools(tmp_path, monkeypatch):
     sys.modules["server"] = mod
     tspec.loader.exec_module(tmod)
     monkeypatch.setattr(tmod.rt, "reset_app", lambda app: None)
+    monkeypatch.setattr(tmod.rt, "picture", lambda: b"")
+    monkeypatch.setattr(tmod.rt, "drew", lambda one, two: False)
     monkeypatch.setattr(tmod.rt, "read_before", lambda app, s, args: "0")
     await tmod.test_calculator_multiply_1()
     monkeypatch.setattr(mod.rt, "run_tool", lambda app, s, args: "41")
@@ -1545,7 +1547,7 @@ async def test_a_failing_second_input_check_says_why_instead_of_crashing(tmp_pat
     code = src.replace("import ns_runtime as rt  # noqa: E402", "").replace("import server  # noqa: E402", "")
     exec(compile(code, "gen.py", "exec"), ns)  # noqa: S102
     ns["Client"] = FakeClient
-    ns["rt"] = types.SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: None)
+    ns["rt"] = types.SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: None, everywhere=dict, shown_note=lambda *a: "")
     ns["server"] = types.SimpleNamespace(APP={}, mcp=None, SPECS={"crm_search": {}})
     with pytest.raises(AssertionError, match="ignores its input: called with {'q': 'zzqx no such entry'}"):
         await ns["test_crm_search_1"]()
@@ -2423,7 +2425,7 @@ async def test_a_test_checks_the_effect_with_a_read_tool_after_the_tool_acted(tm
     ns["Client"] = FakeClient
     from nightskill.runtime import ns_runtime
 
-    ns["rt"] = types.SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: "OpenRocket",
+    ns["rt"] = types.SimpleNamespace(reset_app=lambda app: None, read_before=lambda *a: "OpenRocket", everywhere=dict, shown_note=lambda *a: "",
                                      rows_now=lambda: None, note_removed=lambda *a: False,
                                      CHECK_FAILED=ns_runtime.CHECK_FAILED)
     ns["server"] = types.SimpleNamespace(APP={}, mcp=None, SPECS={"rocket_open_design": {}})
@@ -2959,7 +2961,7 @@ async def _run_rendered(tmp_path, monkeypatch, spec, screens):  # noqa: ANN001, 
 
     rt = SimpleNamespace(newly_said=runtime.newly_said, picture=lambda: b"", picture_note=lambda blank: runtime.PICTURE_CHANGED,
                          reset_app=lambda app: None, read_before=lambda *a: left.pop(0), rows_now=lambda: None, note_removed=lambda *a: None,
-                         refused_twice=lambda *a: False, REFUSED="refused")
+                         refused_twice=lambda *a: False, REFUSED="refused", everywhere=dict, shown_note=lambda *a: "")
 
     class Client:
         def __init__(self, mcp) -> None: ...  # noqa: ANN001

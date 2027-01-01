@@ -74,7 +74,10 @@ async def test_{{ case.test_name }}():
 {% if case.acts %}
         before = rt.read_before(server.APP, server.SPECS["{{ case.tool }}"], {{ case.args | py }})
 {% endif %}
-{% if case.drawn or (case.fresh and case.acts) %}
+{% if case.where %}
+        was = rt.everywhere()
+{% endif %}
+{% if case.drawn or case.acts and (case.fresh or case.where) %}
         blank = rt.picture()
 {% endif %}
 {% if case.watch %}
@@ -106,35 +109,37 @@ async def test_{{ case.test_name }}():
 {% endif %}
 {% if case.check %}
     assert check(str(checked), want, None), (
-        f"the check with {{ case.check.tool }} after the tool returned {checked!r}, without {want!r}: the tool did "
+        {% if case.where %}rt.shown_note(was, {{ case.args | py }}, output) + {% endif %}f"the check with {{ case.check.tool }} after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: {{ case.check.tool }} already returned {seen!r}, with {want!r}, before the tool acted, so the "
+        {% if case.where %}rt.shown_note(was, {{ case.args | py }}, output) + {% endif %}f"inconclusive: {{ case.check.tool }} already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
 {% endif %}
-{% if case.acts %}
-    assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}" + (
+{% if case.drawn and case.contains is none and case.equals is none %}
+{# the picture is the proof, and the text it reads may be empty #}
+{% elif case.acts %}
+    assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), {% if case.where %}rt.shown_note(was, {{ case.args | py }}, output) + {% endif %}{% if case.drawn or case.fresh or case.where %}rt.picture_note(blank) + {% endif %}f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
 {% else %}
-    assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}"
+    assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), {% if case.where %}rt.shown_note(was, {{ case.args | py }}, output) + {% endif %}f"got {output!r}"
 {% endif %}
 {% if case.drawn %}
 {% if case.contrast %}
     mine = rt.picture()
 {% endif %}
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+        {% if case.where %}rt.shown_note(was, {{ case.args | py }}, output) + {% endif %}f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
 {% elif case.acts %}
     assert before is None or str(before).strip() != str(output).strip(), (
-        {% if case.fresh %}rt.picture_note(blank) + {% endif %}f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+        {% if case.where %}rt.shown_note(was, {{ case.args | py }}, output) + {% endif %}{% if case.fresh or case.where %}rt.picture_note(blank) + {% endif %}f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 {% endif %}
 {% if case.fresh and case.acts and case.contains %}
     assert before is None or rt.newly_said(str(before), str(output), {{ case.contains | py }}), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+        {% if case.where %}rt.shown_note(was, {{ case.args | py }}, output) + {% endif %}rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
 {% endif %}
 {% if case.repeat %}
 {% if case.again and case.drawn %}
@@ -159,9 +164,9 @@ async def test_{{ case.test_name }}():
 {% elif case.again %}
     assert str(output).strip() != str(first).strip(), (
         f"called again it returned the same {output!r}, but every call of this tool should act once more")
-{% else %}
+{% elif not (case.drawn and case.contains is none and case.equals is none) %}
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+        {% if case.where %}rt.shown_note(was, {{ case.args | py }}, output) + {% endif %}f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 {% endif %}
 {% endif %}
