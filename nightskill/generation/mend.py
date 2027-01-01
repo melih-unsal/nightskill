@@ -5,6 +5,9 @@ from __future__ import annotations
 
 import json
 import re
+from collections import deque
+from collections.abc import Callable
+from typing import Any
 
 from nightskill import samples
 from nightskill.generation.specs import ArgValue, Param, Step, ToolSpec
@@ -264,8 +267,79 @@ def press_on(spec: ToolSpec, failure: str) -> bool:
     return True
 
 
-def correct(spec: ToolSpec, failure: str) -> bool:
-    return any(rule(spec, failure) for rule in (name_the_file, give_the_full_path, say_yes, it_is_gone, on_or_off, read_where_it_shows,
+MISSING = re.compile(r"click failed: element not found in the current screen: ([a-z ]+) '([^']+)'")
+SWITCHES = ("toggle button", "radio button", "page tab", "check menu item", "radio menu item")
+Way = Callable[[str, str], list[Step]]
+
+
+def way_from(states: list[dict[str, Any]], edges: list[dict[str, Any]]) -> Way:
+    """Finds the switch the explorer used before it saw a control: the button of a view, a tab, an entry of the View menu."""
+    lines = {s["hash"]: {line.partition(" ")[2] for line in s.get("elements") or []} for s in states}
+    out: dict[str, list[dict[str, Any]]] = {}
+    for e in edges:
+        if e["to_hash"] not in ("?", e["from_hash"]) and not e.get("dangerous"):
+            out.setdefault(e["from_hash"], []).append(e)
+
+    def click(e: dict[str, Any]) -> tuple[str, str]:
+        sel = e["action"].get("selector") or {}
+        return (sel.get("role") or "", sel.get("name") or "") if e["action"].get("kind") == "click" else ("", "")
+
+    def way(role: str, name: str) -> list[Step]:
+        want = f"{role} '{name}'"
+        with_it = {h for h, ls in lines.items() if any(ln.startswith(want) for ln in ls)}
+        if not states or not with_it:
+            return []
+        queue: deque[tuple[str, list[tuple[str, str]]]] = deque([(states[0]["hash"], [])])
+        seen = {states[0]["hash"]}
+        while queue:
+            here, path = queue.popleft()
+            if here in with_it:
+                last = max((n for n, c in enumerate(path) if c[0] in SWITCHES and c[1]), default=-1)
+                if last < 0:
+                    return []
+                steps = path[last - 1:last + 1] if last and path[last - 1][0] == "menu" else path[last:last + 1]
+                return [Step(op="click", role=c[0], name=c[1]) for c in steps]
+            for e in out.get(here, []):
+                if e["to_hash"] not in seen:
+                    seen.add(e["to_hash"])
+                    queue.append((e["to_hash"], [*path, click(e)]))
+        return []
+    return way
+
+
+def go_to_its_view(spec: ToolSpec, failure: str, way: Way) -> bool:
+    """A tool that begins in the wrong view of the app ("Insert Resource" is a button of the resources only) goes to the view first."""
+    m = MISSING.search(failure or "")
+    at = next((n for n, st in enumerate(spec.steps) if m and (st.role, st.name) == (m[1], m[2])), None)
+    if at is None or any(st.op != "click" or st.role != "menu" for st in spec.steps[:at]):
+        return False
+    first = way(m[1], m[2])
+    if not first or any((st.role, st.name) == (first[-1].role, first[-1].name) for st in spec.steps):
+        return False
+    spec.steps = [*first, *spec.steps]
+    return True
+
+
+def close_by_its_name(spec: ToolSpec, failure: str) -> bool:
+    """The last step closes a window that stays open, by a name its button does not have ("Close" of a window with Insert and Cancel)."""
+    acts = [st for st in spec.steps if st.op != "read"]
+    if not acts or acts[-1].role != "push button" or not re.fullmatch(r"_?(close|done)", acts[-1].name or "", re.I):
+        return False
+    missing = MISSING.search(failure or "")
+    listed = re.search(r"There are: ((?:'[^']+'(?:, )?)+)", failure or "") if missing and missing[2] == acts[-1].name else None
+    waits = WAITS.search(failure or "")
+    names = quoted(listed[1]) if listed else quoted(waits[3]) if waits else []
+    there = [b for b in names if re.fullmatch(r"_?(cancel|close|done)", b, re.I)]
+    if acts[-1].name in names or len(there) != 1:
+        return False
+    acts[-1].name = there[0]
+    return True
+
+
+def correct(spec: ToolSpec, failure: str, way: Way | None = None) -> bool:
+    if way is not None and go_to_its_view(spec, failure, way):
+        return True
+    return any(rule(spec, failure) for rule in (close_by_its_name, name_the_file, give_the_full_path, say_yes, it_is_gone, on_or_off, read_where_it_shows,
                                                 acts_each_time, read_the_mark, read_the_screen, press_the_button_there, a_row_that_is_there, press_on))
 
 

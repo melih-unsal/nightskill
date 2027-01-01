@@ -325,3 +325,45 @@ def test_a_call_goes_back_to_the_view_it_needs(monkeypatch) -> None:
     with pytest.raises(rt.ToolError):
         rt._in_the_right_view(add_task)
     assert view == ["people"]
+
+
+def _graph() -> tuple[list[dict], list[dict]]:
+    def edge(a: str, b: str, role: str, name: str, **more) -> dict:  # noqa: ANN003
+        return {"from_hash": a, "to_hash": b, "action": {"kind": "click", "selector": {"role": role, "name": name}}, **more}
+    states = [{"hash": "home", "elements": ["e1 menu 'View'", "e2 menu 'Actions'", "e3 toggle button 'People'"]},
+              {"hash": "view", "elements": ["e1 check menu item 'Usage'"]},
+              {"hash": "people", "elements": ["e1 menu 'Actions'", "e9 push button 'Edit Groups' (toolbar)"]},
+              {"hash": "actions", "elements": ["e4 menu item 'Insert Person...'"]},
+              {"hash": "usage", "elements": ["e7 push button 'Zoom'"]}, {"hash": "about", "elements": ["e8 push button 'Close'"]}]
+    edges = [edge("home", "people", "toggle button", "People"), edge("people", "actions", "menu", "Actions"),
+             edge("home", "view", "menu", "View"), edge("view", "usage", "check menu item", "Usage"),
+             edge("home", "about", "push button", "About"), edge("home", "?", "push button", "Zoom")]
+    return states, edges
+
+
+def test_a_tool_goes_to_the_view_its_control_lives_in() -> None:
+    from nightskill.generation.mend import correct, way_from
+
+    way = way_from(*_graph())
+    t = tool("app_add_person", [dict(op="click", role="menu", name="Actions"), dict(op="click", role="menu item", name="Insert Person...")])
+    why = "click failed: element not found in the current screen: menu item 'Insert Person...'. The app may have changed"
+    assert correct(t, why, way) and [s.name for s in t.steps] == ["People", "Actions", "Insert Person..."]
+    assert not correct(t, why, way)  # it goes there already: the cause is another one
+    u = tool("app_zoom", [dict(op="click", role="push button", name="Zoom")])
+    assert correct(u, "click failed: element not found in the current screen: push button 'Zoom'", way)
+    assert [s.name for s in u.steps] == ["View", "Usage", "Zoom"]
+    about = tool("app_close", [dict(op="click", role="push button", name="Close")])  # a button opened it, no view
+    assert not correct(about, "click failed: element not found in the current screen: push button 'Close'", way)
+    assert way_from([], [])("push button", "Zoom") == []
+
+
+def test_a_window_is_closed_by_the_button_it_has() -> None:
+    from nightskill.generation.mend import correct
+
+    t = tool("app_add_task", [dict(op="click", role="push button", name="Insert"), dict(op="click", role="push button", name="Close"),
+                              dict(op="read", source="window")])
+    why = "click failed: element not found in the current screen: push button 'Close'. There are: 'Cancel', 'Insert'. The window"
+    assert correct(t, why) and [s.name for s in t.steps][:2] == ["Insert", "Cancel"]
+    u = tool("app_add_task", [dict(op="click", role="push button", name="Insert"), dict(op="click", role="push button", name="Close")])
+    assert correct(u, "every step ran, but the window 'Insert Task' is still open, with the buttons 'Cancel', 'Insert' and the fields 'Work'")
+    assert u.steps[1].name == "Cancel"
