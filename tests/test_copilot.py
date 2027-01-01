@@ -1,6 +1,7 @@
 """The copilot: what it takes from sessions, what it writes into the settings of Claude Code, and that it takes back just that."""
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -450,3 +451,12 @@ def test_the_page_says_how_many_earlier_changes_are_remembered(tmp_path, monkeyp
     F.keep_asked(str(root), str(C.folder()), [("Round the price up", ["price.py"]), ("Say hi", [])])
     C._save({"on": True, "projects": {str(root): {"notes": [], "sessions": ["a", "b"]}}})
     assert [(p["name"], p["remembers"]) for p in C.status()["projects"]] == [("shop", 1)]
+
+
+def test_a_file_that_a_command_changed_counts_as_changed(project):
+    (project / "src/note.py").write_text("")
+    root = str(project)
+    price, note = os.path.realpath(project / "src/price.py"), os.path.realpath(project / "src/note.py")
+    assert C.written("sed -i 's/a/b/' src/price.py && cat src/note.py", root) == {price}
+    assert C.written("cd src && python3 - <<'E'\np='note.py'\nopen(p, 'w').write('x')\nE", root) == {note}
+    assert C.written("sed -n 1,20p src/price.py; grep -rn total src/note.py", root) == set()
