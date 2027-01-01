@@ -14,6 +14,7 @@ exclude_docs: |
   hooks/
   tasks.md
   social-preview.html
+  github-preview.html
   pypi.md
   demo.gif
   demo-web.gif
