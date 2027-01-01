@@ -184,6 +184,8 @@ def load(name: str) -> Job | None:
     try:
         file = path(name)
         data = yaml.safe_load(file.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("kind") == "project":  # project_job.py
+            return None
     except (JobError, FileNotFoundError):
         return None
     except (OSError, yaml.YAMLError) as exc:
