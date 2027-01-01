@@ -1320,14 +1320,28 @@ def warm_up() -> None:
 async def show(lesson: Lesson, spent: Spent, say: Callable[[str], None], max_steps: int = 30, how: str = "",
                news: Callable[[], str] = lambda: "") -> None:
     """nightskill's own agent does the task once. `news`: what else the model should know after an action."""
+    from nightskill.control import StopRequested
+    from nightskill.models.llm import BudgetExceeded
     from nightskill.prompts import render
 
     system = render("teach_do", app=lesson.app.get("title") or lesson.app["name"])
     done: list[str] = []
-    failed = 0
+    failed, eyes = 0, True
     for _ in range(max_steps):
-        move = await spent.ask("demonstrator", system, render("teach_step", task=lesson.task, screen=lesson.screen(), how=how,
-                                                               done="\n".join(done) or "(nothing yet)"), Move)
+        last = lesson.shown[-1] if lesson.shown else None
+        seen = last.shot if last is not None and eyes and not last.changed else b""
+        text = render("teach_step", task=lesson.task, screen=lesson.screen(), how=how, done="\n".join(done) or "(nothing yet)", picture=bool(seen))
+        move = None
+        if seen:  # a mind map or a drawing tells nobody what is on it: the list of controls is the same, the picture is not
+            try:
+                move = await spent.ask("teacher", system, [{"type": "text", "text": text}, {
+                    "type": "image", "base64": base64.b64encode(seen).decode(), "mime_type": "image/jpeg"}], Move)
+            except (TeachError, BudgetExceeded, StopRequested):
+                raise
+            except Exception:  # noqa: BLE001 - a model that takes no pictures works from the list alone
+                eyes = False
+                text = render("teach_step", task=lesson.task, screen=lesson.screen(), how=how, done="\n".join(done), picture=False)
+        move = move or await spent.ask("demonstrator", system, text, Move)
         if move is None:
             failed += 1
         elif move.done and lesson.shown:
