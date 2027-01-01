@@ -26,7 +26,7 @@ from nightskill.agents.safety import app_rules, forbidden_by_rules
 from nightskill.generation import render as R
 from nightskill.generation.claims import only_what_holds
 from nightskill.generation.direct import find_direct
-from nightskill.generation.mend import correct, drop_unused, type_what_is_given, waits_for_a_file
+from nightskill.generation.mend import correct, drop_unused, type_what_is_given, waits_for_a_file, way_from
 from nightskill.generation.cleanup import clean_up, delete_tools, example_names, mark_examples, put_back, still_ticked
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, Step, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
                                          clean_name,
@@ -907,6 +907,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
     if "table cell" in seen_ui:
         seen_ui["table cell"] |= {c for tables in screens_tables for t in tables for r in t.get("rows") or [] for v in r if (c := str(v).strip())}
     toggles = seen_toggles(lines)
+    way = way_from(await graph_store.all_states(app_name), await graph_store.all_edges(app_name))
     stateless: set[tuple[str, str]] = set()  # buttons a test saw stay unchecked after a state click
 
     missing: list[str] = []
@@ -1346,7 +1347,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                          and st.role not in ("radio menu item", "check menu item", "check box", "radio button"))
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
-                shown = [t for t in failing if correct(t, reasons.get(t.name, "")) or PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
+                shown = [t for t in failing if correct(t, reasons.get(t.name, ""), way) or PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
                          or re.search("got '|not new:", reasons.get(t.name, "")) and read_own_number(t, reasons[t.name])
                          or words_of_both(t, reasons.get(t.name, "")) or leave_open(t, reasons.get(t.name, ""))]
                 failing = [t for t in failing if t not in shown]
