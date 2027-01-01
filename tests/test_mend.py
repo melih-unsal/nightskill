@@ -416,3 +416,11 @@ def test_a_read_that_names_its_field_reads_that_field() -> None:
                            dict(op="read", role="push button", name="Find")])
     M.type_what_is_given(t)
     assert [s.source for s in t.steps] == ["element", "window", None, None]
+
+
+def test_an_assistant_that_counts_its_pages_is_gone_through() -> None:
+    t = tool("app_new_file", [dict(op="click", role="push button", name="New"), dict(op="read", source="window")])
+    why = "every step ran, but the window 'New file (1 of 4)' is still open, with the buttons 'Cancel', 'Previous', 'Following': the app did not finish"
+    assert M.correct(t, why) and [s.name for s in t.steps] == ["New", "Following", "Following", "Following", None]
+    why = "every step ran, but the window 'New file (4 of 4)' is still open, with the buttons 'Cancel', 'Previous', 'Close': the app did not finish"
+    assert M.correct(t, why) and [s.name for s in t.steps][-2:] == ["Close", None]

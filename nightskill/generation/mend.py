@@ -24,7 +24,7 @@ ENDINGS = ("pdf", "html", "csv", "xml", "txt", "png", "jpg", "svg", "json", "ods
            "bmp", "tiff", "eps", "ps")
 
 
-GO_ON = re.compile(r"(?!.*\bfolder\b)_?(ok|apply|done|finish|continue|next|insert|export|import|save|create|print|add|yes)\b", re.I)
+GO_ON = re.compile(r"(?!.*\bfolder\b)_?(ok|apply|done|finish|continue|next|following|forward|insert|export|import|save|create|print|add|yes)\b", re.I)
 
 
 def quoted(text: str | None) -> list[str]:
@@ -335,7 +335,11 @@ def press_on(spec: ToolSpec, failure: str) -> bool:
     buttons = quoted(m[3])
     go = [b for b in buttons if GO_ON.match(b)]
     last = max((n for n, st in enumerate(spec.steps) if st.op != "read"), default=-1)
-    if len(go) != 1 or sum(st.name == go[0] for st in spec.steps) >= 3:
+    page = re.search(r"\((\d{1,2}) (?:of|/) (\d{1,2})\)", m[1] or m[2] or "")  # an assistant that counts its pages
+    left = max(1, int(page[2]) - int(page[1])) if page else 1
+    if page and not go:
+        go = [b for b in buttons if re.fullmatch(r"_?close", b, re.I)]  # its last page
+    if len(go) != 1 or sum(st.name == go[0] for st in spec.steps) >= (int(page[2]) if page else 3):
         return False
     if len(buttons) == 1:
         if any(st.name == go[0] and st.optional for st in spec.steps):
@@ -343,7 +347,7 @@ def press_on(spec: ToolSpec, failure: str) -> bool:
         spec.steps = [*(st for st in spec.steps if st.op != "read"), Step(op="read", source="texts"),
                       Step(op="click", role="push button", name=go[0], optional=True)]
         return True
-    spec.steps.insert(last + 1, Step(op="click", role="push button", name=go[0]))
+    spec.steps[last + 1:last + 1] = [Step(op="click", role="push button", name=go[0]) for _ in range(left)]
     return True
 
 
