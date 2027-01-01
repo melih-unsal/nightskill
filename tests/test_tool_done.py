@@ -814,3 +814,28 @@ def test_a_page_that_the_menu_item_hid_is_shown_again(monkeypatch) -> None:
 def test_the_field_that_took_a_value_tells_it() -> None:
     answer = SimpleNamespace(data={"result": "ok", "explanation": "Anchor Name: empty -> One; window 'Notes' opened"})
     assert rt.took(answer, {"name": "One"}) and not rt.took(answer, {"name": "Two"}) and not rt.took(answer, {})
+
+
+def test_a_control_in_another_tab_is_looked_for_there(monkeypatch) -> None:
+    """An app opens its settings at the tab that was open last."""
+    import contextlib
+
+    pages, state = {"Password": ["Numbers"], "Passphrase": ["Word Count"]}, {"tab": "Passphrase", "clicks": []}
+
+    def snap() -> dict:
+        tabs = [{"role": "page tab", "name": t, "window": "W", "states": ["selected"] if t == state["tab"] else []} for t in pages]
+        return {"window_title": "W", "elements": [*tabs, *({"role": "check box", "name": n, "window": "W"} for n in pages[state["tab"]])]}
+
+    class Client:
+        def post(self, path: str, json: dict) -> SimpleNamespace:  # noqa: ARG002
+            state["tab"] = json["selector"]["name"]
+            state["clicks"].append(state["tab"])
+            return SimpleNamespace(json=lambda: {"ok": True})
+    monkeypatch.setattr(rt, "snapshot", snap)
+    monkeypatch.setattr(rt, "_client", lambda: contextlib.nullcontext(Client()))
+    assert rt._in_another_tab({"role": "check box", "name": "Numbers"}) and state["clicks"] == ["Password"]
+    assert not rt._in_another_tab({"role": "check box", "name": "Nothing"})
+    assert state["tab"] == "Password"  # none has it: back to the tab that was open
+    done = list(state["clicks"])
+    assert not rt._in_another_tab({"role": "table row", "name": "Example"}) and not rt._in_another_tab({"role": "push button", "name": "Delete"})
+    assert state["clicks"] == done
