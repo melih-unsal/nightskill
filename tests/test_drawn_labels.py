@@ -259,3 +259,18 @@ def test_a_reset_puts_the_gnome_settings_back(monkeypatch, tmp_path) -> None:
     file.write_bytes(b"mine")
     d._gnome_settings(back=True)
     assert file.read_bytes() == b"mine"
+
+
+def test_a_link_an_app_opens_is_noted_on_the_private_desktop(monkeypatch, tmp_path) -> None:
+    import subprocess
+
+    from nightskill.drivers import atspi
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(atspi, "own_home", lambda: False)
+    assert atspi.links_noted() == {} and not list(tmp_path.iterdir())  # your own desktop opens your browser
+    monkeypatch.setattr(atspi, "own_home", lambda: True)
+    opener = atspi.links_noted()["BROWSER"]
+    subprocess.run([opener, "https://example.com/a b"], check=True)
+    assert (tmp_path / ".local/share/nightskill/links.txt").read_text() == "https://example.com/a b\n"
+    assert "x-scheme-handler/https=nightskill-link.desktop" in (tmp_path / ".config/mimeapps.list").read_text()
