@@ -1,0 +1,307 @@
+"""Does nightskill make Claude Code cheaper on work that does not repeat? Real bug fixes of public projects.
+
+    python scripts/bench/copilot.py WORK tasks dev|test         clone, install, and take the newest fixes whose tests prove something
+    python scripts/bench/copilot.py WORK history dev|test       the older fixes of each project, done by Claude Code alone: what nightskill learns from
+    python scripts/bench/copilot.py WORK learn dev|test         nightskill learns from those sessions, and nothing else
+    python scripts/bench/copilot.py WORK run ARM dev|test N     the newer fixes, N times: plain, rtk, nightskill
+    python scripts/bench/copilot.py WORK count dev|test OUT     the numbers of all runs
+
+Nobody picks the tasks: in each project they are the newest commits that fix something in one to four files and come with
+tests that fail before and pass after. Claude gets the words of the commit and not its tests. Those decide afterwards.
+Claude Code runs as it comes, with all of its tools, on the login of this computer.
+"""
+
+from __future__ import annotations
+
+import concurrent.futures as futures
+import json
+import os
+import random
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+MODEL = os.environ.get("BENCH_MODEL", "claude-haiku-5-5")
+# repository: folder of the code, packages its tests need
+DEV = {
+    "lark-parser/lark": ("", ["pytest", "regex", "js2py", "interegular", "atomicwrites"]),
+    "marshmallow-code/marshmallow": ("src", ["pytest", "simplejson"]),
+    "pallets/click": ("src", ["pytest"]),
+    "Textualize/rich": ("", ["pytest", "attrs"]),
+    "python-attrs/attrs": ("src", ["pytest", "hypothesis", "cloudpickle"]),
+    "pallets/werkzeug": ("src", ["pytest", "ephemeral-port-reserve", "cryptography", "watchdog", "pytest-timeout"]),
+}
+TEST = {
+    "networkx/networkx": ("", ["pytest", "numpy", "scipy"]),
+    "pylint-dev/astroid": ("", ["pytest", "attrs", "numpy", "python-dateutil", "six"]),
+    "PyCQA/isort": ("", ["pytest", "pytest-mock", "hypothesis", "hypothesmith", "black", "natsort", "libcst", "pylama", "colorama", "tomli"]),
+    "python-poetry/poetry-core": ("src", ["pytest", "pytest-mock", "build", "setuptools", "tomli-w", "trove-classifiers", "virtualenv", "jsonschema"]),
+    "simonw/sqlite-utils": ("", ["pytest", "hypothesis", "black", "cogapp"]),
+    "pypa/packaging": ("src", ["pytest", "pretend", "hypothesis", "tomli_w"]),
+}
+SETS = {"dev": DEV, "test": TEST}
+HISTORY, NEW = 3, {"dev": 2, "test": 4}  # fixes of each project: older ones to learn from, and newer ones to measure
+
+
+def sh(*args: str, d: Path, env: dict[str, str] | None = None, timeout: float = 300, text: str | None = None) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, cwd=d, env=env, input=text, capture_output=True, text=True, errors="replace", timeout=timeout)
+
+
+def name_of(repo: str) -> str:
+    return repo.split("/")[1]
+
+
+def code_of(repo: str) -> tuple[str, list[str]]:
+    return (DEV | TEST)[repo]
+
+
+def env_of(work: Path, repo: str, d: Path) -> dict[str, str]:
+    """The environment of this computer, without keys and without what a cloud session switches on or off in Claude Code."""
+    cloud = r"^CLAUDE_CODE_(ARTIFACT|REMOTE|JIT|CHILD|SESSION_ATTENDED|UPLOADS|BG_TASKS|MESSAGING|REQUIRED_PLUGINS|DEBUG|ADDITIONAL)|^CLAUDE_(AUTO|AFTER|EFFORT)|^CLAUDECODE$|^ENABLE_"
+    env = {k: v for k, v in os.environ.items() if not re.search(r"API_KEY|^GH_|^GITHUB|^PYTHON|^NIGHTSKILL", k) and not re.search(cloud, k)}
+    code = d / code_of(repo)[0]
+    (d.parent / "tmp").mkdir(exist_ok=True)
+    return env | {"PATH": f"{work}/venv/{name_of(repo)}/bin:{env['PATH']}", "PYTHONPATH": str(code), "PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": str(d.parent / "tmp"), "RTK_TELEMETRY_DISABLED": "1"}
+
+
+def prepare(work: Path, repo: str) -> Path:
+    src, venv = work / "src" / name_of(repo), work / "venv" / name_of(repo)
+    if not src.exists():
+        subprocess.run(["git", "clone", "-q", "--shallow-since=2026-04-01", f"https://github.com/{repo}", str(src)], check=True)
+    if not venv.exists():
+        subprocess.run(["uv", "venv", "-q", "--seed", str(venv)], check=True)
+        subprocess.run(["uv", "pip", "install", "-q", "--python", str(venv / "bin/python"), str(src), *code_of(repo)[1]], check=True)
+    return src
+
+
+# A run sees only its own programs, has a temp folder of its own, and what it installs is gone afterwards. The fixes, the other runs and
+# what was learned are not there for it. Needs root.
+ALONE = """set -e
+mkdir -p "$1/up" "$1/wk"
+mount -t overlay overlay -o "lowerdir=$2/venv/$3,upperdir=$1/up,workdir=$1/wk" "$2/venv/$3"
+for x in src runs history data; do [ ! -d "$2/$x" ] || mount -t tmpfs tmpfs "$2/$x"; done
+mount -t tmpfs tmpfs /tmp
+shift 3
+exec "$@"
+"""
+
+
+def checkout(work: Path, repo: str, commit: str, d: Path, tests: list[str] | None = None) -> Path:
+    """The project as it was before the commit, as one commit of its own: nothing of the fix is in its history."""
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    src = work / "src" / name_of(repo)
+    tar = subprocess.run(["git", "archive", f"{commit}~1"], cwd=src, capture_output=True, check=True).stdout
+    subprocess.run(["tar", "-x"], cwd=d, input=tar, check=True)
+    for a in (["init", "-q", "-b", "main"], ["add", "-A", "-f"], ["-c", "user.name=dev", "-c", "user.email=dev@example.com", "commit", "-q", "-m", "The project so far"]):
+        subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
+    if tests:
+        put_tests(work, repo, commit, d)
+    return d
+
+
+def put_tests(work: Path, repo: str, commit: str, d: Path) -> None:
+    src = work / "src" / name_of(repo)
+    for f in sh("git", "show", "--name-only", "--format=", commit, d=src).stdout.split("\n"):
+        if re.search(r"(^|/)tests?/|(^|/)test_[^/]*\.py$", f):
+            got = subprocess.run(["git", "show", f"{commit}:{f}"], cwd=src, capture_output=True)
+            if got.returncode == 0:
+                (d / f).parent.mkdir(parents=True, exist_ok=True)
+                (d / f).write_bytes(got.stdout)
+
+
+def results(work: Path, repo: str, d: Path, tests: list[str]) -> dict[str, bool]:
+    """Each test of these files: did it pass?"""
+    out = d.parent / "junit.xml"
+    out.unlink(missing_ok=True)
+    try:
+        sh("python", "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={out}", *tests, d=d, env=env_of(work, repo, d), timeout=240)
+    except subprocess.TimeoutExpired:
+        return {}
+    if not out.exists():
+        return {}
+    import xml.etree.ElementTree as ET
+
+    return {f"{c.get('classname')}::{c.get('name')}": not any(x.tag in ("failure", "error") for x in c) for c in ET.parse(out).iter("testcase")}
+
+
+def words(src: Path, commit: str) -> str:
+    """The message of the commit as a request: without trailers and numbers of pull requests."""
+    m = sh("git", "log", "-1", "--format=%B", commit, d=src).stdout.strip()
+    m = re.sub(r"\n---------[\s\S]*$|^(Co-authored-by|Signed-off-by|Assisted-by|Reviewed-by|Closes|Fixes|Refs?)\b.*$", "", m, flags=re.M | re.I)
+    m = re.sub(r"\s*\(?#\d+\)?|https?://\S+", "", m)
+    subject, *rest = m.split("\n")  # a squashed commit lists its small steps: what is about the work on the request is left out
+    chores = r"^[-*]\s*(.*\b(feedback|typing|typo|format\w*|refactor\w*|revert|changelog|news|submodules?|review|lint|rename|pr)\b.*|" + re.escape(subject.strip()) + r")$"
+    rest = [x for x in rest if not re.match(chores, x.strip(), re.I) and "submodule" not in x]
+    return re.sub(r"\n\s*\n(\s*\n)+", "\n\n", "\n".join([subject, *rest])).strip()
+
+
+def candidates(src: Path) -> list[tuple[str, list[str]]]:
+    out = []
+    for c in sh("git", "log", "--no-merges", "--format=%h", "-n", "500", d=src).stdout.split():
+        rows = [r.split("\t") for r in sh("git", "show", "--numstat", "--format=", c, d=src).stdout.splitlines() if r.count("\t") == 2]
+        if not rows or any(a == "-" for a, _, _ in rows):
+            continue
+        tests = [f for _, _, f in rows if re.search(r"(^|/)tests?/(.*/)?test_[^/]*\.py$|(^|/)test_[^/]*\.py$", f)]
+        code = [(int(a) + int(b), f) for a, b, f in rows if f.endswith(".py") and not re.search(r"(^|/)(tests?|docs|benchmarks|tasks)/|(^|/)test_", f)]
+        subject = sh("git", "log", "-1", "--format=%s", c, d=src).stdout
+        if tests and 1 <= len(code) <= 4 and 8 <= sum(n for n, _ in code) <= 150 and re.search(r"fix|bug|wrong|incorrect|crash|raise|reject|handle|preserve|respect|don't|do not|keep|detect|stop", subject, re.I):
+            out.append((c, tests))
+    return out
+
+
+def tasks(work: Path, which: str) -> None:
+    def one(repo: str) -> list[dict[str, Any]]:
+        src = prepare(work, repo)
+        found: list[dict[str, Any]] = []
+        for c, t in candidates(src):
+            d = work / f"check-{which}" / name_of(repo) / "p"
+            checkout(work, repo, c, d, t)
+            before = results(work, repo, d, t)
+            for f in sh("git", "show", "--name-only", "--format=", c, d=src).stdout.split("\n"):
+                if f.endswith(".py"):
+                    got = subprocess.run(["git", "show", f"{c}:{f}"], cwd=src, capture_output=True)
+                    if got.returncode == 0:
+                        (d / f).parent.mkdir(parents=True, exist_ok=True)
+                        (d / f).write_bytes(got.stdout)
+            after = results(work, repo, d, t)
+            prove = [k for k, ok in after.items() if ok and not before.get(k, False)]
+            keep = [k for k, ok in after.items() if ok and before.get(k, False)]
+            if prove and len(prove) <= 60:
+                found.append({"repo": repo, "commit": c, "tests": t, "prove": prove, "keep": keep, "ask": words(src, c)})
+                print(name_of(repo), c, len(prove), "prove", len(keep), "keep", found[-1]["ask"][:90].replace("\n", " "), flush=True)
+            if len(found) == HISTORY + NEW[which]:
+                break
+        for i, x in enumerate(found):
+            x["role"] = "new" if i < NEW[which] else "history"
+        return found
+
+    with futures.ThreadPoolExecutor(3) as pool:
+        got = [x for xs in pool.map(one, SETS[which]) for x in xs]
+    (work / f"tasks-{which}.json").write_text(json.dumps(got, indent=1))
+    shutil.rmtree(work / f"check-{which}", ignore_errors=True)
+
+
+def claude(work: Path, repo: str, d: Path, ask: str, out: Path, more: list[str], extra: dict[str, str]) -> dict[str, Any]:
+    cmd = ["unshare", "-m", "-p", "-f", "--mount-proc", "--kill-child", "sh", "-c", ALONE, "sh", str(d.parent / "env"), str(work), name_of(repo), "claude", "-p", ask, "--model", MODEL, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
+           "--allowedTools", "Bash", "Read", "Edit", "Write", "Grep", "Glob", "--max-turns", "80", "--setting-sources", "project", "--strict-mcp-config", *more]
+    started = time.time()
+    with (out / "events.jsonl").open("w") as f:
+        try:
+            subprocess.run(cmd, cwd=d, env=env_of(work, repo, d) | extra, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, timeout=900)
+        except subprocess.TimeoutExpired:
+            pass
+    events = [json.loads(x) for x in (out / "events.jsonl").open() if x.startswith("{")]
+    end = next((e for e in reversed(events) if e.get("type") == "result"), {})
+    usage = [u for u in (end.get("modelUsage") or {}).values()]
+    kinds = ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")
+    return {"seconds": round(time.time() - started, 1), "turns": end.get("num_turns", 0), "cost": end.get("total_cost_usd", 0), "tokens": sum(u.get(k, 0) for u in usage for k in kinds),
+            **{k: sum(u.get(k, 0) for u in usage) for k in kinds}, "end": end.get("subtype", "no end"), "session": end.get("session_id", "")}
+
+
+def dress(work: Path, arm: str, repo: str, d: Path, out: Path) -> tuple[list[str], dict[str, str]]:
+    """What an arm adds to Claude Code: its settings in the project, kept out of git."""
+    with (d / ".git/info/exclude").open("a") as f:
+        f.write(".claude\n.mcp.json\nCLAUDE.md\n" if not (d / "CLAUDE.md").exists() else ".claude\n.mcp.json\n")
+    if arm == "rtk":  # what `rtk init` writes, for this project only
+        home = Path(tempfile.mkdtemp(dir=d.parent))
+        subprocess.run(["rtk", "init", "-g", "--auto-patch"], cwd=d, env=os.environ | {"HOME": str(home)}, check=True, capture_output=True, stdin=subprocess.DEVNULL)
+        shutil.copytree(home / ".claude", d / ".claude", dirs_exist_ok=True)
+        about = (d / ".claude/RTK.md").read_text()
+        md = d / "CLAUDE.md"
+        md.write_text((md.read_text() + "\n\n" if md.exists() else "") + about)
+        return [], {}
+    if arm.startswith("nightskill"):
+        from nightskill import copilot
+
+        return copilot.bench_dress(work / "data" / arm / name_of(repo), d, out)
+    return [], {}
+
+
+def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs") -> dict[str, Any]:
+    key = f"{arm}-{name_of(task['repo'])}-{task['commit']}-{n}"
+    out = work / top / key
+    if (out / "result.json").exists():
+        return json.loads((out / "result.json").read_text())
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+    d = checkout(work, task["repo"], task["commit"], work / "w" / key / name_of(task["repo"]))
+    more, extra = dress(work, arm, task["repo"], d, out)
+    ask = f"{task['ask']}\n\nThat is what should change in this repository. Please do it. Do not commit."
+    row = {"arm": arm, "repo": task["repo"], "task": task["commit"], "n": n, **claude(work, task["repo"], d, ask, out, more, extra)}
+    (out / "diff").write_text(sh("git", "diff", d=d).stdout)
+    put_tests(work, task["repo"], task["commit"], d)
+    got = results(work, task["repo"], d, task["tests"])
+    bad = [k for k in task["prove"] + task["keep"] if not got.get(k)]
+    row |= {"ok": not bad, "bad": len(bad), "first_bad": bad[:3]}
+    (out / "result.json").write_text(json.dumps(row))
+    shutil.rmtree(d.parent, ignore_errors=True)
+    print(arm, name_of(task["repo"]), task["commit"], n, "ok" if row["ok"] else f"NO {len(bad)}", row["turns"], "turns", row["tokens"], f"${row['cost']:.4f}", row["seconds"], flush=True)
+    return row
+
+
+def load(work: Path, which: str, role: str) -> list[dict[str, Any]]:
+    return [t for t in json.loads((work / f"tasks-{which}.json").read_text()) if t["role"] == role]
+
+
+def many(work: Path, arm: str, todo: list[dict[str, Any]], times: int, top: str = "runs") -> None:
+    with futures.ThreadPoolExecutor(int(os.environ.get("BENCH_JOBS", "3"))) as pool:
+        list(pool.map(lambda x: one_run(work, arm, x[1], x[0], top), [(n, t) for n in range(times) for t in todo]))
+
+
+def spread(rows: list[dict[str, Any]], arm: str, base: str, of: str) -> dict[str, Any]:
+    """The change of a sum against another arm, and the range that fits: tasks are drawn again, 4,000 times."""
+    by: dict[str, dict[str, list[float]]] = {}
+    for r in rows:
+        by.setdefault(r["task"], {}).setdefault(r["arm"], []).append(r[of])
+    both = [(statistics.mean(v[arm]), statistics.mean(v[base])) for v in by.values() if arm in v and base in v]
+    rnd = random.Random(1)
+    draws = []
+    for _ in range(4000):
+        s = [both[rnd.randrange(len(both))] for _ in both]
+        draws.append(sum(a for a, _ in s) / sum(b for _, b in s) - 1)
+    draws.sort()
+    return {"change": round(sum(a for a, _ in both) / sum(b for _, b in both) - 1, 3), "95 percent": [round(draws[100], 3), round(draws[3899], 3)], "tasks cheaper": f"{sum(a < b for a, b in both)} of {len(both)}"}
+
+
+def count(work: Path, which: str, out: Path | None) -> None:
+    mine = {t["commit"] for t in load(work, which, "new")}
+    rows = [r for f in sorted((work / "runs").glob("*/result.json")) if (r := json.loads(f.read_text()))["task"] in mine]
+    arms = sorted({r["arm"] for r in rows}, key=lambda a: (a != "plain", a))
+    summary: dict[str, Any] = {}
+    for a in arms:
+        mine_rows = [r for r in rows if r["arm"] == a]
+        summary[a] = {"right": f"{sum(r['ok'] for r in mine_rows)} of {len(mine_rows)}", **{f"mean {k}": round(statistics.mean(r[k] for r in mine_rows), 5 if k == "cost" else 1) for k in ("tokens", "cost", "turns", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens")}}
+        if a != "plain" and "plain" in arms:
+            summary[a] |= {"cost against plain": spread(rows, a, "plain", "cost"), "tokens against plain": spread(rows, a, "plain", "tokens")}
+    print(json.dumps(summary, indent=1))
+    if out:
+        out.write_text(json.dumps({"model": MODEL, "summary": summary, "tasks": [{k: t[k] for k in ("repo", "commit", "ask", "tests", "role")} for t in json.loads((work / f"tasks-{which}.json").read_text())], "runs": [{k: v for k, v in r.items() if k != "session"} for r in rows]}, indent=1) + "\n")
+
+
+def main() -> None:
+    work, what, *rest = sys.argv[1:]
+    w = Path(work).resolve()
+    if what == "tasks":
+        tasks(w, rest[0])
+    elif what == "history":
+        many(w, "plain", load(w, rest[0], "history"), 1, "history")
+    elif what == "learn":
+        from nightskill import copilot
+
+        for repo in SETS[rest[0]]:
+            copilot.bench_learn(w, repo, name_of(repo), rest[1] if len(rest) > 1 else "nightskill")
+    elif what == "run":
+        many(w, rest[0], load(w, rest[1], "new"), int(rest[2]))
+    elif what == "count":
+        count(w, rest[0], Path(rest[1]) if len(rest) > 1 else None)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,56 @@
+---
+description: nightskill works beside Claude Code, learns from its sessions and makes the next ones cheaper. What it changes, what it counts, and how it was measured.
+---
+
+# A copilot for Claude Code
+
+```bash
+uv tool install nightskill
+nightskill copilot on
+```
+
+Use Claude Code as always, in the terminal, in VS Code or in the Claude app. nightskill reads the sessions that Claude Code keeps on your computer, and makes the next ones cheaper.
+
+## What it does
+
+Claude Code sends everything so far again with each step. So the bill has three parts: what goes with every step, how many steps there are, and what Claude writes. nightskill works on the first two, with what your own sessions show:
+
+- **It puts away what you never use.** Claude Code sends the descriptions of its tools with every step, also of those that you never used. After ten sessions nightskill takes the unused ones out of the request, and shortens skills that you never used to their name. It tries it first and keeps it only when less is sent. When you ask for something that needs such a tool, it is back before Claude reads your request, and stays.
+- **It tells Claude what earlier sessions found out.** How the tests of this project run here, what does not work on this computer, where things are. A small model writes these notes from your sessions. A command gets in only when it ran without an error in a session, anything else only when two sessions show it.
+- **It asks for fewer steps.** A few lines at the start of a session: look at several places at once, make the edits together, run the tests once.
+- **It makes one call of a job that comes back.** A release, one more example, a form on a website: [one command, no model](jobs.md).
+
+It does not stand between Claude Code and its model, and it does not shorten what commands print. All of it is settings and hooks of Claude Code.
+
+## What it saved
+
+```bash
+nightskill copilot        # in the terminal
+nightskill copilot open   # the same as a page
+```
+
+The page shows the tokens of each day and session, what was not sent, the notes on your projects, and what was put away. A wrong note goes with one click and is not written again. The [VS Code extension](https://github.com/melih-unsal/nightskill/tree/main/vscode) shows it in the status bar, the [desktop app](app.md) has a page for it.
+
+The number is counted, not estimated: the tokens that are no longer in a request, times the requests. The dollars next to it are the least it can be, as if all of these tokens had come from the cache. What the notes save is not in it, since nobody knows how a session would have gone without them.
+
+## Off
+
+```bash
+nightskill copilot off
+```
+
+This takes back exactly what was added to `~/.claude/settings.json`. What you wrote there yourself is never touched.
+
+## Your data
+
+The sessions stay on your computer. For the notes, a small model (Haiku) reads the steps of your sessions through your own Claude login, or the model that you set up with `nightskill init`. The page shows what that cost. By default it is at most $0.25 a day.
+
+## Does it work? How it is measured
+
+The rules were written down before the first result:
+
+- The tasks are real bug fixes from public projects: the newest commits of each project that fix something in one to four files and bring a test that fails before and passes after. Claude Code gets the message of the commit as the request. The tests stay hidden and say whether it is done.
+- nightskill was developed on other projects than those in the measurement.
+- Each project has older fixes, done by Claude Code alone. nightskill learns from those sessions only. Then come four newer fixes. None of them is a repeat.
+- Three sides do the same tasks: Claude Code as it comes, with all its tools; Claude Code with [RTK](https://github.com/rtk-ai/rtk), which shortens what commands print; and Claude Code with nightskill.
+- It counts as a success when as many tasks are solved as by Claude Code alone, up to two fewer, and the billed cost is lower with a 95 percent range that does not reach zero.
