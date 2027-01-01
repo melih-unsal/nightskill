@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from nightskill import copilot as C
+from nightskill import copilot_find as F
 from nightskill import copilot_hook as H
 
 
@@ -318,8 +319,6 @@ def project(tmp_path):
 
 
 def test_the_place_of_a_request_is_found_from_its_words(project, tmp_path):
-    from nightskill import copilot_find as F
-
     known, whole = F.index(str(project), str(tmp_path / "kept"))
     assert whole and [u[:3] for u in known["src/price.py"][2]] == [("Basket", 4, 11), ("Basket.total", 5, 6), ("Basket.discount_rate", 8, 11), ("unrelated", 14, 15)]
     assert [u[:3] for u in known["src/mail.ts"][2]] == [("sendInvoice", 1, 5), ("later", 6, 9)]
@@ -331,8 +330,6 @@ def test_the_place_of_a_request_is_found_from_its_words(project, tmp_path):
 
 
 def test_what_the_small_model_says_is_shown_with_the_code_of_the_project_only(project):
-    from nightskill import copilot_find as F
-
     (project.parent / "other.py").write_text("private = 1\n")
     said = F.brief("The cause is the rate\n1. src/price.py:8-11 change this\n../other.py:1-1 outside\nsrc/none.py:1-2 no such file", str(project))
     assert "9\t    def discount_rate(self):" in said and not any(x in said for x in ("private = 1", "cause", "change this"))
@@ -362,7 +359,7 @@ def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_
     settings.write_text('{"model": "opus"}')
     said = asks(state, project, ask, "s2")
     args, text = json.loads((tmp_path / "asked.json").read_text())
-    assert said.startswith("Places in the code") and "def discount_rate" in said and text.startswith("Go ahead.\n\n" + ask)
+    assert said.startswith("Places in the code") and said.endswith(H.CARE) and "def discount_rate" in said and text.startswith("Go ahead.\n\n" + ask)
     assert args[args.index("--tools") + 1] == "Read,Grep,Glob" and "disableAllHooks" in args[-1] and "haiku" in args
     row = json.loads((tmp_path / "state/ahead.jsonl").read_text())
     assert row["usd"] == 0.002 and row["tokens"] == 12
@@ -385,3 +382,44 @@ def test_the_small_model_can_be_kept_from_going_ahead(home, monkeypatch):
     (C.folder() / "ahead.jsonl").write_text(json.dumps({"at": time.time(), "usd": 0.002, "seconds": 9.0, "tokens": 5}) + "\nbroken\n")
     C.do({"what": "ahead"})
     assert C.status()["ahead"] == {"on": True, "times": 1, "usd": 0.002, "seconds": 9.0}
+
+
+def test_earlier_changes_lead_to_the_place(project, tmp_path):
+    """A function that says nothing of the words of a request is found from a commit that used them."""
+    def git(*a: str) -> None:
+        subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@example.com", *a], cwd=project, check=True, capture_output=True)
+
+    (project / "src/zeta.py").write_text("def quux(a):\n    b = a\n    return b\n\n\ndef other(a):\n    return a\n")
+    git("add", "-A")
+    git("commit", "-qm", "start")
+    (project / "src/zeta.py").write_text("def quux(a):\n    b = a or 0\n    return b\n\n\ndef other(a):\n    return a\n")
+    git("commit", "-qam", "Invoices of a tenant without a currency")
+    F.remember(str(project), str(tmp_path / "state"))
+    past = F.earlier(str(project), str(tmp_path / "state"))
+    assert (("src/zeta.py", "quux") in past[0][1]) and past[0][2] == ["src/zeta.py"]
+    unit, file, _ = F.recall({"invoice", "tenant", "currency"}, past)
+    assert max(unit, key=unit.get) == ("src/zeta.py", "quux") and file["src/zeta.py"] > 0
+    known, _ = F.index(str(project), str(tmp_path / "state"))
+    asked = "The tenant currency is lost when a return has no value"
+    assert F.rank(asked, known, past)[0][2] == "quux" or F.rank(asked, known, past)[1][2] == "quux"
+
+
+def test_what_the_person_had_to_correct_becomes_a_note_from_one_session(tmp_path):
+    f = session(tmp_path, "a", [("Edit", {"file_path": "/p/a.py"}, "ok", False)])
+    lines = f.read_text().splitlines()
+    said = [{"type": "assistant", "message": {"id": "z", "model": "claude-opus-5-6", "content": [{"type": "text", "text": "Done."}], "usage": {}}},
+            {"type": "user", "message": {"content": "No, every change needs a line in CHANGES.rst"}}, {"type": "user", "message": {"content": "<command-name>/clear</command-name>"}}]
+    f.write_text("\n".join([*lines, *map(json.dumps, said)]) + "\n")
+    a, b = C.read(f), C.read(session(tmp_path, "b", [("Edit", {"file_path": "/p/b.py"}, "ok", False)]))
+    assert a.later == ["No, every change needs a line in CHANGES.rst"] and "The person said later: No, every change" in C.digest([a])
+    line = {"text": "Each change gets a line in CHANGES.rst", "sessions": [1]}
+    assert C.proven(C.Notes(lines=[C.Line(**line, corrected=True)]), [a]) == ["Each change gets a line in CHANGES.rst"]
+    assert C.proven(C.Notes(lines=[C.Line(**line)]), [a]) == C.proven(C.Notes(lines=[C.Line(**line, corrected=True)]), [b]) == []
+
+
+def test_your_own_number_comes_from_the_sessions_alone(tmp_path):
+    steps = [("Grep", {"pattern": "x"}, "a.py", False), ("Bash", {"command": "cd /p && grep -rn x ."}, "", False), ("Edit", {"file_path": "/p/a.py"}, "ok", False), ("Bash", {"command": "pytest"}, "1 passed", False)]
+    got = C.check([s := C.read(session(tmp_path, "a", steps))], (24_000, 12_000))
+    assert got["sessions"] == 1 and got["requests"] == len(s.calls) and got["searching"] == 0.5 and "Workflow" in got["tools"]
+    assert got["tool_tokens"] == 12_000 * len(s.calls) and got["could"] == got["tool_usd"] + got["cache_usd"]
+    assert C.check([], None)["usd"] == 0

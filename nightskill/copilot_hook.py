@@ -13,6 +13,9 @@ import sys
 import time
 
 AHEAD = 50  # seconds that the small model has. The hook itself has 60
+# What is missed most often when a change is right where it was asked for. Said with the place, since a check of its own at the end costs more.
+CARE = ("When you try your change, try in the same run what lies beside the case in the request as well: another type, an empty or missing value, the other fields of the same record, "
+        "other line ends (\\r\\n), and the other callers. What goes wrong there for the same reason belongs to the change.")
 
 
 def root_of(cwd):
@@ -100,7 +103,7 @@ def place(state_file, state, event):
     root, folder = checkout_of(event.get("cwd")), os.path.dirname(state_file)
     if not root or event.get("prompt", "").lstrip()[:1] in "/!#":
         return ""
-    text = finder().hint(event.get("prompt", ""), root, folder)
+    text = finder().hint(event.get("prompt", ""), root, folder, home=root_of(root))
     first = text.split("\n")[1:2]
     told_file = os.path.join(folder, "told.json")
     try:
@@ -114,8 +117,8 @@ def place(state_file, state, event):
     told[session] = [*told.pop(session, []), first[0]]
     write(told_file, dict(list(told.items())[-50:]))
     if state.get("ahead") and "haiku" not in model_of(state, event):
-        return ahead(state_file, state, event, root, text) or text
-    return text
+        text = ahead(state_file, state, event, root, text) or text
+    return f"{text}\n\n{CARE}"
 
 
 def model_of(state, event):
@@ -164,6 +167,7 @@ def main():
         state = json.load(f)
     if sys.argv[2:3] == ["index"]:
         finder().index(sys.argv[3], os.path.dirname(state_file), 120)
+        finder().remember(sys.argv[3], os.path.dirname(state_file))
         return
     event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     what, text = event.get("hook_event_name"), ""
