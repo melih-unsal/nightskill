@@ -827,3 +827,18 @@ def test_only_the_end_of_a_very_long_session_is_read(tmp_path, monkeypatch):
     assert watch._note(file, seen, 3).name == "s-t5.json"
     monkeypatch.setattr(watch, "SESSION", 10**6)
     assert watch._note(file, seen, 3).name == "s-3.json"
+
+
+def test_a_project_cannot_put_its_own_files_in_the_place_of_nightskills(tmp_path, monkeypatch):
+    """The server and what it starts run in the folder of a project, and Python would look there first."""
+    import subprocess
+    import sys
+
+    started = []
+    monkeypatch.setenv("NIGHTSKILL_DATA_DIR", str(tmp_path / "data"))
+    with monkeypatch.context() as m:
+        m.setattr(watch.subprocess, "Popen", lambda args, **_: started.append(args))
+        watch.learn_apart()
+    (tmp_path / "json.py").write_text("raise SystemExit('the json.py of the project')\n")
+    ran = subprocess.run([*started[0][:started[0].index("watch")], "--version"], cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert started[0][0] == sys.executable and ran.returncode == 0, ran.stderr

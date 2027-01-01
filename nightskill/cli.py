@@ -2629,7 +2629,7 @@ def _watch_connect(agent: str) -> None:
     if (keys := Path(os.environ.get("NIGHTSKILL_ENV_FILE", ROOT / ".env"))).exists():
         env["NIGHTSKILL_ENV_FILE"] = str(keys.resolve())
     cmd = ["claude", "mcp", "add", "-s", "user", "nightskill-watch", *(x for k, v in env.items() for x in ("-e", f"{k}={v}")),
-           "--", sys.executable, "-m", "nightskill", "watch", "--serve"]
+           "--", sys.executable, "-P", "-m", "nightskill", "watch", "--serve"]
     if not shutil.which("claude"):
         _fail(Problem("there is no claude command on this computer", shlex.join(cmd)))
     try:

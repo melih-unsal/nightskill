@@ -129,7 +129,7 @@ async def test_a_job_for_each_row_is_one_call(ran, monkeypatch):
             return b"3 done", None
 
     async def start(*cmd: str, **_: object) -> Done:
-        made.append(cmd[3:])
+        made.append(cmd[4:])
         return Done()
     monkeypatch.setattr(ask.asyncio, "create_subprocess_exec", start)
     model = Model(move("for_each_row", last=True, job="rate", file="input.csv", columns="Item=to"))

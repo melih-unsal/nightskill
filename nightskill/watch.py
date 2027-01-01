@@ -1124,7 +1124,7 @@ def learn_apart() -> subprocess.Popen:
     log = home().resolve() / "logs" / "watch.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as out:
-        return subprocess.Popen([sys.executable, "-m", "nightskill", "watch", "--connected"], stdin=subprocess.PIPE, stdout=out,
+        return subprocess.Popen([sys.executable, "-P", "-m", "nightskill", "watch", "--connected"], stdin=subprocess.PIPE, stdout=out,
                                 stderr=out, start_new_session=True)
 
 
