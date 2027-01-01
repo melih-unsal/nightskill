@@ -969,6 +969,11 @@ def safe_args(spec: ToolSpec) -> None:
             a.name = safe_arg(a.name)
 
 
+# An app that says no ("No CodeBox is Selected.", "Unable to fetch favicon"): a test that waits for it proves that the tool does not work.
+REFUSED = re.compile(r"^(error\b|unable to|can ?not|can't|could ?n.t|could not|failed to)|^no\b.{1,40}\b(is|are|was|were)? ?(selected|open|opened|found)\b"
+                     r"|\b(was|were) not found\b|\bnot found[.!]?$", re.I)
+
+
 def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict[str, Any]] | None = None,
                   capabilities: set[int] | None = None, toggles: set[tuple[str, str]] | None = None,
                   seen: dict[str, set[str]] | None = None, stateless: set[tuple[str, str]] | None = None,
@@ -1013,6 +1018,10 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
            and not any(a.value.strip() and a.value.strip() in want for a in c.args) for c in spec.tests):
         return ("its test expects a pair of numbers like the position of the mouse pointer, which says nothing about what the tool "
                 "did: expect a word of the result")
+    if refused := next((w for c in spec.tests if REFUSED.search(w := (c.expect_equals or c.expect_contains or "").strip())
+                        and not any(a.value.strip() and a.value.strip() in w for a in c.args)), None):
+        return (f"its test expects {refused[:80]!r}, what the app says when it did not do it: set up first what the tool needs (select the "
+                "thing, create one with another tool, a value that exists) and expect what the app shows when it worked")
     if spec.steps[-1].op == "read" and spec.steps[-1].source == "state" and (spec.steps[-1].role, spec.steps[-1].name) in (stateless or set()):
         return (f"the {spec.steps[-1].role} '{spec.steps[-1].name}' shows no checked state, before and after the click: read its effect where "
                 "it shows (a field, a text, or the picture's texts with source drawn)")
