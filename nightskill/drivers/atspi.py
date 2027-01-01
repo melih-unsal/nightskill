@@ -603,7 +603,7 @@ class LinuxAtspiDriver(UIDriver):
         self._last, self._last_ts = [], 0.0
         self._gnome_settings()
         cmd = self.app["launch"]
-        env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi", **own_tmp()}
+        env = {**os.environ, "GTK_MODULES": "gail:atk-bridge", "NO_AT_BRIDGE": "0", "GTK_A11Y": "atspi", **own_tmp(), **links_noted()}
         if (prepare := settings_of(self.app)) and own_home():
             # Settings the app starts with. A failure leaves its defaults, so the app still opens.
             with contextlib.suppress(subprocess.SubprocessError, OSError):
@@ -3159,6 +3159,29 @@ def _field_in_cell(box: tuple[int, int, int, int]) -> bool:
     sides = [image.crop(c) for c in ((0, 0, max(1, x - left - 12), image.height), (x - left + w + 12, 0, image.width, image.height)) if c[2] - c[0] > 4]
     own = ground(inside)
     return bool(sides) and all(sum(abs(a - b) for a, b in zip(own, ground(s), strict=True)) > 60 for s in sides)
+
+
+def links_noted() -> dict[str, str]:
+    """On a private desktop a link or a folder that an app opens is only noted, in ~/.local/share/nightskill/links.txt. A browser
+    came up over Freeplane with its own first questions, stayed in front, and no menu of the app could be reached any more."""
+    if not own_home():
+        return {}
+    home = Path.home()
+    opener, apps, mime = home / ".local/share/nightskill/open-link", home / ".local/share/applications", home / ".config/mimeapps.list"
+    try:
+        if not opener.is_file():
+            for folder in (opener.parent, apps, mime.parent):
+                folder.mkdir(parents=True, exist_ok=True)
+            opener.write_text('#!/bin/sh\necho "$1" >> "$(dirname "$0")/links.txt"\n')
+            opener.chmod(0o755)
+            kinds = ("x-scheme-handler/http", "x-scheme-handler/https", "x-scheme-handler/mailto", "text/html", "inode/directory")
+            (apps / "nightskill-link.desktop").write_text(
+                f"[Desktop Entry]\nType=Application\nName=Links\nNoDisplay=true\nExec={opener} %u\nMimeType={';'.join(kinds)};\n")
+            if not mime.exists():
+                mime.write_text("[Default Applications]\n" + "".join(f"{k}=nightskill-link.desktop\n" for k in kinds))
+    except OSError:
+        return {}
+    return {"BROWSER": str(opener)}
 
 
 def own_tmp() -> dict[str, str]:
