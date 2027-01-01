@@ -756,3 +756,61 @@ def test_a_question_with_the_title_of_the_dialog_behind_it_is_answered(app, tmp_
     finally:
         rt.snapshot = was
     assert len(pressed) == 1 and "2.0" in str(pressed[0])
+
+
+def test_what_a_tool_deleted_is_said_to_be_gone() -> None:
+    def screen(*rows: str) -> dict:
+        return {"elements": [{"role": "table row", "name": r, "window": "Notes"} for r in rows], "texts": [], "tables": []}
+    spec, call = {"name": "notes_delete_node"}, {"node": "Test item 1"}
+    said = rt.gone_note(spec, call, screen("One", "Test item 1"), screen("One"))
+    assert said == "'Test item 1' is gone (checked by nightskill)."
+    assert rt.newly_said("*notes.ctb", f"*notes.ctb\n{said}", "*notes.ctb")
+    assert not rt.gone_note(spec, call, screen("One", "Test item 1"), screen("One", "Test item 1"))
+    assert not rt.gone_note({"name": "notes_open_node"}, call, screen("One", "Test item 1"), screen("One"))
+
+
+def test_a_window_that_only_lists_what_was_found_waits_for_nothing(monkeypatch) -> None:
+    def window(button: str) -> dict:
+        return {"elements": [{"role": "table row", "name": "Example one", "window": "1 Matches"},
+                             {"role": "push button", "name": button, "window": "1 Matches"}]}
+    monkeypatch.setattr(rt, "snapshot", lambda: window("Hide (Restore with 'Shift+Ctrl+A')"))
+    assert rt.sets_at_once("1 Matches")
+    monkeypatch.setattr(rt, "snapshot", lambda: window("OK"))
+    assert not rt.sets_at_once("1 Matches")
+
+
+PASSWORD = "Toggle password visibility using Control + H. Open the password generator using Control + G"
+
+
+def test_a_password_that_is_shown_is_the_same_field(monkeypatch) -> None:
+    shown = {"elements": [{"id": "1", "role": "text", "name": "Title"}, {"id": "2", "role": "text", "name": PASSWORD, "value": "a1"}]}
+    want = {"role": "password text", "name": PASSWORD[:60]}
+    assert rt._find(shown, {**want, "name": PASSWORD})["id"] == "2"
+    assert [e["id"] for e in rt._same_role(shown, want)] == ["2"]
+    assert rt._find(shown, {"role": "password text", "name": "Title 2"}) is None
+
+
+def test_the_second_field_of_one_name_gets_the_second_text(monkeypatch) -> None:
+    both = {"elements": [{"id": i, "role": "password text", "name": "Password"} for i in ("a", "b")]}
+    monkeypatch.setattr(rt, "snapshot", lambda: both)
+    step = {"op": "type", "role": "password text", "name": "Password", "text": "{p}"}
+    assert rt._next_of_this_name([step, step], 0, {}) is None
+    assert rt._next_of_this_name([step, step], 1, {})["id"] == "b"
+    assert rt._next_of_this_name([step, {"op": "click", "role": "push button", "name": "Next"}, step], 2, {}) is None
+
+
+def test_a_page_that_the_menu_item_hid_is_shown_again(monkeypatch) -> None:
+    menu = [{"op": "click", "role": "menu", "name": "Tools"}, {"op": "click", "role": "menu item", "name": "Password Generator"}]
+    page, pressed = [], []
+    monkeypatch.setattr(rt, "snapshot", lambda: {"elements": page})
+    monkeypatch.setattr(rt, "_act", lambda action, wait=None: pressed.append(action["selector"]["name"]) or {"ok": True})
+    rt._open_again(menu, {"op": "click", "role": "check box", "name": "Numbers"}, {})
+    assert pressed == ["Tools", "Password Generator"]
+    page.append({"role": "check box", "name": "Numbers"})
+    rt._open_again(menu, {"op": "click", "role": "check box", "name": "Numbers"}, {})
+    assert len(pressed) == 2
+
+
+def test_the_field_that_took_a_value_tells_it() -> None:
+    answer = SimpleNamespace(data={"result": "ok", "explanation": "Anchor Name: empty -> One; window 'Notes' opened"})
+    assert rt.took(answer, {"name": "One"}) and not rt.took(answer, {"name": "Two"}) and not rt.took(answer, {})

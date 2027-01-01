@@ -53,6 +53,23 @@ def test_a_question_about_the_delete_is_answered_yes_and_no_other_one() -> None:
     assert not M.correct(tool("notes_close", steps), asks) and not M.correct(tool("notes_delete_node", steps), asks.replace("Delete", "Save"))
 
 
+def test_a_deleted_row_that_is_gone_is_the_proof() -> None:
+    spec = tool("notes_delete_node", [{"op": "click", "role": "table row", "name": "{node}"}], ("node",),
+                args=[{"name": "node", "value": "Bo's"}])
+    said = """AssertionError: got "ok\\n\\"Bo's\\" is gone (checked by nightskill)." """.replace('\\"', '"')
+    assert M.correct(spec, said)
+    assert spec.tests[0].expect_contains == "\"Bo's\" is gone (checked by nightskill)."
+    assert not M.correct(spec, said)
+
+
+def test_a_button_that_sets_and_unsets_acts_each_time() -> None:
+    steps = [{"op": "click", "role": "push button", "name": "Set/Unset Numbered List"}, {"op": "read", "source": "texts"}]
+    said = "not repeatable: called again right after the first call it returned 'one'."
+    spec = tool("notes_numbered_list", steps)
+    assert M.correct(spec, said) and spec.again and "a second call takes it back" in spec.description
+    assert not M.correct(tool("notes_add_line", [{**steps[0], "name": "Add Line"}, steps[1]]), said)
+
+
 def test_a_switch_that_is_on_at_the_start_is_turned_off_and_on() -> None:
     steps = [{"op": "click", "role": "menu", "name": "View"}, {"op": "click", "role": "menu item", "name": "Hide Passwords", "state": "on"},
              {"op": "read", "role": "menu item", "name": "Hide Passwords", "source": "state"}]

@@ -168,8 +168,9 @@ async def test_{{ case.test_name }}():
 {% if case.contrast and case.drawn %}
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
-        await client.call_tool("{{ case.tool }}", {{ case.contrast | py }})
-    assert rt.drew(mine, rt.picture()), "ignores its input: with other values it left the same picture"
+        other = await client.call_tool("{{ case.tool }}", {{ case.contrast | py }})
+    # The mark of a link looks the same for each address: then the field that took the value is the proof.
+    assert rt.drew(mine, rt.picture()) or rt.took(result, {{ case.args | py }}) and rt.took(other, {{ case.contrast | py }}), "ignores its input: with other values it left the same picture"
 {% elif case.contrast %}
     args, other_args = {{ case.args | py }}, {{ case.contrast | py }}
     try:

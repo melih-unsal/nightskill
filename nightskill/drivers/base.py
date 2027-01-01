@@ -594,8 +594,10 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         if same and len({e.name for e in same}) == 1:
             return same[0]
         if len(str(name)) >= CUT_NAME:
-            # Screens list long names cut short (Element.short), and a name copied from there is the same control.
-            cut = [e for e in elements if e.role == role and (e.name.startswith(str(name)) or fold(
+            # Screens list long names cut short (Element.short), and a name copied from there is the same control. A field for a
+            # password is a plain one while it shows what is in it.
+            fields = ("text", "password text")
+            cut = [e for e in elements if (e.role == role or role in fields and e.role in fields) and (e.name.startswith(str(name)) or fold(
                 f"{e.name} {e.attrs.get('detail', '')}").startswith(want))]
             if cut and len({e.name for e in cut}) == 1:
                 return cut[0]

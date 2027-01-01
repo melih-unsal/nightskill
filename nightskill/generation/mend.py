@@ -98,8 +98,29 @@ def on_or_off(spec: ToolSpec, failure: str) -> bool:
     return True
 
 
+def it_is_gone(spec: ToolSpec, failure: str) -> bool:
+    """A tool that deletes did it, as the runtime saw on the screen, and the test expected other words ("*notes.ctb")."""
+    m = re.search(r"(?:'[^'\n]+'|\"[^\"\n]+\") is gone \(checked by nightskill\)\.", (failure or "").replace("\\'", "'"))
+    if not m or len(spec.tests) != 1 or spec.tests[0].expect_contains == m[0]:
+        return False
+    case = spec.tests[0]
+    case.expect_contains, case.expect_equals, case.check, case.drawn, case.fresh = m[0], None, None, False, True
+    return True
+
+
+def acts_each_time(spec: ToolSpec, failure: str) -> bool:
+    """A button that sets a format and takes it away again, in an app that shows no mark at it: the second call undoes the first.
+    That is what the tool does, and its description says so; the test then expects each call to change something."""
+    if "not repeatable:" not in (failure or "") or spec.again or spec.params or any(st.state for st in spec.steps) or \
+            not re.search(r"toggle|switch|set.?unset|on.?off", " ".join([spec.name, spec.description, *(st.name or "" for st in spec.steps)]), re.I):
+        return False
+    spec.again = True
+    spec.description = f"{spec.description.rstrip('. ')}. Each call switches it: a second call takes it back."
+    return True
+
+
 def correct(spec: ToolSpec, failure: str) -> bool:
-    return name_the_file(spec, failure) or say_yes(spec, failure) or on_or_off(spec, failure)
+    return any(rule(spec, failure) for rule in (name_the_file, say_yes, it_is_gone, on_or_off, acts_each_time))
 
 
 def type_what_is_given(spec: ToolSpec) -> None:
