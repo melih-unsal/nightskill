@@ -59,8 +59,11 @@ test that would fail.
 
 Some failures say exactly what is missing, and are corrected without a model (`generation/mend.py`): an export that
 stopped at the window that asks for a file name gets the path as an argument, a delete answers the app's question
-about it, a switch that is on when the app starts gets an argument for on and off. The corrected tool has to pass
-its test on the app like any other.
+about it, a switch that is on when the app starts gets an argument for on and off. Many new tools press the right
+buttons and then read the wrong place for the proof. So a failed test also says where on the screen the effect shows
+(a row, a text, a field, the window's title, only the picture), and the tool reads it there. A tool that stops at a
+window with an OK presses it, and a test that names a row of an earlier session takes one that is there. The corrected
+tool has to pass its test on the app like any other.
 
 Any other test that fails goes back to codegen with its output, and the fixed tool is tested again, up to two rounds. A
 test that failed in its `setup`, because the tool it calls first failed (GIMP's open image, used by every edit),
