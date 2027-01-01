@@ -37,8 +37,6 @@ Learning costs about a cent, once, on your own Claude login.
 
 `nightskill job list` shows what it learned.
 
-**It does not help with new work.** A bug fix or a new feature has nothing to repeat. [1% to 28%](https://nightskill.web.app/docs/jobs/#jobs-that-come-back-in-a-git-project) of the commits in ten public projects were like an earlier one.
-
 ## Apps with no API
 
 nightskill explores an app through its screen and writes the tools for it. Try it on a demo, with no API key and no account:
