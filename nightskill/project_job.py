@@ -310,13 +310,13 @@ def change(work: Work) -> Change:
 # Trying a script on a copy -----------------------------------------------------------------------------------------
 
 
-def copy(ch: Change) -> Path:
-    """The project as it was before the job, in a folder of its own, with no way to a remote."""
+def copy(ch: Change, after: bool = False) -> Path:
+    """The project as it was before the job, or as it was after it, in a folder of its own, with no way to a remote."""
     d = Path(tempfile.mkdtemp(prefix="nightskill-try-")) / ch.root.name
     git(ch.root, "clone", "-q", "--no-checkout", str(ch.root), str(d))
-    for tag in _tags(ch.root, ch.base, ch.tip):
+    for tag in [] if after else _tags(ch.root, ch.base, ch.tip):
         git(d, "tag", "-d", tag, ok=True)
-    git(d, "checkout", "-q", "-B", ch.before, ch.base)
+    git(d, "checkout", "-q", "-B", ch.before, ch.tip if after else ch.base)
     git(d, "remote", "remove", "origin")
     for name in git(d, "for-each-ref", "--format=%(refname:short)", "refs/heads").split():
         if name != ch.before:
@@ -521,9 +521,9 @@ def files(d: Path, base: str, tip: str) -> dict[str, str | None]:
     return out
 
 
-def _near(d: Path, base: str, tip: str, name: str) -> set[int]:
+def _near(d: Path, base: str, tip: str, name: str, beside: int = 2) -> set[int]:
     """The numbers of the lines that were written in a file, and of those beside them."""
-    said = git(d, "diff", "-U2", "--no-color", "--no-ext-diff", "--no-renames", base, tip, "--", name)
+    said = git(d, "diff", f"-U{beside}", "--no-color", "--no-ext-diff", "--no-renames", base, tip, "--", name)
     return {n for h in re.finditer(r"(?m)^@@ -\S+ \+(\d+)(?:,(\d+))? @@", said) for n in range(int(h[1]) - 1, int(h[1]) - 1 + int(h[2] or 1))}
 
 
@@ -566,6 +566,25 @@ def differs(ch: Change, d: Path, old: dict[str, str], new: dict[str, str]) -> st
     for what, is_ in b_.items():
         if (should := [swap(x, old, new) for x in a_[what]]) != is_:
             return f"the {what} is {is_}, and the agent's way gives {should}"
+    return ""
+
+
+def misses(ch: Change, d: Path, old: dict[str, str], new: dict[str, str]) -> str:
+    """What is not there after the script ran once more, on top of the commit of the agent. That is how it is used from then on."""
+    if left := git(d, "status", "--porcelain").strip():
+        return f"not all of it was committed: {left[:300]}"
+    got = files(d, ch.tip, "HEAD")
+    for was, text in files(ch.root, ch.base, ch.tip).items():
+        name = swap(was, old, new)
+        if text is None:
+            continue
+        if name not in got:
+            return f"it did not change {name}"
+        near, lines, now = _near(ch.root, ch.base, ch.tip, was, 0), text.split("\n"), {_still(x, True) for x in (got[name] or "").split("\n")}
+        for k in sorted(near):
+            line = _still(swap(lines[k], old, new), True) if k < len(lines) else ""
+            if line.strip() and not LINE.fullmatch(line) and line not in now:
+                return f"{name} has no line {line[:300]!r}"
     return ""
 
 
@@ -644,6 +663,16 @@ def wrong(w: Written, work: Work, ch: Change) -> str:
                 return f"with {what} {said}: {why}{place}"
         finally:
             drop(d)
+    d = copy(ch, after=True)
+    try:
+        ran = _execute(w.script, d, new)
+        said = f"The next time it runs on top of this change. Tried there, with {json.dumps(new, ensure_ascii=False)},"
+        if ran.returncode:
+            return f"{said} it ended with {ran.returncode}: {_said(ran)}"
+        if why := misses(ch, d, old | forms[0], new | forms[1]):
+            return f"{said} {why}"
+    finally:
+        drop(d)
     return ""
 
 
