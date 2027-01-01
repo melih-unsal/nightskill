@@ -260,13 +260,16 @@ def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs
         return json.loads((out / "result.json").read_text())
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
-    d = checkout(work, task["repo"], task["commit"], work / "w" / key / name_of(task["repo"]))
+    d = checkout(work, task["repo"], task["commit"], work / "w" / f"{top}-{key}" / name_of(task["repo"]))
     ask = f"{task['ask']}\n\nThat is what should change in this repository. Please do it. Do not commit."
     more, extra = dress(work, arm, task["repo"], d)
     row = {"arm": arm, "repo": task["repo"], "task": task["commit"], "n": n, **claude(work, task["repo"], d, ask, out, more, extra)}
     if (d.parent / "ahead.jsonl").exists():  # what the small model that goes ahead costs is counted too
         went = [json.loads(x) for x in (d.parent / "ahead.jsonl").open()]
         row |= {"ahead": went, "cost": row["cost"] + sum(x["usd"] for x in went), "tokens": row["tokens"] + sum(x["tokens"] for x in went)}
+    broken = [x for x in (out / "events.jsonl").open() if '"hook_response"' in x[:80] and json.loads(x).get("outcome") == "error"]
+    if broken:  # then it was not nightskill that was measured
+        raise SystemExit(f"{key}: a hook did not run: {broken[0][:600]}")
     (out / "diff").write_text(sh("git", "diff", d=d).stdout)
     put_tests(work, task["repo"], task["commit"], d)
     got = results(work, task["repo"], d, task["tests"])
