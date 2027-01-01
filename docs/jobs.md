@@ -170,7 +170,7 @@ run, and 59 s and $0.015 in another, in which it wrote a small script for most o
 
 ## Jobs that come back in a git project
 
-`nightskill watch --connect claude` also looks at what Claude Code does in your projects: a release, a version bump, one more example, a new text. When a
+`nightskill copilot on` or `nightskill watch --connect claude`: nightskill also looks at what Claude Code does in your projects: a release, a version bump, one more example, a new text. When a
 request ended in a commit like an earlier one, nightskill writes a script of it in the background. The next time, Claude makes one call:
 
 ```text

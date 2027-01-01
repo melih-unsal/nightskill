@@ -242,6 +242,10 @@ already changed on the site.
 A step is only repaired before anything was sent, a password only goes into a password field, and none of these repairs needs an AI. The web app asks the same question
 and has the same switch. The picture of the page stays on your computer.
 
+## When you use Claude Code
+
+The page Copilot turns on [nightskill for Claude Code](copilot.md): it learns from your sessions in the background, and the page shows how many tokens were not sent.
+
 ## On the web and on your phone
 
 Sign in with Google and your flows are in the web app, too. A run that you start there happens on your computer, so that computer has to be on and the app

@@ -6,7 +6,10 @@ description: "Answers about nightskill, the agent that turns any desktop or web 
 
 ## What is nightskill?
 
-An open source agent that learns how to use an app by exploring it in a sandbox, then writes what it learned
+A copilot for [Claude Code](copilot.md): it works in the background, learns from your sessions and makes the next ones need fewer tokens. A job that comes back
+becomes [one call](jobs.md).
+
+It is also an open source agent that learns how to use an app by exploring it in a sandbox, then writes what it learned
 as code: a FastMCP server with tools such as `calculator_add`, Agent Skills (`SKILL.md`) that explain them, and
 the tests that proved them on the real app. Your coding agent then calls a tool instead of clicking through
 screenshots.

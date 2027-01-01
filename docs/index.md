@@ -1,7 +1,7 @@
 ---
 title: nightskill
 description: >-
-  Your AI agent works a job out once. After that, it is one call. The docs for developers and their agents, and help for
+  A copilot for Claude Code that learns from your sessions and shows what it saved. The docs for developers, and help for
   the desktop app that repeats a job you showed it once.
 hide:
   - navigation
@@ -10,10 +10,10 @@ hide:
 
 <div class="ns-hero" markdown>
 
-# Your AI agent works a job out once. After that, it is one call.
+# A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens.
 
-<p class="ns-lead">nightskill makes tested tools, MCP servers and skills of what your agent did, and of apps that have no API. The next time, no model has to
-work it out again.</p>
+<p class="ns-lead">nightskill works in the background while you use Claude Code, and shows how many tokens were not sent. A job that comes back
+becomes one call, and an app with no API becomes tools.</p>
 
 [Start in a terminal](getting-started.md){ .md-button .md-button--primary }
 [What it does](developers.md){ .md-button }
@@ -27,8 +27,9 @@ work it out again.</p>
 
 ## I work with code or agents
 
-Tested tools for Claude Code, Codex, Cursor and any MCP client, and jobs that run again without a model.
+Fewer tokens for the same work in Claude Code, jobs that run again without a model, and tested tools for any MCP client.
 
+- [The copilot for Claude Code](copilot.md)
 - [What nightskill does for developers](developers.md)
 - [Quick start in a terminal](getting-started.md)
 - [Let Claude do it once, then run it without a model](jobs.md)

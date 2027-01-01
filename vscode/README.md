@@ -12,6 +12,6 @@ Works beside Claude Code: it learns from your sessions, and the next ones need f
 
 It can be turned off at any time, which takes back exactly what it added to the settings of Claude Code.
 
-Everything stays on your computer. The extension sends nothing anywhere: it shows what the `nightskill` command answers. To learn, nightskill asks a small model through your own Claude Code login, and the page shows what that cost.
+The extension only shows what the `nightskill` command on your computer answers. To learn, nightskill gives the steps of your sessions to a small model through your own Claude Code login, and the page shows what that cost.
 
 How it works, and what was measured: https://nightskill.web.app/docs/copilot/

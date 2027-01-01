@@ -1,8 +1,8 @@
 ---
 title: For developers
 description: >-
-  Your AI agent works a job out once. After that, it is one call: nightskill makes tested tools, MCP servers and skills of what your
-  agent did, and of apps that have no API.
+  A copilot for Claude Code: nightskill learns from your sessions, makes the next ones need fewer tokens, and shows what it saved. It also
+  makes tools of jobs that come back, and of apps that have no API.
 hide:
   - navigation
   - toc
@@ -10,13 +10,13 @@ hide:
 
 <div class="ns-hero" markdown>
 
-# Your AI agent works a job out once. After that, it is one call.
+# A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens.
 
-<p class="ns-lead">nightskill watches what Claude Code does. A job that comes back, on a website or in your git project, becomes <b>plain code</b> that is <b>tested</b>
-before it is kept. And an app with no API becomes an <b>MCP server</b> and <b>Agent Skills</b>, learned from its screen, for Claude Code, Codex, Cursor, Gemini CLI,
+<p class="ns-lead">nightskill works in the background while you use Claude Code. It <b>puts away</b> what you never use, <b>remembers</b> what your sessions found out about a
+project, and makes <b>one call</b> of a job that comes back. A page shows how many tokens were not sent. And an app with no API becomes an <b>MCP server</b> and <b>Agent Skills</b>, learned from its screen, for Claude Code, Codex, Cursor, Gemini CLI,
 Copilot CLI, OpenClaw or any MCP client.</p>
 
-[Get started :material-rocket-launch:](getting-started.md){ .md-button .md-button--primary }
+[How it works :material-rocket-launch:](copilot.md){ .md-button .md-button--primary }
 [See real runs](examples.md){ .md-button }
 [GitHub :fontawesome-brands-github:](https://github.com/melih-unsal/nightskill){ .md-button }
 
@@ -25,7 +25,7 @@ Copilot CLI, OpenClaw or any MCP client.</p>
 <div class="ns-install" markdown>
 
 ```bash
-uv tool install "nightskill[lite]" && nightskill watch --connect claude
+uv tool install "nightskill[lite]" && nightskill copilot on
 ```
 
 </div>

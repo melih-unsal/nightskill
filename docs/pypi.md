@@ -1,20 +1,20 @@
 # nightskill
 
-**Your AI agent works a job out once. After that, it is one call.**
+**A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens.**
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/melih-unsal/nightskill/main/docs/videos/learn-then-use.gif" alt="Two real runs, sped up and cut: nightskill learns Sweet Home 3D from its window, then Claude Code furnishes an empty flat with the tools" width="100%">
 </p>
 
-nightskill makes tested tools, MCP servers and skills of what your agent did, and of apps that have no API.
+nightskill works in the background while you use Claude Code, and shows how many tokens were not sent.
 
 ```bash
 uv tool install "nightskill[lite]"
-nightskill watch --connect claude
+nightskill copilot on
 ```
 
-Then use Claude Code as always. A job that comes back, on a website or in your git project, becomes plain code that is tested before it is kept, and the next
-time Claude makes one call. [How that works](https://nightskill.web.app/docs/jobs/).
+Then use Claude Code as always. nightskill puts away the tools that none of your sessions used, remembers what they found out about a project, and makes
+[one call](https://nightskill.web.app/docs/jobs/) of a job that comes back. `nightskill copilot open` shows it. [How that works](https://nightskill.web.app/docs/copilot/).
 
 For an app with no API, point nightskill at a web app or a Linux desktop app. Agents explore it through its screen, write an **MCP server** and
 **Agent Skills** for it, and test every tool on the real app. The tools work in Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw and any MCP client.
