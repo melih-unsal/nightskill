@@ -639,6 +639,7 @@ def wrong(w: Written, work: Work, ch: Change) -> str:
             bad.append(f"the value of {i.name} is not in the request: {i.value!r}. Only what the request names is an input")
         elif i.value == i.other or not i.other:
             bad.append(f"the other value of {i.name} has to differ from this time's")
+        bad += [f"{i.name} cannot be {v!r}: an input may not start with a dash or hold .." for v in (i.value, i.other) if risky(v)]
         if len(i.value) > 3 and i.value in w.script:
             bad.append(f"the script has this time's value of {i.name} written in it: {i.value!r}. Build it from the input, also in comments and messages")
     for c in w.computed:
@@ -718,6 +719,11 @@ async def learn(work: Work, reader: Any, tell: Callable[[str], None]) -> Project
 # Running it --------------------------------------------------------------------------------------------------------
 
 
+def risky(v: str) -> bool:
+    """A value that a command would take for an option, or a way out of the folder. A line of a list ("- Fixed it") is neither."""
+    return bool(re.match(r"-(?! )", v)) or ".." in re.split(r"[\\/]", v)
+
+
 def values_of(job: ProjectJob, given: dict[str, Any]) -> dict[str, str]:
     if missing := [n for n in job.inputs if not str(given.get(n, "")).strip()]:
         raise ProjectJobError(f"it needs {', '.join(f'{n} ({job.inputs[n]["description"]})' for n in missing)}")
@@ -725,7 +731,7 @@ def values_of(job: ProjectJob, given: dict[str, Any]) -> dict[str, str]:
         raise ProjectJobError(f"it has no input {unknown[0]}: {', '.join(job.inputs)}")
     values = {n: str(given[n]) for n in job.inputs}
     for n, v in values.items():
-        if v.startswith("-") or ".." in re.split(r"[\\/]", v):
+        if risky(v):
             raise ProjectJobError(f"{n} cannot be {v!r}")
     return values
 
