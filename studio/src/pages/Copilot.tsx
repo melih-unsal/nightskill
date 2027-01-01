@@ -34,17 +34,17 @@ export function CopilotOnWeb() {
     <section><h2>{t('copilot.start')}</h2><p>{t('copilot.start.app')}</p><p>{t('copilot.start.line')}</p><pre>{'uvx nightskill copilot check\nuv tool install nightskill\nnightskill copilot on'}</pre></section></main>;
 }
 
-/** What nightskill does beside Claude Code: what was not sent, what it found out, and what it put away. */
+/** What nightskill does beside your agents: what was not sent, what it found out, and what it put away. */
 export function Copilot() {
   const t = useText(), { bridge, tell } = useStore(), [s, set] = useState<Saved | null>(null), [busy, setBusy] = useState(false);
   useEffect(() => { let gone = false; const look = () => bridge.ask<Saved>('copilot').then(x => { if (!gone) set(x); }, () => {}); void look(); const each = setInterval(look, 20_000); return () => { gone = true; clearInterval(each); }; }, [bridge]);
   const ask = async (more: Record<string, unknown>) => { setBusy(true); try { set(await bridge.ask<Saved>('copilot', more)); } catch (e) { tell(e instanceof Error ? e.message : ''); } finally { setBusy(false); } };
   if (!s) return <main className="narrow"><p className="quiet">{t('loading')}</p></main>;
-  const n = (x: number) => short(x, t.lang), away = [...s.away.tools, ...s.away.skills], since = s.sessions.filter(x => x.not_sent), used = since.reduce((a, x) => a + x.tokens, 0), days = perDay(s.sessions), top = Math.max(1, ...days.map(d => d.sent + d.less));
+  const n = (x: number) => short(x, t.lang), agents = s.agents || [], away = [...s.away.tools, ...s.away.skills], since = s.sessions.filter(x => x.not_sent), used = since.reduce((a, x) => a + x.tokens, 0), days = perDay(s.sessions), top = Math.max(1, ...days.map(d => d.sent + d.less));
   const tiles: [string, string][] = [[t('copilot.used'), n(s.tokens)], [t('copilot.cost'), usd(s.usd, t.lang)], ...(away.length && s.after && s.before ? [[t('copilot.each'), t('copilot.was', { now: n(s.after), before: n(s.before) })], [t('copilot.least'), usd(s.usd_not_sent, t.lang)]] as [string, string][] : []), ...(s.on ? [[t('copilot.learning'), usd(s.learning_usd, t.lang)]] as [string, string][] : [])];
   return (
     <main className="copilot"><div className="with"><div><h1>{t('copilot.title')}</h1><p>{t('copilot.sub')}</p></div><Gauge size={40} aria-hidden /></div>
-      {!s.there ? <p className="note">{t('copilot.missing')}</p> : <Switch id="copilot" on={s.on} set={on => { if (!busy) void ask({ what: on ? 'on' : 'off' }); }} label={t('copilot.on')} hint={t('copilot.on.sub')} />}
+      {!s.there ? <p className="note">{t('copilot.missing')}</p> : <Switch id="copilot" on={s.on} set={on => { if (!busy) void ask({ what: on ? 'on' : 'off' }); }} label={t('copilot.on')} hint={t('copilot.on.sub', { names: agents.map(a => a.name).join(', ') }) + (s.on && agents.some(a => a.id === 'codex' && a.on && !a.heard) ? ` ${t('copilot.codex')}` : '')} />}
       {s.on && s.ahead && <Switch id="ahead" on={s.ahead.on} set={on => { if (!busy) void ask({ what: on ? 'ahead' : 'no-ahead' }); }} label={t('copilot.ahead')} hint={t('copilot.ahead.sub') + (s.ahead.times ? ` ${t('copilot.ahead.so', { n: s.ahead.times, usd: usd(s.ahead.usd, t.lang), s: Math.round(s.ahead.seconds) })}` : '') + (s.right?.of ? ` ${t('copilot.right', { n: s.right.times, of: s.right.of })}` : '')} />}
       {s.on && <section className="big">{s.not_sent ? <><b>{n(s.not_sent)}</b><p>{t('copilot.saved', { part: Math.round(100 * s.not_sent / (used + s.not_sent)), n: since.length })}</p></> : <><b>{t(s.waiting ? 'copilot.learns' : 'copilot.ready')}</b><p>{t(s.waiting ? 'copilot.learns.sub' : 'copilot.ready.sub', { n: s.waiting })}</p></>}</section>}
       {!s.not_sent && <Proof />}
@@ -55,7 +55,7 @@ export function Copilot() {
       {s.projects.some(p => p.notes.length || p.remembers) && <section><h2>{t('copilot.notes')}</h2><p>{t('copilot.notes.sub')}</p>{s.projects.filter(p => p.notes.length || p.remembers).map(p => <div className="notes" key={p.path}><h3>{p.name}</h3>{!!p.remembers && <p>{t('copilot.remembers', { n: p.remembers.toLocaleString(t.lang) })}</p>}{p.notes.map(x => <div key={x}><span>{x}</span><Button look="quiet" disabled={busy} onClick={() => ask({ what: 'forget', project: p.path, note: x })}>{t('copilot.wrong')}</Button></div>)}</div>)}</section>}
       {away.length > 0 && <details className="more"><summary>{t('copilot.away', { n: away.length })}</summary><p>{t('copilot.away.sub')}</p><p className="names">{away.map(x => <code key={x}>{x}</code>)}</p></details>}
       {s.cache && <p className="note">{t(s.cache.holds === '5m' ? 'copilot.cache.5m' : 'copilot.cache.1h', { part: Math.round(100 * s.cache.less), n: s.cache.sessions })}</p>}
-      {s.sessions.length > 0 && <section><h2>{t('copilot.sessions')}</h2><div className="sessions">{s.sessions.slice(0, 12).map(x => <div key={x.id}><b>{x.asked}</b><span>{n(x.tokens)}</span><small>{t('copilot.steps', { project: x.project, n: x.requests, when: when(new Date(x.at * 1000).toISOString(), t.lang) })}</small></div>)}</div></section>}
+      {s.sessions.length > 0 && <section><h2>{t('copilot.sessions')}</h2><div className="sessions">{s.sessions.slice(0, 12).map(x => <div key={x.id}><b>{x.asked}</b><span>{n(x.tokens)}</span><small>{t('copilot.steps', { project: agents.length > 1 ? `${agents.find(a => a.id === x.agent)?.name || x.agent}, ${x.project}` : x.project, n: x.requests, when: when(new Date(x.at * 1000).toISOString(), t.lang) })}</small></div>)}</div></section>}
     </main>
   );
 }
