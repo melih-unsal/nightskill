@@ -1347,7 +1347,8 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                          and st.role not in ("radio menu item", "check menu item", "check box", "radio button"))
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
-                shown = [t for t in failing if correct(t, reasons.get(t.name, ""), way) or PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
+                openers = [t for t in testable if status.get(t.name) == "verified" and "_open_" in t.name]
+                shown = [t for t in failing if correct(t, reasons.get(t.name, ""), way, openers) or PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
                          or re.search("got '|not new:", reasons.get(t.name, "")) and read_own_number(t, reasons[t.name])
                          or words_of_both(t, reasons.get(t.name, "")) or leave_open(t, reasons.get(t.name, ""))]
                 # A tool that could not start because of a setup tool runs again with it, unchanged.

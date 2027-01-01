@@ -433,3 +433,34 @@ def test_a_path_that_is_typed_is_confirmed_with_return() -> None:
            "'Directory:' (/tmp/samples): the app did not finish")
     assert M.correct(t, why) and [(s.op, s.keys) for s in t.steps][2] == ("key", "Return")
     assert not M.confirm_the_path(t, why)
+
+
+def test_a_panel_is_shown_by_the_menu_entry_that_brought_it_up() -> None:
+    from nightskill.generation.mend import way_from
+
+    def go(a: str, b: str, role: str, name: str) -> dict:
+        return {"from_hash": a, "to_hash": b, "action": {"kind": "click", "selector": {"role": role, "name": name}}, "dangerous": False}
+    states = [{"hash": "main", "window": "Calc", "elements": ["e1 menu 'View'"]},
+              {"hash": "menu", "window": "Calc", "elements": ["e1 menu 'View'", "e2 menu item 'Keypad' [checked]", "e3 menu item 'Font...'"]},
+              {"hash": "keys", "window": "Calc", "elements": ["e1 menu 'View'", "e2 push button 'sin'"]},
+              {"hash": "font", "window": "Font", "elements": ["e1 push button 'Bold'"]}]
+    way = way_from(states, [go("main", "menu", "menu", "View"), go("menu", "keys", "menu item", "Keypad"), go("menu", "font", "menu item", "Font...")])
+    assert [(s.role, s.name) for s in way("push button", "sin")] == [("menu", "View"), ("menu item", "Keypad")]
+    assert way("push button", "sin")[1].state == "on"  # choosing it again would hide the panel
+    assert way("push button", "Bold") == []  # a window of its own, no view
+    t = tool("calc_sin", [dict(op="type", role="text", name="Input", text="30"), dict(op="click", role="push button", name="sin")])
+    assert M.correct(t, "click failed: element not found in the current screen: push button 'sin'. If the app changed", way)
+    assert [s.name for s in t.steps] == ["View", "Keypad", "Input", "sin"]
+
+
+def test_a_test_opens_a_sample_first_when_its_control_is_not_there() -> None:
+    from nightskill import samples
+
+    folder = str(samples.samples_dir())
+    opener = tool("tags_open_file", [dict(op="type", role="text", name="File name:", text="{path}")], ("path",),
+                  args=[S.ArgValue(name="path", value=f"{folder}/photo.png")])
+    t = tool("tags_set_title", [dict(op="click", role="table cell", name="sound.wav"), dict(op="read", source="window")])
+    why = "click failed: element not found in the current screen: table cell 'sound.wav'. If the app changed"
+    assert not M.correct(t, why) and M.correct(t, why, None, [opener])
+    assert [(c.tool, c.args[0].value) for c in t.tests[0].setup] == [("tags_open_file", f"{folder}/sound.wav")]
+    assert not M.open_something_first(t, why, [opener])  # once

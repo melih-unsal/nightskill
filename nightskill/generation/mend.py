@@ -6,11 +6,11 @@ from __future__ import annotations
 import json
 import re
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from nightskill import samples
-from nightskill.generation.specs import ArgValue, Param, Step, ToolSpec
+from nightskill.generation.specs import ArgValue, Param, SetupCall, Step, ToolSpec
 
 WAITS = re.compile(r"the window (?:'([^']+)'|\"([^\"]+)\") is still open(?:, with the buttons ((?:'[^']+'(?:, )?)+))?"
                    r"(?:,? (?:and|with) the fields ((?:'[^']+'(?: \([^)]*\))?(?:, )?)+))?")
@@ -366,12 +366,15 @@ def press_on(spec: ToolSpec, failure: str) -> bool:
 
 MISSING = re.compile(r"click failed: element not found in the current screen: ([a-z ]+) '([^']+)'")
 SWITCHES = ("toggle button", "radio button", "page tab", "check menu item", "radio menu item")
+ROWS = ("table cell", "table row", "list item", "tree item")
+ENTRIES = ("menu item", "check menu item", "radio menu item")
 Way = Callable[[str, str], list[Step]]
 
 
 def way_from(states: list[dict[str, Any]], edges: list[dict[str, Any]]) -> Way:
     """Finds the switch the explorer used before it saw a control: the button of a view, a tab, an entry of the View menu."""
     lines = {s["hash"]: {line.partition(" ")[2] for line in s.get("elements") or []} for s in states}
+    window = {s["hash"]: s.get("window") or "" for s in states}
     out: dict[str, list[dict[str, Any]]] = {}
     for e in edges:
         if e["to_hash"] not in ("?", e["from_hash"]) and not e.get("dangerous"):
@@ -393,13 +396,27 @@ def way_from(states: list[dict[str, Any]], edges: list[dict[str, Any]]) -> Way:
             if here in with_it:
                 last = max((n for n, c in enumerate(path) if c[0] in SWITCHES and c[1]), default=-1)
                 if last < 0:
-                    return []
+                    return shown_by(with_it)
                 steps = path[last - 1:last + 1] if last and path[last - 1][0] == "menu" else path[last:last + 1]
                 return [Step(op="click", role=c[0], name=c[1]) for c in steps]
             for e in out.get(here, []):
                 if e["to_hash"] not in seen:
                     seen.add(e["to_hash"])
                     queue.append((e["to_hash"], [*path, click(e)]))
+        return shown_by(with_it)
+
+    def shown_by(with_it: set[str]) -> list[Step]:
+        """The menu entry that brought the control up in the window it was chosen in (View > Keypad), when no switch is on the
+        recorded way there."""
+        for e in edges:
+            last = click(e)
+            if e["to_hash"] not in with_it or e["from_hash"] in with_it or last[0] not in ENTRIES or not last[1] or e.get("dangerous") \
+                    or not window.get(e["to_hash"]) or window.get(e["from_hash"]) != window.get(e["to_hash"]):
+                continue
+            menu = next((c for o in edges if o["to_hash"] == e["from_hash"] and (c := click(o))[0] == "menu" and c[1]), None)
+            if menu:  # an entry the app ticks hides the panel when it is chosen again
+                ticked = any(ln.startswith(f"{last[0]} '{last[1]}'") and "checked" in ln for ls in lines.values() for ln in ls)
+                return [Step(op="click", role=menu[0], name=menu[1]), Step(op="click", role=last[0], name=last[1], state="on" if ticked else None)]
         return []
     return way
 
@@ -408,13 +425,33 @@ def go_to_its_view(spec: ToolSpec, failure: str, way: Way) -> bool:
     """A tool that begins in the wrong view of the app ("Insert Resource" is a button of the resources only) goes to the view first."""
     m = MISSING.search(failure or "")
     at = next((n for n, st in enumerate(spec.steps) if m and (st.role, st.name) == (m[1], m[2])), None)
-    if at is None or any(st.op != "click" or st.role != "menu" for st in spec.steps[:at]):
+    if at is None or any(st.op not in ("type", "key") and (st.op != "click" or st.role != "menu") for st in spec.steps[:at]):
         return False
     first = way(m[1], m[2])
     if not first or any((st.role, st.name) == (first[-1].role, first[-1].name) for st in spec.steps):
         return False
     spec.steps = [*first, *spec.steps]
     return True
+
+
+def open_something_first(spec: ToolSpec, failure: str, openers: Iterable[ToolSpec]) -> bool:
+    """A tool that works on what is open (the title of a song) did not find it in an app that starts empty: its test opens a sample file
+    or folder first, with a tool that passed its own test."""
+    m = MISSING.search(failure or "")
+    if not m or not any((st.role, st.name) == (m[1], m[2]) for st in spec.steps) or not spec.tests or any(c.setup for c in spec.tests):
+        return False
+    folder = str(samples.samples_dir())
+    for t in openers:
+        args = t.tests[0].args if t.tests else []
+        if t.name == spec.name or "_open_" not in t.name or len(args) != 1 or not args[0].value.startswith(folder) or t.tests[0].setup:
+            continue
+        value = args[0].value
+        if value != folder and m[2] in (samples.PHOTO, samples.NOTES, samples.SOUND):  # the row of one of the sample files
+            value = f"{folder}/{m[2]}"
+        for case in spec.tests:
+            case.setup = [SetupCall(tool=t.name, args=[ArgValue(name=args[0].name, value=value)])]
+        return True
+    return False
 
 
 def close_by_its_name(spec: ToolSpec, failure: str) -> bool:
@@ -433,10 +470,13 @@ def close_by_its_name(spec: ToolSpec, failure: str) -> bool:
     return True
 
 
-def correct(spec: ToolSpec, failure: str, way: Way | None = None) -> bool:
+def correct(spec: ToolSpec, failure: str, way: Way | None = None, openers: Iterable[ToolSpec] = ()) -> bool:
+    m = MISSING.search(failure or "")
+    if m and m[1] in ROWS and open_something_first(spec, failure, openers):  # a row comes with a file, another control with a view
+        return True
     if way is not None and go_to_its_view(spec, failure, way):
         return True
-    return any(rule(spec, failure) for rule in (
+    return open_something_first(spec, failure, openers) or any(rule(spec, failure) for rule in (
         close_by_its_name, confirm_the_path, name_the_file, give_the_full_path, say_yes, it_is_gone, prove_it_is_gone, on_or_off, it_has_no_mark, read_where_it_shows, open_it_again,
         read_the_entry_not_its_menu, acts_each_time, read_the_mark, read_the_screen, press_the_button_there, a_row_that_is_there, close_after_adding,
         press_on))
