@@ -44,6 +44,9 @@ snapshot, which costs nothing. When a screen has fewer than two named, actionabl
 a game, a custom drawn toolbar), the explorer switches to vision for that screen: a screenshot goes to
 the vision model, which returns the controls and their boxes. The agent can also call `look_at_screen`
 itself when it suspects the tree is missing something, or `vision_click` to find one control by description and click it.
+An app that does not use the accessibility interface at all cannot be learned: one made with an old X
+toolkit, such as xfig, or one that draws its whole window itself. `nightskill learn` opens the app first
+and says so within about a minute, before it reads the web or plans anything.
 Screenshots are taken in the same coordinate space as the accessibility API (points on a Retina Mac),
 so what the vision model finds can be clicked directly. Every vision call shows up in the Cost page.
 
