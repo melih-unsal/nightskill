@@ -55,6 +55,7 @@ OPTIONAL = {
 }
 SAME = {"Task": "Agent"}  # the name of a tool in some sessions, and the one that a setting knows
 ENOUGH = 10  # sessions before anything is put away
+TRIED = 8  # requests of a project before the small model can lose its say there
 WRITES = re.compile(r"\bsed\s+(?:-\w+\s+)*-\w*i|\bperl\s+-\w*i|\.write(?:_text|_bytes|lines)?\(|\bopen\([^)]*['\"][wa]b?['\"]|\bgit apply\b|\bpatch\s+-p|\btee\b|>{1,2}\s*[\w./-]+\.\w+")
 
 
@@ -566,6 +567,22 @@ def written(command: str, cwd: str) -> set[str]:
     return found
 
 
+def outcomes(rows: list[dict[str, Any]], sessions: list[Session]) -> dict[str, list[bool]]:
+    """For each project, the latest last: was one of the files that were named with their code then changed? Only sessions that changed code count."""
+    of = {x.file.stem: (copilot_hook.root_of(x.cwd), set(files)) for x, (_, files) in zip(sessions, asked_and_changed(sessions)) if x.cwd}
+    out: dict[str, list[bool]] = {}
+    for row in rows:
+        root, files = of.get(str(row.get("session")), ("", set()))
+        if row.get("named") and (files := {f for f in files if f.endswith(copilot_find.CODE) and not copilot_find.TEST.search(f)}):
+            out.setdefault(root, []).append(bool(files & set(row["named"])))
+    return out
+
+
+def unsure(got: list[bool]) -> bool:
+    """Whether the small model was wrong so often in this project that its code stays away for now. It goes on naming places, so it can win this back."""
+    return len(got) >= TRIED and sum(got[-20:]) < len(got[-20:]) / 2
+
+
 async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
     s, sessions = state(), await asyncio.to_thread(past)
     came_back = any(s["away"].values()) and not any("to" not in x for x in s.get("spans", []))  # what is sent now has to be counted again
@@ -576,6 +593,7 @@ async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
                 _save(state() | ({"looked": time.time()} if len(sessions) >= ENOUGH else {}))
         except CopilotError as exc:
             tell(str(exc))
+    _save(state() | {"quiet": sorted(k for k, got in outcomes(went(), sessions).items() if unsure(got))})
     groups: dict[str, list[Session]] = {}
     for x in sessions:
         if x.cwd and Path(x.cwd).is_dir() and (Path(copilot_hook.root_of(x.cwd)) / ".git").exists():
@@ -704,9 +722,14 @@ def forget(project: str, note: str) -> bool:
 
 
 def status(days: float = DAYS) -> dict[str, Any]:
-    got = saved(state(), past(days), went(days))
+    sessions, first = past(days), went(days)
+    got, right = saved(state(), sessions, first), outcomes(first, sessions)
+    every = [x for xs in right.values() for x in xs]
+    got["right"] = {"of": len(every), "times": sum(every)}
     for p in got["projects"]:  # how many earlier changes help to find the place of a new one
         p["remembers"] = len(copilot_find.earlier(p["path"], str(folder()), p["path"]))
+        tried = right.get(p["path"], [])
+        p["right"] = {"of": len(tried), "times": sum(tried), "quiet": unsure(tried)}
     return got
 
 
