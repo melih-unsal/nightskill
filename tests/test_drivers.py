@@ -94,6 +94,21 @@ def test_action_key_is_stable_and_described():
     assert Action(kind="key", keys="ctrl+s").describe() == "press ctrl+s"
 
 
+def test_an_old_java_app_is_started_again_with_what_a_new_java_needs(monkeypatch, tmp_path):
+    from nightskill.drivers.atspi import OLD_JAVA, LinuxAtspiDriver
+
+    d, started = LinuxAtspiDriver(), tmp_path / "options"
+    command = (f"echo \"$JAVA_TOOL_OPTIONS\" >> {started}; case \"$JAVA_TOOL_OPTIONS\" in *manager=allow*) echo no display >&2; exit 3;; esac; "
+               "echo 'at java.lang.System.setSecurityManager(System.java:431)' >&2; exit 1")
+    monkeypatch.setattr(d, "_find_app", lambda: None)
+    monkeypatch.setattr(d, "_frames", lambda: [])
+    d.app = {"name": "mindmap", "launch": command, "startup_timeout": 10}
+    with pytest.raises(RuntimeError, match="code 3.*no display"):  # once more, not for ever
+        d._launch_sync()
+    runs = started.read_text().splitlines()
+    assert [OLD_JAVA in r for r in runs] == [False, True]
+
+
 def test_snapshot_usefulness_drives_vision_fallback():
     assert calc("0").useful
     canvas = Snapshot(app="x", driver="atspi", elements=[Element(id="e0", role="canvas", actions=["click"])])
