@@ -670,7 +670,7 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
             raise ToolError(f"{action.get('kind')} failed: {told}")
         if time.monotonic() > look:
             look = deadline + 1  # once
-            if _close_news() or _in_another_tab(action["selector"]):
+            if _close_news() or _leave_page() or _in_another_tab(action["selector"]):
                 deadline = time.monotonic() + patience
                 continue
         time.sleep(0.5)
@@ -692,6 +692,30 @@ def _only_field(sel: dict[str, Any]) -> str | None:
     _first_field.clear()
     _first_field.update(sel)
     return fields[0].get("id")
+
+
+_BACK = re.compile(r"_?(cancel|close|back|go back|done)\b", re.I)
+_page_left = ""  # the button that closes the page the last call opened inside the app's window
+
+
+def _page_buttons(snap: dict[str, Any] | None) -> list[str]:
+    window = (snap or {}).get("window_title")
+    return [e["name"] for e in (snap or {}).get("elements") or [] if e.get("role") == "push button" and e.get("name") and _BACK.match(e["name"])
+            and e.get("window", window) == window and "insensitive" not in (e.get("states") or [])]
+
+
+def _leave_page() -> bool:
+    """Goes back from the page the last call left open, when this call begins with a control that is not on it. KeePassXC shows an
+    entry in place of the list, so a second look at an entry found no list. Not when something was typed there: that stays."""
+    global _page_left, _warning
+    back, _page_left = _page_left, ""
+    if not back or _acted or _page_buttons(snapshot()) != [back]:
+        return False
+    with _client() as c:
+        if not c.post("/act", json={"kind": "click", "selector": {"role": "push button", "name": back}}).json().get("ok"):
+            return False
+    _warning = f"{_warning} The page the last call had left open was closed with {back!r}.".strip()
+    return True
 
 
 _IN_TABS = ("check box", "radio button", "push button", "toggle button", "combo box", "spin button", "slider", "text", "password text")
@@ -726,7 +750,7 @@ def _others_there(sel: dict[str, Any], most: int = 20) -> str:
     """The rows that are there in place of one that is not: whoever calls the tool then takes the right name the next time.
     The tool was learned with one document open and knows only that one's names."""
     button = sel.get("role") == "push button"
-    if not button and sel.get("role") not in ("tree item", "list item", "table row") or not sel.get("name"):
+    if not button and sel.get("role") not in ("tree item", "list item", "table row", "table cell") or not sel.get("name"):
         return ""
     try:
         snap = snapshot()
@@ -3925,7 +3949,7 @@ def read_direct(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any
 
 
 def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any]) -> str:
-    global _acted, _entered, _explanation, _warning, _sure, _answer, _unseen, _question
+    global _acted, _entered, _explanation, _warning, _sure, _answer, _unseen, _question, _page_left
     started, _acted, _entered, _sure = time.monotonic(), False, False, hints(spec)[1]
     _first_field.clear()
     _answer = _sure and bool(spec.get("untested")) and not reaches_others(spec["untested"])
@@ -4003,6 +4027,9 @@ def _run_tool(app: dict[str, Any], spec: dict[str, Any], params: dict[str, Any])
             out = f"{out}\n{note}"
         if _trace is not None:
             _trace["said"][1] = list((_look() or {}).get("texts") or [])
+        if app.get("kind") != "web" and not any(st.get("op") in ("type", "select") for st in spec["steps"]):
+            new = _page_buttons(_seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look())
+            _page_left = new[0] if len(new) == 1 and new[0] not in _page_buttons(first) else ""
         if tell:
             # The look for a window left open was a moment ago, and nothing was done since: the same screen.
             now = _seen[1] if _seen and time.monotonic() - _seen[0] < 0.5 else _look()
