@@ -727,7 +727,7 @@ def bench_dress(data: Path, d: Path, model: str) -> tuple[list[str], dict[str, s
     write(str(state), {"settings": str(s), "words": OPTIONAL, "away": got["away"] if "trim" in parts else {}, "projects": {str(d.resolve()): {"told": told(got["notes"] if "notes" in parts else [])}},
                        "find": "find" in parts, "ahead": scout() if "ahead" in parts else None})
     out = settings(got["away"] if "trim" in parts else {})
-    command = " ".join([sys.executable, "-I", "-S", str(Path(copilot_hook.__file__).resolve()), str(state)])
+    command = " ".join(["/usr/bin/python3", "-I", "-S", str(Path(copilot_hook.__file__).resolve()), str(state)])  # a run sees its own /tmp, where the Python of this program may be
     out["hooks"] = {e: [{"hooks": [{"type": "command", "command": command, "timeout": seconds}]}] for e, seconds in WAITS.items()}
     if "cache" in parts and got.get("cache"):
         out["promptCacheTtl"] = got["cache"]

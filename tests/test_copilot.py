@@ -334,8 +334,8 @@ def test_what_the_small_model_says_is_shown_with_the_code_of_the_project_only(pr
     from nightskill import copilot_find as F
 
     (project.parent / "other.py").write_text("private = 1\n")
-    said = F.brief("WHY: the rate\nREAD:\nsrc/price.py:8-11 the rate\n../other.py:1-1 outside\nsrc/none.py:1-2 no such file", str(project))
-    assert "9\t    def discount_rate(self):" in said and "private = 1" not in said
+    said = F.brief("The cause is the rate\n1. src/price.py:8-11 change this\n../other.py:1-1 outside\nsrc/none.py:1-2 no such file", str(project))
+    assert "9\t    def discount_rate(self):" in said and not any(x in said for x in ("private = 1", "cause", "change this"))
     assert F.brief("I do not know", str(project)) == ""
 
 
@@ -349,7 +349,7 @@ def asks(state: Path, project: Path, prompt: str, session: str = "s1", **more: s
 @pytest.mark.skipif(sys.platform == "win32", reason="the stand-in for claude is a script")
 def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_path):
     claude, settings = tmp_path / "claude", tmp_path / "settings.json"
-    answer = {"result": "WHY: no lower end\nREAD:\nsrc/price.py:8-11 the rate", "total_cost_usd": 0.002, "modelUsage": {"h": {"inputTokens": 5, "outputTokens": 7}}}
+    answer = {"result": "src/price.py:8-11 the rate", "total_cost_usd": 0.002, "modelUsage": {"h": {"inputTokens": 5, "outputTokens": 7}}}
     claude.write_text(f"#!{sys.executable}\nimport json, sys\njson.dump([sys.argv[1:], sys.stdin.read()], open({str(tmp_path / 'asked.json')!r}, 'w'))\nprint({json.dumps(answer)!r})\n")
     claude.chmod(0o755)
     settings.write_text('{"model": "haiku"}')
@@ -362,7 +362,7 @@ def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_
     settings.write_text('{"model": "opus"}')
     said = asks(state, project, ask, "s2")
     args, text = json.loads((tmp_path / "asked.json").read_text())
-    assert "WHY: no lower end" in said and "def discount_rate" in said and text.startswith("Go ahead.\n\n" + ask)
+    assert said.startswith("Places in the code") and "def discount_rate" in said and text.startswith("Go ahead.\n\n" + ask)
     assert args[args.index("--tools") + 1] == "Read,Grep,Glob" and "disableAllHooks" in args[-1] and "haiku" in args
     row = json.loads((tmp_path / "state/ahead.jsonl").read_text())
     assert row["usd"] == 0.002 and row["tokens"] == 12
