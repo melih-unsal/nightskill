@@ -342,7 +342,8 @@ def put_in(s: dict[str, Any], away: dict[str, list[str]], hooks: bool = True) ->
     if skills:
         s.setdefault("skillOverrides", {}).update({k: "name-only" for k in skills})
     if hooks:
-        command = " ".join(f'"{x}"' if re.search(r"[^\w./:\\-]", x) else x for x in hook())
+        # Claude Code runs it with bash, on Windows too, where \ in a path would be lost
+        command = " ".join(f'"{x}"' if re.search(r"[^\w./:-]", x) else x for x in (y.replace("\\", "/") if os.name == "nt" else y for y in hook()))
         for event in ("SessionStart", "UserPromptSubmit"):
             s.setdefault("hooks", {}).setdefault(event, []).append({"hooks": [{"type": "command", "command": command, "timeout": 10}]})
     return s, {"tools": tools, "skills": skills}
@@ -352,9 +353,11 @@ def first_request(extra: dict[str, Any], model: str = "haiku") -> int:
     """The tokens of the shortest request there is: what Claude Code sends with every step on this computer."""
     from nightskill.watch import claude_command
 
-    cmd = [claude_command() or "claude", "-p", "Say hi", "--model", model, "--output-format", "json", "--no-session-persistence", "--max-turns", "1", "--settings", json.dumps(extra | {"disableAllHooks": True})]
+    cmd = [claude_command() or "claude", "-p", "Say hi", "--model", model, "--output-format", "json", "--no-session-persistence", "--max-turns", "1", "--settings"]
     try:
-        ran = subprocess.run(cmd, cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+        with tempfile.TemporaryDirectory() as d:
+            (f := Path(d) / "settings.json").write_text(json.dumps(extra | {"disableAllHooks": True}))
+            ran = subprocess.run([*cmd, str(f)], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         said = json.loads(ran.stdout)
         said = said[-1] if isinstance(said, list) else said
         u = said["usage"]

@@ -145,3 +145,17 @@ jobs:
           "$BIN/python" -m pip install --quiet dist/*.whl
           "$BIN/nightskill" --version
           "$BIN/nightskill" --help > /dev/null
+
+      # As Claude Code runs it: with bash, on Windows too.
+      - name: The hook of the copilot
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          if [ -d v/Scripts ]; then BIN=v/Scripts; else BIN=v/bin; fi
+          export CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude" PYTHONIOENCODING=utf-8
+          "$BIN/nightskill" copilot on
+          command=$("$BIN/python" -c "import json, os; print(json.load(open(os.environ['CLAUDE_CONFIG_DIR'] + '/settings.json'))['hooks']['SessionStart'][0]['hooks'][0]['command'])")
+          echo "$command"
+          echo '{"hook_event_name": "SessionStart", "source": "startup", "cwd": "."}' | bash -c "$command" | grep "few steps"
+          "$BIN/nightskill" copilot off
+          "$BIN/python" -c "import json, os; assert json.load(open(os.environ['CLAUDE_CONFIG_DIR'] + '/settings.json')) == {}"
