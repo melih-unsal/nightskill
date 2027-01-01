@@ -183,6 +183,28 @@ def test_a_text_that_only_fits_this_one_is_an_input_that_the_agent_words_anew(pr
     assert "it has no input" in P.wrong(only, w, ch)
 
 
+def test_a_value_that_a_script_computes_has_to_be_right_with_other_inputs_too(project):
+    """A version is in some projects also written as a number: 1.3.0 is 0x010300."""
+    def more(version: str) -> str:
+        return f"{version} ({'x' * 4})\n{'-' * (len(version) + 7)}\nbuild 0x{''.join(f'{int(n):02}' for n in version.split('.'))}\n"
+
+    old_release(project, "1.2.0")
+    release(project, "1.3.0", more("1.3.0"))
+    w = asked(project)
+    good = GOOD.replace('    open("version.txt", "w").write(new)\n', '''    v = i["version"]
+    code = "".join(f"{int(n):02}" for n in v.split("."))
+    title = v + " (xxxx)"
+    open("version.txt", "w").write(new + title + "\\n" + "-" * len(title) + "\\nbuild 0x" + code + "\\n")
+''')
+    ch = P.change(w)
+    assert "build 0x011000" in P.wrong(written(good, other="1.10.0"), w, ch)
+    right, late = P.Computed(value="0x010300", other="0x011000"), P.Computed(value="0x010300", other="0x011100")
+    assert P.wrong(written(good, other="1.10.0", computed=[right]), w, ch) == ""  # the line under the longer heading is longer too
+    assert "build 0x011100" in P.wrong(written(good, other="1.10.0", computed=[late]), w, ch)
+    assert "written in it" in P.wrong(written(good.replace('"\\nbuild 0x" + code', '"\\nbuild 0x010300"'), other="1.10.0", computed=[right]), w, ch)
+    assert "no computed value" in P.wrong(written(good, other="1.10.0", computed=[P.Computed(value="owner me", other="owner you")]), w, ch)
+
+
 @pytest.mark.parametrize("line", [
     "import socket", "from os import system", "import urllib.request", "os.system('ls')", "eval('1')", "subprocess.Popen(['ls'])", "subprocess.run('ls', shell=True)",
     "subprocess.run(['curl', 'x'])", "subprocess.run(['make'])", "subprocess.run(['git', 'push'])", "subprocess.run([name, 'x'])", "subprocess.run(name)",
