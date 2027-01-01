@@ -64,7 +64,8 @@ buttons and then read the wrong place for the proof. So a failed test also says 
 (a row, a text, a field, the window's title, only the picture), and the tool reads it there. A tool that stops at a
 window with an OK presses it, and a test that names a row of an earlier session takes one that is there. A button that
 only one view of the app has is reached by the switch the exploration used before it saw it (a tab, a view button, an
-entry of the View menu). A setting is proven by opening its window again, a removed row by its absence. The corrected
+entry of the View menu). A setting is proven by opening its window again, a removed row by its absence. A test that misses its row in an app that
+starts empty opens a sample file first, with a tool that passed its own test. The corrected
 tool has to pass its test on the app like any other.
 
 Each test starts from the same place. On a private desktop an app is opened again after the old one has closed, its

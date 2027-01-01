@@ -154,12 +154,14 @@ def open_it_again(spec: ToolSpec, failure: str) -> bool:
 
 
 def close_after_adding(spec: ToolSpec, failure: str) -> bool:
-    """A window that stays open for the next entry after its Insert: it is closed by its own button, and the entry is there."""
+    """A window that stays open for the next entry after its Insert, or after its Replace All: it is closed by its own button, and the
+    work is done. Cancel may take an Apply back, Close does not."""
     waits = WAITS.search(failure or "")
     acts = [st for st in spec.steps if st.op != "read"]
     names = quoted(waits[3]) if waits else []
     away = [b for b in names if re.fullmatch(r"_?(cancel|close|done)", b, re.I)]
-    if not acts or len(away) != 1 or acts[-1].name not in names or not re.match(r"_?(insert|add|create)\b", acts[-1].name or "", re.I):
+    works = r"_?(insert|add|create)\b" if away and re.search("cancel", away[0], re.I) else r"_?(insert|add|create|replace|apply|set|find all)\b"
+    if not acts or len(away) != 1 or acts[-1].name not in names or not re.match(works, acts[-1].name or "", re.I):
         return False
     spec.steps.insert(next(n for n, st in enumerate(spec.steps) if st is acts[-1]) + 1, Step(op="click", role="push button", name=away[0]))
     return True
