@@ -55,6 +55,7 @@ OPTIONAL = {
 }
 SAME = {"Task": "Agent"}  # the name of a tool in some sessions, and the one that a setting knows
 ENOUGH = 10  # sessions before anything is put away
+WRITES = re.compile(r"\bsed\s+(?:-\w+\s+)*-\w*i|\bperl\s+-\w*i|\.write(?:_text|_bytes|lines)?\(|\bopen\([^)]*['\"][wa]b?['\"]|\bgit apply\b|\bpatch\s+-p|\btee\b|>{1,2}\s*[\w./-]+\.\w+")
 
 
 @dataclass
@@ -547,8 +548,22 @@ def asked_and_changed(sessions: list[Session]) -> list[tuple[str, list[str]]]:
     for x in sessions:
         top = os.path.realpath(copilot_hook.checkout_of(x.cwd) or x.cwd)
         paths = {os.path.realpath(p) for name, given, _, wrong in x.steps if name in ("Edit", "Write", "MultiEdit") and not wrong and (p := str(given.get("file_path", "")))}
+        for name, given, _, wrong in x.steps:
+            if name == "Bash" and not wrong:
+                paths |= written(str(given.get("command", "")), x.cwd or top)
         rows.append((x.asked, sorted(os.path.relpath(p, top).replace(os.sep, "/") for p in paths if p.startswith(top + os.sep))))
     return rows
+
+
+def written(command: str, cwd: str) -> set[str]:
+    """The files that a command changes: Claude often edits with sed or a short script. Only files that are there, and none when it only reads."""
+    found = set()
+    for part in [command] if "<<" in command else re.split(r"&&|\|\||;|\n", command):
+        if moved := re.match(r"\s*cd\s+([^\s;&|]+)", part):
+            cwd = os.path.join(cwd, moved[1].strip("'\""))
+        if WRITES.search(part):
+            found |= {f for p in re.findall(r"[\w./-]*\w\.\w{1,5}\b", part) if os.path.isfile(f := os.path.realpath(os.path.join(cwd, p)))}
+    return found
 
 
 async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
