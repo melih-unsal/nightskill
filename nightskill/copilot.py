@@ -762,7 +762,7 @@ def do(q: dict[str, Any]) -> None:
 def bench_learn(work: Path, repo: str, name: str, arm: str) -> None:
     from nightskill.watch import Reader, claude_dir
 
-    every = [s for f in sorted((claude_dir() / "projects").glob("*-w-plain-*/*.jsonl")) if (s := read(f)) and s.cwd.startswith(f"{work}/w/plain-")]
+    every = [s for f in sorted((claude_dir() / "projects").glob("*-w-*/*.jsonl")) if (s := read(f)) and s.cwd.startswith((f"{work}/w/plain-", f"{work}/w/history-plain-"))]
     past = {(json.loads(f.read_text())["session"]) for f in (work / "history").glob("*/result.json")}
     every = [s for s in every if s.file.stem in past]
     mine = [s for s in every if Path(s.cwd).name == name]
