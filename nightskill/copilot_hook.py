@@ -3,7 +3,7 @@
     python -I -S copilot_hook.py STATE_FILE        the event comes on stdin, as JSON
 
 When a session begins it has the earlier ones looked at in the background, and says what nightskill knows about the project. When a request asks for a tool that was put away, that
-tool is put back, and stays. A hook must never be in the way: whatever goes wrong here, it says nothing and ends well.
+tool is put back, and stays. With a request about the code it also says where in the project that probably is (copilot_find.py). A hook must never be in the way: whatever goes wrong here, it says nothing and ends well.
 """
 
 import json
@@ -11,6 +11,8 @@ import os
 import re
 import sys
 import time
+
+AHEAD = 50  # seconds that the small model has. The hook itself has 60
 
 
 def root_of(cwd):
@@ -58,23 +60,123 @@ def learn(state_file, state):
         return
     with open(mark, "w", encoding="utf-8"):
         pass
+    apart(state_file, state["learn"])
+
+
+def apart(state_file, command):
+    """Starts a process that nobody waits for."""
     import subprocess
 
-    apart = {"creationflags": 0x00000008 | 0x08000000} if os.name == "nt" else {"start_new_session": True}
+    alone = {"creationflags": 0x00000008 | 0x08000000} if os.name == "nt" else {"start_new_session": True}
     with open(os.path.join(os.path.dirname(state_file), "log.txt"), "a", encoding="utf-8") as out:
-        subprocess.Popen(state["learn"], stdin=subprocess.DEVNULL, stdout=out, stderr=out, cwd=os.path.dirname(state_file), **apart)
+        subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=out, cwd=os.path.dirname(state_file), **alone)
+
+
+def finder():
+    """copilot_find.py beside this file. Python looks for nothing there by itself, since it was started with -I."""
+    if getattr(sys, "frozen", False):
+        from nightskill import copilot_find
+
+        return copilot_find
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    spec = spec_from_file_location("copilot_find", os.path.join(os.path.dirname(os.path.abspath(__file__)), "copilot_find.py"))
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def checkout_of(cwd):
+    """The folder whose files are worked on: for a worktree the worktree. None outside of git."""
+    d = os.path.realpath(cwd or ".")
+    while not os.path.exists(os.path.join(d, ".git")):
+        if d == (d := os.path.dirname(d)):
+            return None
+    return d
+
+
+def place(state_file, state, event):
+    """Where in the project this request belongs. Once for a place in a session, since Claude has read it by then."""
+    root, folder = checkout_of(event.get("cwd")), os.path.dirname(state_file)
+    if not root or event.get("prompt", "").lstrip()[:1] in "/!#":
+        return ""
+    text = finder().hint(event.get("prompt", ""), root, folder)
+    first = text.split("\n")[1:2]
+    told_file = os.path.join(folder, "told.json")
+    try:
+        with open(told_file, encoding="utf-8") as f:
+            told = json.load(f)
+    except (OSError, ValueError):
+        told = {}
+    session = str(event.get("session_id", ""))
+    if not text or first[0] in told.get(session, []):
+        return ""
+    told[session] = [*told.pop(session, []), first[0]]
+    write(told_file, dict(list(told.items())[-50:]))
+    if state.get("ahead") and "haiku" not in model_of(state, event):
+        return ahead(state_file, state, event, root, text) or text
+    return text
+
+
+def model_of(state, event):
+    """The model of this session as far as it can be known: what answered last, or what the settings say. Empty when neither says it."""
+    try:
+        with open(event["transcript_path"], "rb") as f:
+            f.seek(max(0, os.path.getsize(event["transcript_path"]) - 400_000))
+            last = re.findall(rb'"model":\s?"(claude-[\w.-]+)"', f.read())
+        if last:
+            return last[-1].decode()
+    except (OSError, KeyError):
+        pass
+    if os.environ.get("ANTHROPIC_MODEL"):
+        return os.environ["ANTHROPIC_MODEL"]
+    try:
+        with open(state["settings"], encoding="utf-8") as f:
+            return str(json.load(f).get("model", ""))
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
+def ahead(state_file, state, event, root, found):
+    """Has the small model find out what the request needs, with the login of Claude Code. It can read and search, and nothing else."""
+    import subprocess
+
+    ask = "\n\n".join([state["ahead"]["ask"], event["prompt"], found])
+    command = [state["ahead"]["claude"], "-p", "--model", "haiku", "--tools", "Read,Grep,Glob", "--allowedTools", "Read", "Grep", "Glob", "--max-turns", "12", "--strict-mcp-config",
+               "--no-session-persistence", "--output-format", "json", "--settings", '{"disableAllHooks": true}']
+    started = time.time()
+    try:
+        ran = subprocess.run(command, input=ask.encode(), capture_output=True, cwd=root, timeout=AHEAD)
+        said = json.loads(ran.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return ""
+    said = said[-1] if isinstance(said, list) else said  # "verbose" is on in Claude Code: every message, the result last
+    row = {"at": started, "session": event.get("session_id"), "seconds": round(time.time() - started, 1), "usd": said.get("total_cost_usd", 0), "tokens": sum(
+        u.get(k, 0) for u in (said.get("modelUsage") or {}).values() for k in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheCreationInputTokens"))}
+    with open(os.path.join(os.path.dirname(state_file), "ahead.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
+    return "" if said.get("is_error") else finder().brief(str(said.get("result") or ""), root)
 
 
 def main():
     state_file = sys.argv[1]
     with open(state_file, encoding="utf-8") as f:
         state = json.load(f)
+    if sys.argv[2:3] == ["index"]:
+        finder().index(sys.argv[3], os.path.dirname(state_file), 120)
+        return
     event = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
     what, text = event.get("hook_event_name"), ""
     if what == "SessionStart" and state.get("learn"):
         try:
             learn(state_file, state)
         except OSError:  # nightskill is gone or moved: what is known is still said
+            pass
+    if what == "SessionStart" and (root := checkout_of(event.get("cwd"))):  # so that the first request does not wait for it
+        command = [sys.executable, "copilot-hook"] if getattr(sys, "frozen", False) else [sys.executable, "-I", "-S", os.path.abspath(__file__)]
+        try:
+            apart(state_file, [*command, os.path.abspath(state_file), "index", root])
+        except OSError:
             pass
     if what == "SessionStart" and event.get("source") != "resume":  # a resumed session has it already
         text = state.get("projects", {}).get(root_of(event.get("cwd")), {}).get("told") or ""
@@ -84,6 +186,7 @@ def main():
         names = [n for n in away if re.search(state["words"].get(n, r"(?!)"), asked, re.I)]
         if names:
             put_back(state_file, state, names)
+        text = place(state_file, state, event) if state.get("find") else ""
     if text:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": what, "additionalContext": text}}))
 

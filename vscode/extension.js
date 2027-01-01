@@ -57,7 +57,7 @@ function open() {
   if (panel) return panel.reveal()
   panel = vscode.window.createWebviewPanel('nightskill', 'nightskill copilot', vscode.ViewColumn.Active, { enableScripts: true, localResourceRoots: [] })
   panel.onDidDispose(() => { panel = undefined })
-  panel.webview.onDidReceiveMessage(q => q.what === 'status' ? refresh() : q.what === 'on' ? act('on') : q.what === 'forget' ? act('forget', '--project', q.project, '--note', q.note) : undefined)
+  panel.webview.onDidReceiveMessage(q => q.what === 'status' ? refresh() : ['on', 'ahead', 'no-ahead'].includes(q.what) ? act(q.what) : q.what === 'forget' ? act('forget', '--project', q.project, '--note', q.note) : undefined)
   panel.webview.html = page()
 }
 

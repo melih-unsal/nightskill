@@ -40,6 +40,8 @@ of the open fields and of the columns that are left, and what kind of value they
 When you turn on the [copilot for Claude Code](copilot.md), nightskill reads the sessions that Claude Code keeps on your computer. To write its notes on a project, it
 gives the steps of those sessions to the model of your key, or, without one, to Claude through your own Claude Code login. Lines that look like they hold a password or a
 key are left out. It is off until you turn it on.
+While it is on and you work with Sonnet, Opus or Fable, Haiku looks into a request first. It gets your request and reads files of the project, through your own Claude Code
+login, as Claude Code does itself. `nightskill copilot no-ahead` turns that off.
 
 When you match two lists, such as payments and open invoices, both files are read on your computer. Nothing of them is sent, with or without a key.
 
@@ -116,6 +118,8 @@ ve o sayfanın yazısını aynı sağlayıcıya sorabilir. Bunu yalnızca söyle
 
 **Claude Code için [copilot](copilot.md)'u açarsan:** nightskill, Claude Code'un bilgisayarında tuttuğu oturumları okur. Proje notlarını yazmak için bu oturumların
 adımlarını anahtarının modeline, anahtar yoksa kendi Claude Code girişinle Claude'a verir. Şifre ya da anahtar içerir gibi görünen satırlar dışarıda bırakılır. Sen açmadan çalışmaz.
+Açıkken Sonnet, Opus ya da Fable ile çalışıyorsan isteğine önce Haiku bakar. İsteğini alır ve projenin dosyalarını okur; bunu Claude Code gibi kendi girişinle yapar.
+`nightskill copilot no-ahead` bunu kapatır.
 
 **Giriş yaparsan:** hesap yalnızca web uygulaması içindir ve Google Firebase'de tutulur. İçinde adın ve e-posta adresin, bilgisayarının adı, akışların
 (açtıkları siteler, düğme ve alan adları, sabit yaptığın değerler) ve son 60 çalıştırman (hangi akış, ne zaman, oldu mu; kayıt yeniden açıldıysa karşılaştırılan alanların adları, değerleri değil) ve

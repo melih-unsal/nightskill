@@ -26,6 +26,7 @@ export function Copilot() {
   return (
     <main className="copilot"><div className="with"><div><h1>{t('copilot.title')}</h1><p>{t('copilot.sub')}</p></div><Gauge size={40} aria-hidden /></div>
       {!s.there ? <p className="note">{t('copilot.missing')}</p> : <Switch id="copilot" on={s.on} set={on => { if (!busy) void ask({ what: on ? 'on' : 'off' }); }} label={t('copilot.on')} hint={t('copilot.on.sub')} />}
+      {s.on && s.ahead && <Switch id="ahead" on={s.ahead.on} set={on => { if (!busy) void ask({ what: on ? 'ahead' : 'no-ahead' }); }} label={t('copilot.ahead')} hint={t('copilot.ahead.sub') + (s.ahead.times ? ` ${t('copilot.ahead.so', { n: s.ahead.times, usd: usd(s.ahead.usd, t.lang), s: Math.round(s.ahead.seconds) })}` : '')} />}
       {s.on && <section className="big">{s.not_sent ? <><b>{n(s.not_sent)}</b><p>{t('copilot.saved', { part: Math.round(100 * s.not_sent / (used + s.not_sent)), n: since.length })}</p></> : <><b>{t(s.waiting ? 'copilot.learns' : 'copilot.ready')}</b><p>{t(s.waiting ? 'copilot.learns.sub' : 'copilot.ready.sub', { n: s.waiting })}</p></>}</section>}
       <section className="tiles">{tiles.map(([name, value]) => <div key={name}><span>{name}</span><b>{value}</b></div>)}</section>
       {s.sessions.length > 0 && <section><h2>{t('copilot.days')}</h2><p className="two"><i />{t('copilot.sent')}<i className="less" />{t('copilot.notsent')}</p>

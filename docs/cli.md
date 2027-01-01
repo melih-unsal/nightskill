@@ -39,6 +39,7 @@ nightskill run TOOL --from FILE                  once for each row of a CSV or E
 nightskill copilot on | off                      works beside Claude Code and makes the next sessions need fewer tokens (see A copilot for Claude Code)
 nightskill copilot [--json]                      what it put away, what it learned and what was not sent; copilot open: the same as a page
 nightskill copilot now                           look at the sessions now, not in the background
+nightskill copilot ahead | no-ahead              whether Haiku looks into a request before a larger model begins
 nightskill copilot forget --project P --note N   take a note away for good
 nightskill watch --connect claude                once: what Claude does in a browser or a git project becomes a command by itself (see One command, no model)
 nightskill job save NAME [--input N=VALUE]       what your agent just did, as one command (see One command, no model)

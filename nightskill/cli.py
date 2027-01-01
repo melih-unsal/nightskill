@@ -2616,8 +2616,8 @@ def watch_cmd(
 
 @app.command("copilot")
 def copilot_cmd(
-    what: str = typer.Argument("status", metavar="[on|off|status|open|now|forget]", help="on: from then on it goes by itself. off: takes back "
-                               "exactly what was added. open: the page with what it saved. now: learn from the sessions at once"),
+    what: str = typer.Argument("status", metavar="[on|off|status|open|now|forget|ahead|no-ahead]", help="on: from then on it goes by itself. off: takes back "
+                               "exactly what was added. open: the page with what it saved. now: learn from the sessions at once. ahead, no-ahead: whether Haiku looks into a request before a larger model begins"),
     json_: bool = typer.Option(False, "--json", help="status, for programs"),
     project: str = typer.Option("", "--project", help="forget: the folder of the project"),
     note: str = typer.Option("", "--note", help="forget: the note that is wrong, as it is shown"),
@@ -2628,8 +2628,8 @@ def copilot_cmd(
     nightskill copilot on
 
     Claude Code sends its tools and everything so far again with each step. nightskill puts away the tools that your sessions never
-    used, tells each new session what earlier ones found out about the project, and makes one call of a job that comes back. A
-    tool that was put away comes back by itself when you ask for something that needs it. Everything stays on this computer."""
+    used, tells each new session what earlier ones found out about the project, finds the place in the code before a larger model
+    begins, and makes one call of a job that comes back. A tool that was put away comes back by itself when you ask for something that needs it. Everything stays on this computer."""
     from nightskill import copilot as C
 
     _quiet_logs()
@@ -2651,6 +2651,11 @@ def copilot_cmd(
         elif what == "forget":
             if not C.forget(project, note):
                 _fail(Problem("there is no such note", "nightskill copilot status shows them", code=2))
+        elif what in ("ahead", "no-ahead"):
+            if not C.state().get("on"):
+                _fail(Problem("the copilot is off", "nightskill copilot on", code=2))
+            C.do({"what": what})
+            console.print("Haiku looks into a request first when a larger model does the work." if what == "ahead" else "The larger model begins at once.", highlight=False)
         elif what == "now":
             if not C.state().get("on"):
                 _fail(Problem("the copilot is off", "nightskill copilot on", code=2))
@@ -2670,7 +2675,7 @@ def copilot_cmd(
                 return
             _copilot_status(got)
         else:
-            _fail(Problem(f"copilot has no {what}", "on, off, status, open, now or forget", code=2))
+            _fail(Problem(f"copilot has no {what}", "on, off, status, open, now, forget, ahead or no-ahead", code=2))
     except C.CopilotError as exc:
         _fail(Problem(str(exc), "nightskill copilot status"))
 
@@ -2697,6 +2702,8 @@ def _copilot_status(got: dict[str, Any]) -> None:
         say(f"Learning. Tools are put away after {got['waiting']} more sessions")
     if c := got.get("cache"):
         say(f"The cache is kept for {'5 minutes' if c['holds'] == '5m' else 'an hour'}, which fits your pauses: the input of {c['sessions']} past sessions is {c['less']:.0%} cheaper that way")
+    if (a := got["ahead"])["on"]:
+        say(f"Haiku looked into {a['times']} requests before a larger model began: ${a['usd']:.4f}, {a['seconds']:.0f} seconds each" if a["times"] else "Haiku looks into a request before a larger model begins")
     for p in got["projects"]:
         say(f"\n{p['name']}  {len(p['notes'])} notes from {p['sessions']} sessions")
         for note in p["notes"]:

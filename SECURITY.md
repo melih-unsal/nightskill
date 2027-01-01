@@ -56,6 +56,7 @@ The command line has no telemetry. It counts nothing and has no number for you. 
 | Learning an app that you only name | addresses such as `https://NAME.com`, to see whether it is there |
 | Learning a Java app on Linux | launchpad.net, for the package that makes its controls readable, when it is missing |
 | `copilot on`, `watch` | your model provider, or Claude through your own Claude Code login, for the steps of your sessions |
+| a request to Claude Code while `copilot` is on and a larger model works | Claude (Haiku) through your own Claude Code login, which can only read and search in the project. `copilot no-ahead` leaves it out |
 | `hub`, `install` | GitHub, for the files of the hub |
 | Setup | PyPI and the download server of Playwright, for packages and the browser |
 

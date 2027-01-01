@@ -244,7 +244,7 @@ and has the same switch. The picture of the page stays on your computer.
 
 ## When you use Claude Code
 
-The page Copilot turns on [nightskill for Claude Code](copilot.md): it learns from your sessions in the background, and the page shows how many tokens were not sent.
+The page Copilot turns on [nightskill for Claude Code](copilot.md): it learns from your sessions in the background, and the page shows how many tokens were not sent. The switch "Haiku looks first" is for larger models: Haiku finds the place in your code before they begin.
 
 ## On the web and on your phone
 
