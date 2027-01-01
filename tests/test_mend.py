@@ -412,6 +412,7 @@ def test_a_command_of_a_menu_has_no_mark() -> None:
 
 
 def test_a_read_that_names_its_field_reads_that_field() -> None:
-    t = tool("app_owner", [dict(op="read", role="text", name="Owner"), dict(op="read", source="window", role="text", name="Owner"), dict(op="read")])
+    t = tool("app_owner", [dict(op="read", role="text", name="Owner"), dict(op="read", source="window", role="text", name="Owner"), dict(op="read"),
+                           dict(op="read", role="push button", name="Find")])
     M.type_what_is_given(t)
-    assert [s.source for s in t.steps] == ["element", "window", None]
+    assert [s.source for s in t.steps] == ["element", "window", None, None]
