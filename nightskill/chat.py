@@ -171,7 +171,7 @@ class Bot:
     async def run_cli(self, *args: str, timeout: float | None = 3600, said: Callable[[str], None] | None = None,
                       **more_env: str) -> tuple[int, str]:
         """Runs a nightskill command. `said` gets each line it prints, and "" now and then while it prints none."""
-        proc = await asyncio.create_subprocess_exec(sys.executable, "-m", "nightskill", *args, stdin=subprocess.DEVNULL,
+        proc = await asyncio.create_subprocess_exec(sys.executable, "-P", "-m", "nightskill", *args, stdin=subprocess.DEVNULL,
                                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, limit=1 << 20,
                                                     env=child_env(**more_env))
         lines: list[str] = []

@@ -118,7 +118,7 @@ def own_tools(jobs: list[str], code: bool) -> dict[str, A.Tool]:
         pairs = [line.strip() for line in str(p.get("columns") or "").splitlines() if "=" in line]
         same = [line.strip() for line in str(p.get("same") or "").splitlines() if "=" in line]
         cmd = ["run", p["job"], *same, "--from", str(p["file"]), *(x for pair in pairs for x in ("--map", pair))]
-        proc = await asyncio.create_subprocess_exec(sys.executable, "-m", "nightskill", *cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        proc = await asyncio.create_subprocess_exec(sys.executable, "-P", "-m", "nightskill", *cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                                     stderr=subprocess.STDOUT, env={**os.environ, "NO_COLOR": "1", "COLUMNS": "200"})
         out, _ = await proc.communicate()
         said = out.decode(errors="replace").strip()
@@ -158,7 +158,7 @@ def job_tools(browser: W.Browser, helper: Any = None) -> dict[str, A.Tool]:
     def saved(job: Any) -> A.Tool:
         async def here(p: dict[str, Any]) -> dict[str, Any]:
             cmd = ["run", job.name, *(f"{k}={v}" for k, v in p.items())]
-            proc = await asyncio.create_subprocess_exec(sys.executable, "-m", "nightskill", *cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            proc = await asyncio.create_subprocess_exec(sys.executable, "-P", "-m", "nightskill", *cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                                         stderr=subprocess.STDOUT, env={**os.environ, "NO_COLOR": "1", "COLUMNS": "200"})
             out, _ = await proc.communicate()
             return {"error" if proc.returncode else "result": out.decode(errors="replace").strip()[-FILE_CHARS:], "command": shlex.join(["nightskill", *cmd]),
