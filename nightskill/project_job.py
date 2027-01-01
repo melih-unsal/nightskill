@@ -45,6 +45,7 @@ INSTALLS = re.compile(r"^(install|i|ci|add|sync|update|upgrade)$")
 OS_CALLS = {"system", "popen", "fork", "forkpty", "kill", "killpg", "chmod", "chown", "link", "symlink", "putenv", "startfile"}
 NOW = re.compile(r"\b\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d)?(\.\d+)?(Z|[+-]\d\d:?\d\d)?")  # a time of day is never the same again
 LINE = re.compile(r"([-=~^*#+])\1{2,}")  # under a heading
+WHO = re.compile(r"GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL)$")  # in whose name a commit is made
 HASH = re.compile(r"\b[0-9a-f]{32,128}\b|\bsha\d{3}-[\w+/=]{40,}")  # made from a file, so it is another one when the file is
 SIGNED = re.compile(r"(?im)^\W*(co-authored-by|claude-session|generated (with|by)\b).*$")
 
@@ -365,7 +366,7 @@ def _own_code(d: Path) -> list[str]:
 def _env(d: Path) -> dict[str, str]:
     """The environment of a run: as it is here, without keys, and never with a question on the screen."""
     secret = re.compile(r"(KEY|TOKEN|SECRET|PASSW|CREDENTIAL)", re.I)
-    env = {k: v for k, v in os.environ.items() if not secret.search(k) and k not in ("PYTHONPATH", "VIRTUAL_ENV") and not k.startswith(("GIT_", "NIGHTSKILL_"))}
+    env = {k: v for k, v in os.environ.items() if not secret.search(k) and k not in ("PYTHONPATH", "VIRTUAL_ENV") and (not k.startswith(("GIT_", "NIGHTSKILL_")) or WHO.match(k))}
     own = [str(d / v / b) for v in (".venv", "venv") for b in ("bin", "Scripts") if (d / v / b).is_dir()]
     return env | {"PATH": os.pathsep.join([*own, env.get("PATH", "")]), "GIT_TERMINAL_PROMPT": "0", "GIT_EDITOR": "true", "PYTHONDONTWRITEBYTECODE": "1",
                   "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", **({"PYTHONPATH": os.pathsep.join(code)} if (code := _own_code(d)) else {})}
