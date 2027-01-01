@@ -1,0 +1,35 @@
+{
+  "name": "nightskill-copilot",
+  "displayName": "nightskill copilot for Claude Code",
+  "description": "Learns from your Claude Code sessions, makes the next ones cheaper, and shows how many tokens were not sent.",
+  "version": "0.1.0",
+  "publisher": "nightskill",
+  "license": "Apache-2.0",
+  "icon": "icon.png",
+  "repository": { "type": "git", "url": "https://github.com/melih-unsal/nightskill", "directory": "vscode" },
+  "homepage": "https://nightskill.web.app",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["AI", "Other"],
+  "keywords": ["claude code", "tokens", "cost", "agent", "copilot"],
+  "main": "./extension.js",
+  "extensionKind": ["workspace"],
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "nightskill.open", "title": "Show what was saved", "category": "nightskill" },
+      { "command": "nightskill.on", "title": "Turn the copilot on", "category": "nightskill" },
+      { "command": "nightskill.off", "title": "Turn the copilot off", "category": "nightskill" }
+    ],
+    "configuration": {
+      "title": "nightskill",
+      "properties": {
+        "nightskill.command": { "type": "string", "default": "nightskill", "scope": "machine", "description": "The nightskill command: its name, or its full path." }
+      }
+    }
+  },
+  "scripts": {
+    "page": "node -e \"fs.copyFileSync('../nightskill/copilot.html', 'copilot.html')\"",
+    "test": "npm run page && node --test test.js",
+    "package": "npm run page && npx --yes @vscode/vsce@3 package --no-dependencies"
+  }
+}
