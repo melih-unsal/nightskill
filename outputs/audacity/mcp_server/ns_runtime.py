@@ -1722,10 +1722,40 @@ def _open_already(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -
     return sum(e.get("role") == want.get("role") and e.get("name") == want.get("name") for e in snapshot().get("elements") or []) == 1
 
 
+def _open_again(clicks: list[dict[str, Any]], after: dict[str, Any], params: dict[str, Any]) -> None:
+    """A menu item or a button that shows a page and hides it again was on already, from the last call: the click hid the page.
+    When what the next step works on is not there, the same clicks show it again."""
+    if after.get("op") not in ("click", "double_click", "select", "type", "read") or not after.get("name"):
+        return
+    want, end = _selector(after, params), time.monotonic() + 1.0
+    while _find(snapshot(), want) is None:
+        if time.monotonic() > end:
+            for st in clicks:
+                _act({"kind": "click", "selector": _selector(st, params)})
+            return
+        time.sleep(0.2)
+
+
+def _next_of_this_name(steps: list[dict[str, Any]], i: int, params: dict[str, Any]) -> dict[str, Any] | None:
+    """The field a step types into, when the steps right before it typed into one of the same name: a password is asked for twice,
+    and both fields are called alike. None when that name is there only once."""
+    want, n = _selector(steps[i], params), 0
+    for st in reversed(steps[:i]):
+        if st.get("op") != "type":
+            break
+        n += _selector(st, params) == want
+    if not n or not want["name"]:
+        return None
+    alike = [e for e in snapshot().get("elements") or [] if e.get("role") == want["role"] and (
+        e.get("name") == want["name"] or len(want["name"]) >= 50 and str(e.get("name")).startswith(want["name"]))]
+    return alike[n] if len(alike) > n else None
+
+
 def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
     output = "ok"
     global _uploading
     measure = False  # a draw's note is what the tool returns, and steps came after the draw
+    turned_off: list[dict[str, Any]] = []  # the clicks that led to an item that was on, and is off now
     i, path_end, path = 0, -1, ()
     while i < len(steps):
         step = steps[i]
@@ -1739,6 +1769,11 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             path_end = end - 1
             path = tuple((st.get("role") or "", _fill(st.get("name"), params) or "") for st in steps[i:end])
         i += 1
+        if turned_off and step["op"] != "wait":
+            _open_again(turned_off, step, params)
+            turned_off = []
+        if step.get("state_from"):  # the caller says whether it is to be on or off
+            step = {**step, "state": "off" if str(params.get(step["state_from"])).lower() in ("off", "false", "no") else "on"}
         _trace_at(i, step, params)
         op = step["op"]
         if op == "read":
@@ -1781,6 +1816,9 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
                 if op != "click" or "not found" not in str(exc) or not _open_already(steps, i, params):
                     raise
                 res = {"ok": True}
+            if op == "click" and not step.get("state") and step.get("role") in ("menu item", "check menu item", "check box") and (
+                    "checked" in ((res.get("target") or {}).get("states") or [])):
+                turned_off = steps[path_end - len(path) + 1:path_end + 1] if path_end == i - 1 and path else [step]
             if op == "click" and step.get("role") == "table row" and "{" in (step.get("name") or ""):
                 _keep_tables()
             if asks:
@@ -1788,8 +1826,9 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             if op == "select" or step.get("state"):
                 _note_change(step, res, step.get("state") or _fill(step.get("text"), params))
         elif op == "type":
-            res = _act({"kind": "type", "selector": _selector(step, params), "text": _fill(step.get("text"), params),
-                        "clear": bool(step.get("clear"))})
+            field = _next_of_this_name(steps, i - 1, params)
+            what = {"element_id": field["id"]} if field else {"selector": _selector(step, params)}
+            res = _act({"kind": "type", **what, "text": _fill(step.get("text"), params), "clear": bool(step.get("clear"))})
             _note_change(step, res, _fill(step.get("text"), params))
         elif op == "key":
             _act({"kind": "key", "keys": _fill(step.get("keys"), params)})
@@ -2071,7 +2110,7 @@ def files_to_write(spec: dict[str, Any], params: dict[str, Any]) -> dict[str, in
     """The files a tool that saves or exports types the path of, with their change time before it runs (None:
     not there yet). Only full paths on this computer: a bare name lands in the dialog's folder. That folder may be
     typed as well, in a field of its own (Audacity's "Folder" and "File Name")."""
-    if not WRITES_RX.search(f"{spec.get('name', '')} {spec.get('description', '')}"):
+    if not WRITES_RX.search(f"{str(spec.get('name', '')).replace('_', ' ')} {spec.get('description', '')}"):
         return {}
     typed = {m for st in spec["steps"] if st.get("op") == "type" for m in re.findall(r"\{(\w+)\}", st.get("text") or "")}
     out: dict[str, int | None] = {}
@@ -2167,14 +2206,21 @@ def left_open(before: tuple[list[str], str] | None) -> str | None:
 
 
 def _asks(window: str) -> str:
-    """The buttons of a window that waits, for the error: "Save" with "Overwrite" and "Cancel" is a question, and
-    whoever fixes the tool learns how to answer it."""
+    """The buttons and the fields of a window that waits, for the error: "Save" with "Overwrite" and "Cancel" is a question, and
+    a window with the field "File name:" waits for a file. Whoever fixes the tool learns how to answer it."""
     try:
-        buttons = [e["name"] for e in snapshot().get("elements", [])
-                   if e["role"] in ("push button", "button") and e.get("window") == window and e.get("name")]
+        its = [e for e in snapshot().get("elements", []) if e.get("window") == window and e.get("name")]
     except Exception:  # noqa: BLE001 - only a hint
         return ""
-    return f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
+    buttons = [e["name"] for e in its if e["role"] in ("push button", "button")]
+    if len(buttons) > 6:  # a file window has buttons to go back, up and so on: only those that end it
+        buttons = [b for b in dict.fromkeys(buttons) if _WAITS.match(b)]
+    fields = [e for e in its if e["role"] in ("text", "entry") and "editable" in (e.get("states") or ["editable"])]
+    told = f", with the buttons {', '.join(map(repr, buttons))}" if 0 < len(buttons) <= 6 else ""
+    if 0 < len(fields) <= 4:
+        told += f"{' and' if told else ', with'} the fields " + ", ".join(
+            repr(e["name"]) + (f" ({str(e['value'])[:60]})" if e.get("value") else "") for e in fields)
+    return told
 
 
 def message_in_front(seen: dict[str, Any] | None) -> str:

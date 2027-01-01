@@ -45,6 +45,8 @@ class Step(Lean):
     seconds: float | None = None
     source: Literal["text0", "texts", "element", "items", "rows", "fields", "form", "page", "window", "state", "drawn"] | None = None
     state: Literal["on", "off"] | None = Field(default=None, description="click on a toggle: only when it is not on (or off) already")
+    # Set by nightskill, never by the model: the argument that says whether the toggle is to be on or off.
+    state_from: SkipJsonSchema[str | None] = None
     css: str | None = Field(default=None, description="web only: stable selector shown on the screen (#id, [data-testid=...])")
     row: str | None = Field(default=None, description="web only, click only: what the row (or card) of the control holds, when "
                             "every row has a control of the same name: button 'Delete' with row '{title}'")
@@ -442,15 +444,26 @@ def expect_new_words(spec: ToolSpec) -> None:
 
 
 def test_by_picture(spec: ToolSpec) -> bool:
-    """Has the tests of a tool ask for another picture, when no text of the app tells what it did (a page layout). Not for a
-    tool that types: whether the app took the text has to be read. A name it is given has to be the name of a control."""
+    """Has the tests of a tool ask for another picture, when no text of the app tells what it did (a page layout, a table put into
+    a note). A name it is given has to be the name of a control. For a value it types, the picture has to be another one with
+    another value: else nothing shows that the app took it."""
     named = {p for st in spec.steps if st.op == "click" for p in re.findall(r"\{(\w+)\}", st.name or "")}
-    if any(st.op == "type" for st in spec.steps) or {p.name for p in spec.params} - named or any(
+    typed = {p.name for p in spec.params} - named
+    in_text = {p for st in spec.steps if st.op == "type" for p in re.findall(r"\{(\w+)\}", st.text or "")}
+    if typed - in_text or any(st.op == "type" for st in spec.steps) and not typed or any(
             c.drawn or c.setup or c.contrast or c.check for c in spec.tests):
         return False
     for case in spec.tests:
         case.drawn, case.fresh, case.expect_contains, case.expect_equals = True, False, None, None
+        if typed:
+            case.contrast = [ArgValue(name=a.name, value=another(a.value) if a.name in typed else a.value) for a in case.args]
     return bool(spec.tests)
+
+
+def another(value: str) -> str:
+    """Another value of the same kind: "3" for "2", "Other text" for a text."""
+    v = value.strip()
+    return str(int(v) + 2) if re.fullmatch(r"\d+", v) else str(float(v) * 2 or 1.0) if re.fullmatch(r"-?\d+\.\d+", v) else f"Other {v or 'text'}"
 
 
 def read_own_number(spec: ToolSpec, failure: str = "") -> bool:
@@ -1116,7 +1129,7 @@ def validate_spec(spec: ToolSpec, allowed_evidence: set[int], results: list[dict
             # "Explanation" after clicking "Explanation": the label is on screen whatever the tool did.
             return (f"its test expects {expected!r}, the label of a control the tool clicks, which is shown whatever "
                     "the tool did: expect a value that depends on the tool's input or on data the test setup created")
-    used = {st.param for st in spec.steps if st.param} | {ph for st in spec.steps for field in (st.name, st.text, st.keys, st.css, st.row)
+    used = {n for st in spec.steps for n in (st.param, st.state_from) if n} | {ph for st in spec.steps for field in (st.name, st.text, st.keys, st.css, st.row)
                                                          for ph in re.findall(r"\{(\w+)\}", field or "")}
     for p in spec.params:
         if p.name not in used:

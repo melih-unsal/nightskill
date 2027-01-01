@@ -26,6 +26,7 @@ from nightskill.agents.safety import app_rules, forbidden_by_rules
 from nightskill.generation import render as R
 from nightskill.generation.claims import only_what_holds
 from nightskill.generation.direct import find_direct
+from nightskill.generation.mend import correct, drop_unused, type_what_is_given, waits_for_a_file
 from nightskill.generation.cleanup import clean_up, delete_tools, example_names, mark_examples, put_back, still_ticked
 from nightskill.generation.specs import (QUERY_ROLES, SEARCH_NAME, CodegenOutput, Step, ToolSpec, acts_for_real, annotate, bulk_nobody_asked,
                                          clean_name,
@@ -491,6 +492,11 @@ _QUESTION = ("\n  The app asked a question it asks only sometimes (the file exis
              "click the button that goes on, as an optional step (optional: true).")
 
 
+_FILE_WINDOW = ("\n  That window waits for a file. Give the tool an argument with the full path of the file, type it into the field named "
+                "there and click the button that goes on. In the test, open one of the sample files, or save under a new name in their "
+                "folder.")
+
+
 def asked_buttons(text: str) -> set[str]:
     """The buttons of a question that was still open after a tool's steps (ns_runtime names them in the error). The
     exploration may never have met it, and a fix that answers it was refused for a button "never seen"."""
@@ -554,7 +560,7 @@ def _test_fix_notes(failing: list[ToolSpec], ran: dict[str, Any], results: list[
             hint += ("\n  The tool's own answer was right. The check asked another tool, and its answer did not hold the words you "
                      "expected: take words from the answer that tool gave, in its format, which are there only when this tool worked.")
         hint += "".join(f"\n  {h}" for key, h in (routes or {}).items() if f"page: {key}" in mine or f"screen: {key}" in mine)
-        hint += _QUESTION if asked_buttons(mine) else ""
+        hint += _FILE_WINDOW if waits_for_a_file(mine) else _QUESTION if asked_buttons(mine) else ""
         if "not repeatable: called again right after the first call it returned" in mine:
             hint += ("\n  The second call worked too and answered in other words (\"updated\" where the first said \"made\"). Expect a "
                      "text both answers hold, such as the row or the value the call is about.")
@@ -943,6 +949,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             left_out.extend(m for m in parsed.missing if m.strip())
         for t in out:
             t.name = clean_name(t.name, prefix)
+            type_what_is_given(t)
         # Short names and plain descriptions: the agent reads every one of them to pick a tool. Tools shipped by
         # earlier runs keep their names (agents may already call them).
         simplify_batch(out, prefix, set(kept))
@@ -959,6 +966,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
         return out
 
     rules = app_rules(app)
+    told_unused: set[str] = set()
 
     def check(batch: list[ToolSpec], others: dict[str, ToolSpec]) -> tuple[list[ToolSpec], dict[str, str]]:
         ok, bad = [], {}
@@ -972,10 +980,14 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
             outward = bool(t.untested or acts_for_real(t, rules))
             # A tool that acts for real never runs its test, so only its steps are checked, not how strong its test is.
             steps_only = t.model_copy(update={"tests": []}) if outward else t
+            if t.name in told_unused:
+                drop_unused(t)  # it was asked for once, and is still not used: the tool ships without that argument
             reason = (validate_spec(steps_only, allowed, results, cap_ids, toggles, seen_ui, stateless, not web)
                       or grounding_problem(steps_only, seen_ui) or expects_a_heading(steps_only, app, screens_tables) or (NO_TEST if not t.tests and not outward else None))
             if reason:
                 bad[t.name] = reason
+                if "is never used by a step" in reason:
+                    told_unused.add(t.name)
             else:
                 ok.append(t)
         # The same steps under another name ("write" and "write_text") is one tool: keep the first, and drop the
@@ -1334,7 +1346,7 @@ async def generate_for_run(run_id: str, app_name: str, only: list[str] | None = 
                                          and st.role not in ("radio menu item", "check menu item", "check box", "radio button"))
                 # A form tool is written from what the app was seen to do: a model has nothing better to go by.
                 failing = [t for t in failing if not t.form]
-                shown = [t for t in failing if PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
+                shown = [t for t in failing if correct(t, reasons.get(t.name, "")) or PICTURE_CHANGED in reasons.get(t.name, "") and test_by_picture(t)
                          or re.search("got '|not new:", reasons.get(t.name, "")) and read_own_number(t, reasons[t.name])
                          or words_of_both(t, reasons.get(t.name, "")) or leave_open(t, reasons.get(t.name, ""))]
                 failing = [t for t in failing if t not in shown]

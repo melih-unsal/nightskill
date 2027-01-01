@@ -121,6 +121,9 @@ async def test_{{ case.test_name }}():
     assert check(str(output), {{ case.contains | py }}, {{ case.equals | py }}), f"got {output!r}"
 {% endif %}
 {% if case.drawn %}
+{% if case.contrast %}
+    mine = rt.picture()
+{% endif %}
     assert rt.drew(blank, rt.picture()), (
         f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
@@ -162,7 +165,12 @@ async def test_{{ case.test_name }}():
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 {% endif %}
 {% endif %}
-{% if case.contrast %}
+{% if case.contrast and case.drawn %}
+    rt.reset_app(server.APP)
+    async with Client(server.mcp) as client:
+        await client.call_tool("{{ case.tool }}", {{ case.contrast | py }})
+    assert rt.drew(mine, rt.picture()), "ignores its input: with other values it left the same picture"
+{% elif case.contrast %}
     args, other_args = {{ case.args | py }}, {{ case.contrast | py }}
     try:
         async with Client(server.mcp) as client:
