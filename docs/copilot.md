@@ -156,4 +156,6 @@ The fourth measurement is for the version after that. Its rules are those of the
 
 It was a success: 39 of 48 were solved with nightskill and 38 of 48 without, and a fix cost 41% less, with a range from 37% to 46%.
 
+The fifth measurement asks whether this holds for other work than bug fixes in Python, with the same version of nightskill. Its rules were written down before its first run. It has two parts that are counted apart. New features: one commit that adds something, in each of 17 projects of the third and fourth measurement. None of these commits was looked at before, and where a hidden test uses a name that nobody could guess, the request says the name on both sides. TypeScript and JavaScript: 14 bug fixes in seven projects that were in none of the others, with three older fixes of each as the past sessions. Sonnet does each task three times on each side. What counts as a success is the same as in the fourth.
+
 All are reported, however they come out.
