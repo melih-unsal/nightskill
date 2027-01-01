@@ -10,7 +10,7 @@ description: >-
 Everything in one place, with a real run for each part. In a hurry? The [README](https://github.com/melih-unsal/nightskill) has the
 short version, and the [quick start](getting-started.md) gets you going.
 
-## A copilot for Claude Code
+## A copilot for your coding agent
 
 ```bash
 nightskill copilot on

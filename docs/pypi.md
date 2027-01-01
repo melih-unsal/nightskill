@@ -1,6 +1,6 @@
 # nightskill
 
-**A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens.**
+**A copilot for Claude Code, Codex, Gemini CLI and Cursor. It learns from your sessions, and the next ones need fewer tokens.**
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/melih-unsal/nightskill/main/docs/videos/learn-then-use.gif" alt="Two real runs, sped up and cut: nightskill learns Sweet Home 3D from its window, then Claude Code furnishes an empty flat with the tools" width="100%">
