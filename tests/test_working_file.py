@@ -169,3 +169,10 @@ def test_the_question_whether_to_save_is_answered_yes(tmp_path, monkeypatch) -> 
                 path.write_text("x")
     asyncio.run(wf.save_as_it_is(Driver(), path, tmp_path, 0))
     assert path.exists() and did == ["Escape", "ctrl+s", "e1"]
+
+
+def test_a_file_shows_by_the_window_it_opens() -> None:
+    assert wf.other_window(["Grisbi Application"], ["My accounts - Grisbi"])
+    assert not wf.other_window(["Grisbi Application"], ["Grisbi Application", "Error"])
+    assert not wf.other_window(["Untitled 1 - Writer"], ["Untitled 2 - Writer"])
+    assert not wf.other_window([], ["Writer"])
