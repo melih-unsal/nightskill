@@ -28,7 +28,9 @@ After those, add only the few other tasks that are needed to reach them (for exa
 {% else %}
 List the tasks people actually do with this app, the most common first: 15 to 30 of them, each one concrete and
 checkable on screen ("send a message in a channel", "change the profile photo", "compute 7 x 6", "crop an image",
-"add a column to a table"). A messenger: sending a message, reacting, starting a thread, changing the profile photo,
+"add a column to a table"). Begin with what a person does in it every day, also what is too obvious for a manual to say:
+make the thing the app is for (a page, an entry, a drawing, a result) and write into it, read it back, change it, rename it,
+find it again, delete it, save it, export it. Settings and rare commands come last. A messenger: sending a message, reacting, starting a thread, changing the profile photo,
 setting a status, searching. A calculator: its operations, memory, modes. Prefer tasks a coding agent would want as a
 tool.
 {% endif %}

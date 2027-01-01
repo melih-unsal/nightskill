@@ -62,7 +62,7 @@ MAX_PAGES = 15
 PAGE_CHARS = 14000      # what the notes of one call are taken from
 PAGE_PARTS = 8          # a manual that is one long page is read in parts of that size, up to this many
 READ_AT_ONCE = 4        # pages whose notes are taken at the same time
-CACHE_VERSION = 2
+CACHE_VERSION = 3
 
 
 class Target(BaseModel):
