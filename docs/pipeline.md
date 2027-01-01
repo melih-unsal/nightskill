@@ -62,8 +62,15 @@ stopped at the window that asks for a file name gets the path as an argument, a 
 about it, a switch that is on when the app starts gets an argument for on and off. Many new tools press the right
 buttons and then read the wrong place for the proof. So a failed test also says where on the screen the effect shows
 (a row, a text, a field, the window's title, only the picture), and the tool reads it there. A tool that stops at a
-window with an OK presses it, and a test that names a row of an earlier session takes one that is there. The corrected
+window with an OK presses it, and a test that names a row of an earlier session takes one that is there. A button that
+only one view of the app has is reached by the switch the exploration used before it saw it (a tab, a view button, an
+entry of the View menu). A setting is proven by opening its window again, a removed row by its absence. The corrected
 tool has to pass its test on the app like any other.
+
+Each test starts from the same place. On a private desktop an app is opened again after the old one has closed, its
+GNOME settings are put back (an app that remembers its last view would open in the view of the test before), and its
+very first start, with its welcome windows, is ended once. A link the app opens is only written down
+(`~/.local/share/nightskill/links.txt` of that desktop), so no browser comes up over the app.
 
 Any other test that fails goes back to codegen with its output, and the fixed tool is tested again, up to two rounds. A
 test that failed in its `setup`, because the tool it calls first failed (GIMP's open image, used by every edit),
