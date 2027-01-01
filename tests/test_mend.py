@@ -274,3 +274,14 @@ def test_a_call_leaves_the_page_the_last_one_opened(monkeypatch) -> None:
     monkeypatch.setattr(rt, "_page_left", "Cancel")
     monkeypatch.setattr(rt, "_acted", True)
     assert not rt._leave_page() and sent == ["Cancel"]
+
+
+def test_a_refusal_of_the_app_proves_nothing() -> None:
+    def problem(expects: str, **more):  # noqa: ANN003, ANN202
+        spec = tool("notes_widen_box", [{"op": "click", "role": "menu item", "name": "Increase Box Width"}, {"op": "read", "source": "texts"}],
+                    expect_contains=expects, **more)
+        return S.validate_spec(spec, {1}, seen={"menu item": {"Increase Box Width"}}) or ""
+    for said in ("No CodeBox is Selected.", "Unable to fetch favicon", "Error: no such file", "The pattern 'zzzz' was not found"):
+        assert "when it did not do it" in problem(said), said
+    for said in ("No exposed passwords in the database", "Notes of Monday", "3 matches found", "The box is not selected by this"):
+        assert "when it did not do it" not in problem(said), said
