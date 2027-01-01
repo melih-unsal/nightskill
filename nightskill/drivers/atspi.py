@@ -578,6 +578,7 @@ class LinuxAtspiDriver(UIDriver):
         self._last_ts = 0.0
         self._tables: list[tuple[Any, str, str]] = []  # spreadsheet tables of the last snapshot: (accessible, path, window)
         self._dconf: bytes | None = None
+        self._old_java = False
         self._click_mode = os.environ.get("NIGHTSKILL_CLICK_MODE", "mouse")  # mouse | action
 
     async def _call(self, fn, *args):  # noqa: ANN001, ANN202
@@ -608,6 +609,8 @@ class LinuxAtspiDriver(UIDriver):
             with contextlib.suppress(subprocess.SubprocessError, OSError):
                 subprocess.run(["bash", "-c", prepare], env=env, capture_output=True, timeout=20)
         env["JAVA_TOOL_OPTIONS"] = f"{_java_options(env.get('HOME', ''))} {env.get('JAVA_TOOL_OPTIONS', '')}".strip()  # yours, last, win
+        if self._old_java:
+            env["JAVA_TOOL_OPTIONS"] += f" {OLD_JAVA}"
         err_log = tempfile.TemporaryFile()
         self.proc = subprocess.Popen(
             ["bash", "-lc", cmd],
@@ -638,6 +641,7 @@ class LinuxAtspiDriver(UIDriver):
                 if "setSecurityManager" in said and OLD_JAVA not in env["JAVA_TOOL_OPTIONS"]:
                     # Written for Java 17 or older (Freeplane 1.7): Java 18 to 23 runs it when it is allowed to set one.
                     env["JAVA_TOOL_OPTIONS"] += f" {OLD_JAVA}"
+                    self._old_java = True  # for the next start too
                     self.proc = subprocess.Popen(["bash", "-lc", cmd], env=env, cwd=os.environ.get("HOME", "/tmp"),
                                                  stdout=subprocess.DEVNULL, stderr=err_log, start_new_session=True)
                     continue
@@ -744,11 +748,13 @@ class LinuxAtspiDriver(UIDriver):
     def _reset_sync(self) -> None:
         process = self.app.get("process")
         stopped = _kill_on_display(process) if process else []
-        if self.proc and self.proc.poll() is None:
-            try:
+        if self.proc:
+            # All the launch command started: a Java app takes a second or two to close, and the window of the old one was
+            # taken for the new one's, which then counted as closed.
+            stopped = [*stopped, *_group(self.proc.pid)]
+            with contextlib.suppress(ProcessLookupError):
                 os.killpg(self.proc.pid, 15)
-            except ProcessLookupError:
-                pass
+            self.proc.poll()
         time.sleep(0.8)
         _wait_gone(stopped)  # OBS writes its scenes when it ends: after the reset they would be back
         clean_up(self.app)
@@ -3226,6 +3232,16 @@ def _descends_from(pid: int, root: int, depth: int = 6) -> bool:
         if pid <= 1:
             return False
     return False
+
+
+def _group(leader: int) -> list[int]:
+    """The processes of a process group."""
+    out = []
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        with contextlib.suppress(OSError, IndexError, ValueError):
+            if int(stat.read_text().rsplit(")", 1)[1].split()[2]) == leader:
+                out.append(int(stat.parent.name))
+    return out
 
 
 def _wait_gone(pids: list[int], seconds: float = 5.0) -> None:
