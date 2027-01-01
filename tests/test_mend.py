@@ -233,3 +233,44 @@ def test_the_runtime_calls_of_the_templates_are_all_allowed() -> None:
 
     for f in Path(plain.__file__).parent.glob("templates/*.py.j2"):
         assert set(re.findall(r"\brt\.(\w+)", f.read_text())) <= plain.RUNTIME, f.name
+
+
+def test_a_test_takes_a_row_that_is_there() -> None:
+    steps = [{"op": "click", "role": "table cell", "name": "{title}"}, {"op": "key", "keys": "ctrl+d"}, {"op": "read", "source": "items"}]
+    spec = tool("vault_clone", steps, ("title",), args=[{"name": "title", "value": "test entry"}], expect_contains="test entry - Clone")
+    said = ("ToolError: click failed: element not found in the current screen: table cell 'test entry'. There are: 'Root', 'Example one', "
+            "'https://example.com'. If the app changed")
+    assert M.correct(spec, said)
+    assert (spec.tests[0].args[0].value, spec.tests[0].expect_contains) == ("Example one", "Example one - Clone")
+    assert not M.correct(spec, said)  # the name is no value of the call any more
+    fixed = tool("vault_open", [{"op": "click", "role": "list item", "name": "Advanced"}])
+    assert not M.correct(fixed, said.replace("table cell 'test entry'", "list item 'Advanced'"))
+
+
+def test_a_call_leaves_the_page_the_last_one_opened(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    def screen(*names: str) -> dict:
+        return {"window_title": "Vault", "elements": [{"role": "push button", "name": n, "window": "Vault"} for n in names]}
+    sent = []
+
+    class Client:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def post(self, path, json):
+            sent.append(json["selector"]["name"])
+            return self
+
+        def json(self): return {"ok": True}
+    monkeypatch.setattr(rt, "_client", Client)
+    monkeypatch.setattr(rt, "snapshot", lambda: screen("OK", "Cancel"))
+    monkeypatch.setattr(rt, "_acted", False)
+    monkeypatch.setattr(rt, "_warning", "")
+    monkeypatch.setattr(rt, "_page_left", "")
+    assert not rt._leave_page()  # nobody left one open: it may be the person's own
+    monkeypatch.setattr(rt, "_page_left", "Cancel")
+    assert rt._leave_page() and sent == ["Cancel"] and "left open was closed with 'Cancel'" in rt._warning
+    assert not rt._leave_page()
+    monkeypatch.setattr(rt, "_page_left", "Cancel")
+    monkeypatch.setattr(rt, "_acted", True)
+    assert not rt._leave_page() and sent == ["Cancel"]

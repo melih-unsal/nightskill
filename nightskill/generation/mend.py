@@ -220,6 +220,29 @@ def press_the_button_there(spec: ToolSpec, failure: str) -> bool:
     return True
 
 
+def a_row_that_is_there(spec: ToolSpec, failure: str) -> bool:
+    """A test with a name that only the explorer's own session had ("nightskill test entry"): it takes a row that is there."""
+    m = re.search(r"element not found in the current screen: (?:table cell|table row|tree item|list item) '([^']+)'\. There are: ((?:'[^']+'(?:, )?)+)",
+                  failure or "")
+    if not m or len(spec.tests) != 1 or spec.tests[0].setup:
+        return False
+    case, there = spec.tests[0], [n for n in quoted(m[2]) if re.search(r"[^\W\d_]{2}", n)]
+    mine = [a for a in case.args if a.value == m[1]]
+    if not there or not mine:
+        return False
+    row = next((n for n in there if n.lower().startswith("example")), there[0])  # what the survey put into the sample document
+    for a in mine:
+        a.value = row
+    case.expect_contains = case.expect_contains and case.expect_contains.replace(m[1], row)
+    case.expect_equals = case.expect_equals and case.expect_equals.replace(m[1], row)
+    if case.check:
+        case.check.expect_contains = case.check.expect_contains.replace(m[1], row)
+        for a in case.check.args:
+            a.value = a.value.replace(m[1], row)
+    case.contrast = case.options = None
+    return True
+
+
 def press_on(spec: ToolSpec, failure: str) -> bool:
     """A tool that stopped at a window with an OK: it presses it. A window that only has an OK says something ("0 Matches"): the
     tool reads that first and then closes the window."""
@@ -243,7 +266,7 @@ def press_on(spec: ToolSpec, failure: str) -> bool:
 
 def correct(spec: ToolSpec, failure: str) -> bool:
     return any(rule(spec, failure) for rule in (name_the_file, give_the_full_path, say_yes, it_is_gone, on_or_off, read_where_it_shows,
-                                                acts_each_time, read_the_mark, read_the_screen, press_the_button_there, press_on))
+                                                acts_each_time, read_the_mark, read_the_screen, press_the_button_there, a_row_that_is_there, press_on))
 
 
 def type_what_is_given(spec: ToolSpec) -> None:
