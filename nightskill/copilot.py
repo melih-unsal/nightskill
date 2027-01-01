@@ -689,7 +689,10 @@ def forget(project: str, note: str) -> bool:
 
 
 def status(days: float = DAYS) -> dict[str, Any]:
-    return saved(state(), past(days), went(days))
+    got = saved(state(), past(days), went(days))
+    for p in got["projects"]:  # how many earlier changes help to find the place of a new one
+        p["remembers"] = len(copilot_find.earlier(p["path"], str(folder()), p["path"]))
+    return got
 
 
 def page(port: int = 0) -> tuple[Any, str]:
