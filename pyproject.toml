@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nightskill"
-version = "0.9.51"
-description = "Turn any app into tools for your AI agent. No API. No source code."
+version = "0.9.52"
+description = "Your AI agent works a job out once. After that, it is one call."
 readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"
 license-files = ["LICENSE"]
