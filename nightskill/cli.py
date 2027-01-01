@@ -2614,7 +2614,98 @@ def watch_cmd(
                       "(--hours looks further back).")
 
 
-def _watch_connect(agent: str) -> None:
+@app.command("copilot")
+def copilot_cmd(
+    what: str = typer.Argument("status", metavar="[on|off|status|open|now|forget]", help="on: from then on it goes by itself. off: takes back "
+                               "exactly what was added. open: the page with what it saved. now: learn from the sessions at once"),
+    json_: bool = typer.Option(False, "--json", help="status, for programs"),
+    project: str = typer.Option("", "--project", help="forget: the folder of the project"),
+    note: str = typer.Option("", "--note", help="forget: the note that is wrong, as it is shown"),
+    budget: float = typer.Option(0.25, "--budget", "-b", help="now: the most to spend on the model, in US dollars"),
+) -> None:
+    """A copilot for Claude Code: it learns from your sessions and makes the next ones cheaper.
+
+    nightskill copilot on
+
+    Claude Code sends its tools and everything so far again with each step. nightskill puts away the tools that your sessions never
+    used, tells each new session what earlier ones found out about the project, and makes one call of a job that comes back. A
+    tool that was put away comes back by itself when you ask for something that needs it. Everything stays on this computer."""
+    from nightskill import copilot as C
+
+    _quiet_logs()
+    try:
+        if what == "on":
+            jobs = importlib.util.find_spec("fastmcp")
+            if jobs:
+                _watch_connect("claude", browser=False)
+            C.on(lambda x: console.print(x[0].upper() + x[1:], highlight=False, markup=False, soft_wrap=True))
+            n = len(C.past())
+            console.print("Use Claude Code as always. " + ("nightskill learns from your sessions while you work." if n >= C.ENOUGH else
+                          f"nightskill puts tools away after {C.ENOUGH} sessions, there are {n} so far.") + " See it: nightskill copilot", highlight=False, soft_wrap=True)
+            if not jobs:
+                console.print('[dim]One call for a job that comes back needs more: uv tool install "nightskill[lite]", then this again.[/]', highlight=False, soft_wrap=True)
+        elif what == "off":
+            console.print("Off. Your settings of Claude Code are as they were before." if C.off() else "It was not on.", highlight=False)
+        elif what == "learn":  # the hook starts it
+            asyncio.run(C.learn())
+        elif what == "forget":
+            if not C.forget(project, note):
+                _fail(Problem("there is no such note", "nightskill copilot status shows them", code=2))
+        elif what == "now":
+            if not C.state().get("on"):
+                _fail(Problem("the copilot is off", "nightskill copilot on", code=2))
+            asyncio.run(C.update(_reader(budget), lambda x: console.print(x, highlight=False, markup=False, soft_wrap=True), now=True))
+        elif what == "open":
+            server, address = C.page()
+            console.print(f"{address}\n[dim]Only for this computer. Ctrl+C ends it.[/]", highlight=False, soft_wrap=True)
+            import webbrowser
+
+            webbrowser.open(address)
+            with contextlib.suppress(KeyboardInterrupt):
+                server.serve_forever()
+        elif what == "status":
+            got = C.status()
+            if json_:
+                print(json.dumps(got, ensure_ascii=False))
+                return
+            _copilot_status(got)
+        else:
+            _fail(Problem(f"copilot has no {what}", "on, off, status, open, now or forget", code=2))
+    except C.CopilotError as exc:
+        _fail(Problem(str(exc), "nightskill copilot status"))
+
+
+def _reader(budget: float) -> Any:
+    from nightskill.watch import Reader, W
+
+    try:
+        return Reader(budget)
+    except W.WebJobError as exc:
+        _fail(Problem(str(exc), "nightskill init sets up a model"))
+
+
+def _copilot_status(got: dict[str, Any]) -> None:
+    def say(x: str) -> None:
+        console.print(x, highlight=False, markup=False, soft_wrap=True)
+
+    if not got["on"]:
+        return say("The copilot is off: nightskill copilot on")
+    if got["before"] and any(got["away"].values()):
+        say(f"Sent with every step: {got['after']:,} tokens, {got['before']:,} before. Put away: {len(got['away']['tools'])} tools, the descriptions of {len(got['away']['skills'])} skills")
+        say(f"Not sent so far: {got['not_sent']:,} tokens, at least ${got['usd_not_sent']:.4f} at API prices. Learning cost ${got['learning_usd']:.4f}")
+    elif got["waiting"]:
+        say(f"Learning. Tools are put away after {got['waiting']} more sessions")
+    for p in got["projects"]:
+        say(f"\n{p['name']}  {len(p['notes'])} notes from {p['sessions']} sessions")
+        for note in p["notes"]:
+            say(f"  - {note}")
+    if got["sessions"]:
+        say("\nLast sessions")
+        for s in got["sessions"][:8]:
+            say(f"  {s['tokens']:>11,} tokens  {s['requests']:>4} steps  ${s['usd']:<8.4f} {s['project'][:18]:<18} {' '.join(s['asked'].split())[:60]}")
+
+
+def _watch_connect(agent: str, browser: bool = True) -> None:
     from nightskill import watch as V
 
     if agent != "claude":
@@ -2633,7 +2724,8 @@ def _watch_connect(agent: str) -> None:
     if not shutil.which("claude"):
         _fail(Problem("there is no claude command on this computer", shlex.join(cmd)))
     try:
-        ensure_chromium(console)
+        if browser:
+            ensure_chromium(console)
     except LiteError as exc:
         _fail(exc)
     V.connect_now()

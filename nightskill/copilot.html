@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nightskill copilot</title>
+<style>
+:root { color-scheme: light dark; --bg: #fff; --card: #f6f5fc; --ink: #1b1a2b; --soft: #5c5a72; --line: #dedce8; --sent: #3b37c4; --less: #e0662a; --on: #0b7a53 }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --bg: #14122b; --card: #221f47; --ink: #f3f0ff; --soft: #aca7cf; --line: #35315c; --sent: #8f8aff; --less: #d9662f; --on: #5fd6a5 } }
+:root[data-theme=dark] { --bg: #14122b; --card: #221f47; --ink: #f3f0ff; --soft: #aca7cf; --line: #35315c; --sent: #8f8aff; --less: #d9662f; --on: #5fd6a5 }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; padding: 28px clamp(16px, 4vw, 48px) 56px; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", sans-serif }
+main { max-width: 1040px; margin: auto; display: grid; gap: 32px }
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap }
+h1 { font-size: 19px; margin: 0 } h2 { font-size: 17px; margin: 0 0 12px } p { margin: 0; max-width: 68ch } .soft { color: var(--soft) }
+.state { display: inline-flex; gap: 8px; align-items: center; color: var(--soft) } .state::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--line) } .state.on::before { background: var(--on) }
+.hero b { display: block; font-size: clamp(44px, 8vw, 72px); line-height: 1.05; letter-spacing: -.03em; font-weight: 700 }
+.hero p { margin-top: 8px }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px } .tile { background: var(--card); border-radius: 12px; padding: 14px 16px } .tile span { color: var(--soft); display: block } .tile b { font-size: 24px; font-weight: 650 }
+.legend { display: flex; gap: 18px; color: var(--soft); margin-bottom: 8px } .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px } svg { width: 100%; height: auto; display: block } svg text { fill: var(--soft); font-size: 12px }
+.day:hover rect.hit, .day:focus rect.hit { fill: var(--line); opacity: .35 } .day { outline: none }
+#tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--bg); border-radius: 8px; padding: 8px 11px; font-size: 13px; display: none; z-index: 2; white-space: pre-line }
+table { width: 100%; border-collapse: collapse } th { text-align: left; color: var(--soft); font-weight: 500 } th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top } .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap } .scroll { overflow-x: auto } td.asked { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.project { border-top: 1px solid var(--line); padding: 14px 0; margin-top: 14px } .project + .project { margin-top: 0 } .project ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px } .project li { display: flex; gap: 12px; justify-content: space-between; align-items: start } li span { overflow-wrap: anywhere }
+button { font: inherit; color: var(--soft); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 2px 10px; cursor: pointer; flex: none } button:hover { color: var(--ink) } :focus-visible { outline: 2px solid var(--sent); outline-offset: 2px } button.main { background: var(--sent); color: #fff; border: 0; padding: 9px 18px }
+code { font: 13px/1.5 ui-monospace, Consolas, monospace } .away { display: flex; flex-wrap: wrap; gap: 6px } .away code { background: var(--card); border-radius: 6px; padding: 2px 8px }
+@media (max-width: 620px) { svg text { font-size: 26px } .tile b { font-size: 19px } td.asked { max-width: 190px } svg .other { display: none } .tiles { grid-template-columns: 1fr 1fr } }
+</style>
+<main id="all"><p class="soft">Reading your sessions...</p></main><div id="tip" role="status"></div>
+<script>
+const code = window.acquireVsCodeApi && acquireVsCodeApi(), all = document.getElementById('all'), tip = document.getElementById('tip')
+const el = (tag, more = {}, ...inside) => { const e = Object.assign(document.createElement(tag), more); e.append(...inside.filter(x => x != null)); return e }
+const big = n => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : n.toLocaleString('en')
+const usd = n => '$' + (n >= 1 || !n ? n.toFixed(2) : n >= 0.01 ? n.toFixed(3) : n.toFixed(4))
+const tile = (name, value) => el('div', { className: 'tile' }, el('span', { textContent: name }), el('b', { textContent: value }))
+const say = (what, more = {}) => code ? code.postMessage({ what, ...more }) : fetch('do', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ what, ...more }) }).then(load)
+
+function days(sessions) {
+  const now = new Date(), list = [...Array(14)].map((_, k) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13 + k); return { d, sent: 0, less: 0, n: 0 } })
+  for (const s of sessions) { const x = list.find(x => x.d.toDateString() === new Date(s.at * 1000).toDateString()); if (x) { x.sent += s.tokens; x.less += s.not_sent; x.n++ } }
+  const top = Math.max(1, ...list.map(x => x.sent + x.less)), step = [1, 2, 2.5, 5, 10].map(k => k * 10 ** Math.floor(Math.log10(top))).find(k => k >= top / 3) || top, end = Math.ceil(top / step) * step
+  const W = 1000, H = 230, L = 52, B = 200, w = (W - L) / 14, y = v => B - v / end * 180, NS = 'http://www.w3.org/2000/svg'
+  const s = (tag, a, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text) e.textContent = text; return e }
+  const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Tokens of each of the last 14 days' })
+  for (let v = 0; v <= end; v += step) svg.append(s('line', { x1: L, x2: W, y1: y(v), y2: y(v), stroke: 'var(--line)' }), s('text', { x: L - 8, y: y(v) + 4, 'text-anchor': 'end' }, big(v)))
+  const bar = (x, from, to, color, round) => { const r = Math.min(4, from - to), b = 22; return s('path', { fill: color, d: round ? `M${x} ${from}V${to + r}q0 ${-r} ${r} ${-r}h${b - 2 * r}q${r} 0 ${r} ${r}V${from}z` : `M${x} ${from}V${to}h${b}V${from}z` }) }
+  list.forEach((x, k) => {
+    const at = L + k * w, name = x.d.toLocaleDateString('en', { month: 'short', day: 'numeric' }), g = s('g', { class: 'day', tabindex: 0, 'aria-label': `${name}: ${big(x.sent)} sent, ${big(x.less)} not sent` })
+    g.append(s('rect', { class: 'hit', x: at, y: 10, width: w, height: 190, fill: 'transparent', rx: 6 }))
+    if (x.sent) g.append(bar(at + w / 2 - 11, B, y(x.sent), 'var(--sent)', !x.less))
+    if (x.less) { const from = y(x.sent) - 2; g.append(bar(at + w / 2 - 11, from, Math.min(from - 1, y(x.sent + x.less)), 'var(--less)', true)) }
+    if (k % 2) g.append(s('text', { x: at + w / 2, y: 224, 'text-anchor': 'middle', class: k % 4 === 1 ? '' : 'other' }, name))
+    const show = e => { const r = g.getBoundingClientRect(); tip.textContent = `${name}\n${big(x.sent)} sent\n${big(x.less)} not sent\n${x.n} session${x.n === 1 ? '' : 's'}`; tip.style.display = 'block'; tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, r.left + r.width / 2 + 12) + 'px'; tip.style.top = r.top + 12 + 'px' }
+    g.addEventListener('pointerenter', show); g.addEventListener('focus', show); g.addEventListener('pointerleave', () => tip.style.display = 'none'); g.addEventListener('blur', () => tip.style.display = 'none')
+    svg.append(g)
+  })
+  return svg
+}
+
+function draw(s) {
+  const put = s.away.tools.length + s.away.skills.length, since = s.sessions.filter(x => x.not_sent), used = since.reduce((a, x) => a + x.tokens, 0), part = used ? Math.round(100 * s.not_sent / (used + s.not_sent)) : 0
+  const head = el('header', {}, el('h1', { textContent: 'nightskill copilot' }), el('span', { className: 'state' + (s.on ? ' on' : ''), textContent: s.on ? 'Works beside Claude Code' : 'Off' }))
+  const parts = [head]
+  if (!s.on) parts.push(el('section', {}, el('p', { textContent: 'nightskill learns from your Claude Code sessions, and the next ones need fewer tokens. Everything stays on this computer, and turning it off takes back exactly what it added.' }), el('p', { style: 'margin-top:16px' }, el('button', { className: 'main', textContent: 'Turn on', onclick: () => say('on') }))))
+  else if (s.not_sent) parts.push(el('section', { className: 'hero' }, el('b', { textContent: big(s.not_sent) }), el('p', { textContent: `tokens that were not sent, ${part}% of what ${since.length} session${since.length > 1 ? 's' : ''} would have used. Counted: what was put away, times the steps of each session.` })))
+  else parts.push(el('section', { className: 'hero' }, el('b', { textContent: put ? 'Ready' : 'Learning' }), el('p', { textContent: put ? 'Your next session is the first one with less to send.' : s.waiting ? `Tools that you never use are put away after ${s.waiting} more session${s.waiting > 1 ? 's' : ''}. Use Claude Code as always.` : 'Use Claude Code as always.' })))
+  const tiles = [tile('Used in 30 days', big(s.tokens) + ' tokens'), tile('At API prices', usd(s.usd))]
+  if (put) tiles.push(tile('Sent with every step', `${big(s.after)}, was ${big(s.before)}`), tile('Saved, at least', usd(s.usd_not_sent)))
+  if (s.on) tiles.push(tile('Learning cost', usd(s.learning_usd)))
+  parts.push(el('section', { className: 'tiles' }, ...tiles))
+  if (s.sessions.length) parts.push(el('section', {}, el('h2', { textContent: 'Tokens per day' }), el('div', { className: 'legend' }, el('span', {}, el('i', { style: 'background:var(--sent)' }), 'Sent'), el('span', {}, el('i', { style: 'background:var(--less)' }), 'Not sent')), days(s.sessions)))
+  const known = s.projects.filter(p => p.notes.length)
+  if (known.length) parts.push(el('section', {}, el('h2', { textContent: 'What it found out about your projects' }), el('p', { className: 'soft', textContent: 'Claude is told this when a session begins, so that it does not have to find it out again. Is something wrong? Remove it.' }), ...known.map(p => el('div', { className: 'project' }, el('b', { textContent: p.name }), el('span', { className: 'soft', textContent: `  from ${p.sessions} sessions` }),
+    el('ul', {}, ...p.notes.map(n => el('li', {}, el('span', { textContent: n }), el('button', { textContent: 'Remove', onclick: () => say('forget', { project: p.path, note: n }) }))))))))
+  if (put) parts.push(el('section', {}, el('h2', { textContent: 'Put away' }), el('p', { className: 'soft', style: 'margin-bottom:10px', textContent: 'None of your sessions used these. A tool comes back by itself when you ask for something that needs it. Skills keep their name and still work.' }), el('div', { className: 'away' }, ...[...s.away.tools, ...s.away.skills].map(x => el('code', { textContent: x })))))
+  if (s.sessions.length) parts.push(el('section', { className: 'scroll' }, el('h2', { textContent: 'Last sessions' }), el('table', {}, el('thead', {}, el('tr', {}, ...['Asked', 'Project'].map(x => el('th', { textContent: x })), ...['Steps', 'Tokens', 'Not sent', 'Cost'].map(x => el('th', { className: 'n', textContent: x })))),
+    el('tbody', {}, ...s.sessions.slice(0, 30).map(x => el('tr', {}, el('td', { className: 'asked', textContent: x.asked, title: x.asked }), el('td', { textContent: x.project }), ...[x.requests, big(x.tokens), x.not_sent ? big(x.not_sent) : '-', usd(x.usd)].map(v => el('td', { className: 'n', textContent: v }))))))))
+  all.replaceChildren(...parts)
+}
+const load = () => code ? code.postMessage({ what: 'status' }) : fetch('status').then(r => r.json()).then(draw, () => { all.querySelector('.state') && (all.querySelector('.state').textContent = 'The page lost its server: nightskill copilot open') })
+addEventListener('message', e => e.data && e.data.sessions && draw(e.data))
+load(); setInterval(() => document.hidden || load(), 15000)
+</script>
+</html>
