@@ -1,5 +1,6 @@
 """The example file an app opens with while it is learned."""
 
+import asyncio
 import os
 import time
 from pathlib import Path
@@ -114,3 +115,33 @@ def test_the_example_is_saved_with_the_ending_of_the_app() -> None:
 def test_the_explorers_hear_when_the_example_is_not_in_view() -> None:
     seen, away = (wf.note(wf.Working(name="a.kdbx", holds=["Example one"], in_view=v)) for v in (True, False))
     assert "not on the first screen" in away and "not on the first screen" not in seen
+
+
+def test_what_is_there_is_saved_when_the_actions_are_used_up(tmp_path, monkeypatch) -> None:
+    from nightskill.drivers.base import Element, Snapshot
+
+    path, did = tmp_path / samples.WORKING / "example.gsb", []
+    path.parent.mkdir()
+
+    async def no_wait(_s: float) -> None:
+        return None
+    monkeypatch.setattr(wf.asyncio, "sleep", no_wait)
+
+    class Driver:
+        asks = False
+
+        async def snapshot(self) -> Snapshot:
+            field = [Element(id="e1", role="text", name="Name:", window="Save as")]
+            return Snapshot(app="a", window_title="Save as", windows=["a", "Save as"], elements=field) if "ctrl+s" in did else Snapshot(app="a", window_title="a", windows=["a"])
+
+        async def act(self, action) -> None:  # noqa: ANN001
+            did.append(action.keys or action.text)
+            if action.keys == ("Return" if self.asks else "ctrl+s"):
+                path.write_text("x")
+    asyncio.run(wf.save_as_it_is(Driver(), path, tmp_path, 0))
+    assert path.exists() and did == ["Escape", "ctrl+s"]
+    path.unlink()
+    did.clear()
+    Driver.asks = True  # never saved before: the app asks for the name
+    asyncio.run(wf.save_as_it_is(Driver(), path, tmp_path, 0))
+    assert path.exists() and did == ["Escape", "ctrl+s", str(path), "Return"]

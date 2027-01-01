@@ -10,6 +10,7 @@ The tools you get start the app as always, without the file.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 import re
 import shlex
@@ -91,6 +92,7 @@ def task_text(document: str, example: str, path: Path) -> str:
             "it. An app that saves on its own needs no other save.")
 
 
+NAME_RX = re.compile(r"\s*_?(file ?name|name|location)\s*:?\s*$", re.I)
 MAKES_RX = re.compile(r"\b(?:create|new|add|insert|save)\b", re.I)
 
 
@@ -102,6 +104,27 @@ def how_lines(targets: list[Any], most: int = 10) -> str:
 def shows(text: str, holds: list[str], name: str) -> bool:
     low = text.lower()
     return any(h.lower() in low for h in holds) or Path(name).stem.lower() in low
+
+
+async def save_as_it_is(driver: Any, path: Path, home: Path, since: float) -> None:
+    """Saves what the document holds when the actions are used up. Grisbi had its account and refused the first transaction: the
+    half empty file opens the 27 entries of the menus that are grey without one."""
+    from nightskill.drivers.base import Action
+
+    await driver.act(Action(kind="key", keys="Escape"))
+    before = len((await driver.snapshot()).windows)
+    await driver.act(Action(kind="key", keys="ctrl+s"))
+    for n in range(8):
+        await asyncio.sleep(0.5)
+        if saved_file(home, since):
+            return
+        if n == 3:
+            snap = await driver.snapshot()
+            name = next((e for e in snap.elements if e.role == "text" and e.window == snap.window_title and NAME_RX.match(e.name or "")), None)
+            if len(snap.windows) <= before or name is None:
+                continue
+            await driver.act(Action(kind="type", element_id=name.id, text=str(path), clear=True))
+            await driver.act(Action(kind="key", keys="Return"))
 
 
 async def make(app: dict[str, Any], document: str, example: str, api_url: str, home: Path, ask: Any, *, how: str = "", ending: str = "",
@@ -123,7 +146,7 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
         is time to save what is there: a name that will not change is no reason to end without a file."""
         path = saved_file(home, started)
         state = f"{path.name}, {path.stat().st_size} bytes" if path else ""
-        if not path and len(lesson.shown) == MAX_STEPS - 10:
+        if not path and len(lesson.shown) in (MAX_STEPS - 10, MAX_STEPS - 5):
             return "few actions are left: save the file now, with what it holds"
         if state == told[0]:
             return ""
@@ -137,6 +160,9 @@ async def make(app: dict[str, Any], document: str, example: str, api_url: str, h
         except Exception as exc:  # noqa: BLE001 - a lesson that ended early may have saved the file all the same
             if saved_file(home, started) is None:
                 say(f"{str(exc)[:160]}")
+                if lesson.shown:
+                    with contextlib.suppress(Exception):
+                        await save_as_it_is(RemoteDriver(api_url), folder / file_name(ending), home, started)
         path = saved_file(home, started)
         if path is None:
             return None
