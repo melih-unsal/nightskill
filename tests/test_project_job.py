@@ -245,6 +245,15 @@ def test_work_that_is_not_committed_is_never_touched(project):
     assert (project / "other.txt").read_text() == "half done\n"
 
 
+def test_a_line_of_a_list_is_a_value_and_an_option_is_not(project):
+    assert P.values_of(job(project, GOOD), {"version": "- Fixed a crash"}) == {"version": "- Fixed a crash"}
+    old_release(project, "1.2.0")
+    release(project, "1.3.0")
+    made = written(GOOD)
+    made.inputs[0].other = "--force"
+    assert "cannot be '--force'" in P.wrong(made, asked(project), P.change(asked(project)))
+
+
 @pytest.mark.parametrize("given", [{}, {"version": ""}, {"version": "1", "x": "2"}, {"version": "--force"}, {"version": "../x"}])
 def test_inputs_are_checked_before_anything_is_done(project, given):
     with pytest.raises(P.ProjectJobError):
