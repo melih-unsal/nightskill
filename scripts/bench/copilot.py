@@ -100,8 +100,41 @@ LAST = {
     "pre-commit/pre-commit": ("", ["pytest", "covdefaults", "coverage", "distlib", "pytest-env", "re-assert"]),
     "pypa/cibuildwheel": ("", ["pytest", "pytest-timeout", "pytest-xdist", "filelock", "jinja2", "tomli_w", "validate-pyproject", "setuptools", "pytest-rerunfailures", "xdoctest"]),
 }
-SETS = {"dev": DEV, "test": TEST, "held": HELD, "last": LAST}
-HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3, "last": 2}  # fixes of each project: older ones to learn from, and newer ones to measure
+# the fourth: again projects that nobody looked at. The first ten in this order that qualify are taken
+FINAL = {
+    "psf/requests": ("src", ["pytest", "pytest-httpbin", "httpbin", "pytest-mock", "trustme", "PySocks"]),
+    "pyparsing/pyparsing": ("", ["pytest", "railroad-diagrams", "jinja2", "matplotlib"]),
+    "cookiecutter/cookiecutter": ("", ["pytest", "pytest-mock", "freezegun"]),
+    "copier-org/copier": ("", ["pytest", "pytest-xdist", "pexpect", "poethepoet", "pytest-gitconfig"]),
+    "wntrblm/nox": ("", ["pytest", "flask", "myst-parser", "py", "virtualenv", "uv", "pytest-xdist"]),
+    "mkdocs/mkdocs": ("", ["pytest", "babel", "setuptools"]),
+    "lepture/mistune": ("src", ["pytest"]),
+    "executablebooks/markdown-it-py": ("", ["pytest", "pytest-regressions", "linkify-it-py", "mdit-py-plugins", "requests"]),
+    "PyCQA/flake8": ("src", ["pytest"]),
+    "PyCQA/pycodestyle": ("", ["pytest"]),
+    "asottile/pyupgrade": ("", ["pytest", "covdefaults"]),
+    "benoitc/gunicorn": ("", ["pytest", "pytest-asyncio", "h2", "gevent", "eventlet", "tornado", "uvloop", "httpx"]),
+    "Pylons/waitress": ("src", ["pytest"]),
+    "cherrypy/cheroot": ("", ["pytest", "jaraco.text", "portend", "pyopenssl", "requests", "requests-toolbelt", "requests-unixsocket", "trustme", "pypytools", "pytest-mock", "pytest-rerunfailures", "pytest-watch"]),
+    "tornadoweb/tornado": ("", ["pytest"]),
+    "ipython/traitlets": ("", ["pytest", "pytest-mock", "argcomplete"]),
+    "pytest-dev/pytest-asyncio": ("", ["pytest", "hypothesis"]),
+    "pytest-dev/pytest-django": ("", ["pytest", "django", "django-configurations"]),
+    "py-pdf/pypdf": ("", ["pytest", "pillow", "cryptography", "pyyaml", "fpdf2", "pytest-socket", "pytest-timeout"]),
+    "hgrecco/pint": ("", ["pytest", "pytest-subtests", "pytest-benchmark", "numpy"]),
+    "python-babel/babel": ("", ["pytest", "freezegun", "pytz", "backports.zoneinfo;python_version<'3.9'"]),
+    "encode/django-rest-framework": ("", ["pytest", "pytest-django", "django", "pytz", "markdown", "pyyaml", "inflection", "uritemplate"]),
+    "getpelican/pelican": ("", ["pytest", "pytest-sugar", "pytest-xdist", "markdown", "lxml", "typogrify", "beautifulsoup4"]),
+    "mwouts/jupytext": ("src", ["pytest", "nbconvert", "ipykernel", "gitpython", "pytest-xdist"]),
+    "pypa/setuptools": ("", ["pytest", "pytest-xdist", "pytest-home", "pytest-subprocess", "jaraco.path", "jaraco.envs", "jaraco.test", "build", "virtualenv", "wheel", "filelock", "ini2toml", "tomli-w"]),
+    "sqlfluff/sqlfluff": ("src", ["pytest", "pytest-xdist", "hypothesis"]),
+    "scrapy/parsel": ("", ["pytest", "sybil", "psutil"]),
+    "scrapinghub/dateparser": ("", ["pytest", "parameterized", "fasttext", "langdetect", "gitpython"]),
+    "jd/tenacity": ("", ["pytest", "tornado", "trio", "typeguard"]),
+    "mkdocstrings/griffe": ("src", ["pytest", "pytest-randomly", "jsonschema", "mkdocstrings"]),
+}
+SETS = {"dev": DEV, "test": TEST, "held": HELD, "last": LAST, "final": FINAL}
+HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3, "last": 2, "final": 2}  # fixes of each project: older ones to learn from, and newer ones to measure
 
 
 def sh(*args: str, d: Path, env: dict[str, str] | None = None, timeout: float = 300, text: str | None = None) -> subprocess.CompletedProcess[str]:
@@ -113,7 +146,7 @@ def name_of(repo: str) -> str:
 
 
 def code_of(repo: str) -> tuple[str, list[str]]:
-    return (DEV | TEST | HELD | LAST)[repo]
+    return (DEV | TEST | HELD | LAST | FINAL)[repo]
 
 
 def env_of(work: Path, repo: str, d: Path) -> dict[str, str]:
@@ -130,7 +163,7 @@ def prepare(work: Path, repo: str) -> Path:
     if not src.exists():
         subprocess.run(["git", "clone", "-q", "--shallow-since=2026-04-01", f"https://github.com/{repo}", str(src)], check=True)
     if not venv.exists():
-        subprocess.run(["uv", "venv", "-q", "--seed", "--python", "3.12" if repo in LAST else "3", str(venv)], check=True)
+        subprocess.run(["uv", "venv", "-q", "--seed", "--python", "3.12" if repo in LAST | FINAL else "3", str(venv)], check=True)
         subprocess.run(["uv", "pip", "install", "-q", "--python", str(venv / "bin/python"), str(src), *code_of(repo)[1]], check=True)
     for site in venv.glob("lib/python*/site-packages"):  # the project itself runs from the checkout. What was installed has the fixes in it
         for f in (src / code_of(repo)[0]).glob("*/**/*.py"):
@@ -253,8 +286,9 @@ def tasks(work: Path, which: str) -> None:
                 break
             if n >= 60 and not found:
                 break
-        if which == "last" and len(found) < HISTORY + NEW[which]:
+        if which in ("last", "final") and len(found) < HISTORY + NEW[which]:
             print(name_of(repo), "left out, it has too few fixes that can be checked here:", len(found), flush=True)
+            shutil.rmtree(work / "venv" / name_of(repo), ignore_errors=True)
             return []
         for i, x in enumerate(found):
             x["role"] = "new" if i < NEW[which] else "history"
