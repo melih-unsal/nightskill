@@ -11,3 +11,8 @@ Done so far:
 
 The screen now:
 {{ screen }}
+{% if picture %}
+
+The picture shows the same screen. Your last action changed nothing in the list of controls: look at the picture for what
+the app draws and does not list (a page, a map, a shape), and whether the action worked there.
+{% endif %}

@@ -447,6 +447,34 @@ def test_nightskills_own_agent_does_it(monkeypatch) -> None:
         asyncio.run(T.show(me, SimpleNamespace(ask=ask), said.append))
 
 
+def test_the_model_sees_the_picture_when_the_list_of_controls_says_nothing(monkeypatch) -> None:
+    me = lesson([], task="Add a node")
+    on_screen(me, button("New"))
+    asked: list[tuple] = []
+    blind = False
+
+    async def ask(role, system, content, schema):  # noqa: ANN001, ANN202
+        asked.append((role, content))
+        if blind and role == "teacher":
+            raise ValueError("this model takes no images")
+        return T.Move(done=True) if len(me.shown) == 3 else T.Move(action="key", keys="Tab")
+
+    def do(*_):  # noqa: ANN001, ANN202
+        listed = len(me.shown) == 1
+        me.shown.append(S("key", keys="Tab", changed=["window 'Name' opened"] if listed else [], shot=b"jpeg"))
+        return "the screen is the same as before"
+
+    monkeypatch.setattr(me, "do", do)
+    asyncio.run(T.show(me, SimpleNamespace(ask=ask), lambda _m: None))
+    assert [r for r, _ in asked] == ["demonstrator", "teacher", "demonstrator", "teacher"]
+    assert asked[1][1][1]["type"] == "image" and "The picture shows" in asked[1][1][0]["text"] and "The picture shows" not in asked[2][1]
+    me.shown.clear()
+    asked.clear()
+    blind = True
+    asyncio.run(T.show(me, SimpleNamespace(ask=ask), lambda _m: None))
+    assert [r for r, _ in asked] == ["demonstrator", "teacher", "demonstrator", "demonstrator", "demonstrator"]
+
+
 def test_the_budget_stops_the_model() -> None:
     spent = T.Spent(0.1)
     spent.usd = 0.1
@@ -918,7 +946,7 @@ def test_a_tool_that_only_draws_is_proven_by_the_picture(tmp_path, monkeypatch) 
         text = (d / "tests" / "test_wave_tools.py").read_text()
         compile(text, "tests", "exec")
         return text
-    assert "rt.picture()" not in tests() and "the same as before it acted, so the test" in tests()
+    assert "rt.drew(" not in tests() and "the same as before it acted, so the test" in tests()
     spec.tests[0].drawn = True
     assert "assert rt.drew(blank, rt.picture())" in tests()
 
