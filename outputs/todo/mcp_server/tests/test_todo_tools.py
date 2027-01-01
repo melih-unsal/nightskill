@@ -94,7 +94,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'title': 'Test task 1'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Test task 1', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_todo_mark_done_1():

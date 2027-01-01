@@ -94,7 +94,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'order_id': '8', 'new_status': 'Paid'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'changed successfully', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_change_customer_status_1():
@@ -127,7 +127,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'name': 'Ada Lovelace', 'status': 'Churned'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'changed successfully', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_add_customer_1():
@@ -160,7 +160,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'name': 'Test Customer', 'email': 'test@example.com', 'company': 'Test Co', 'city': 'Testville', 'status': 'Lead'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Test Customer', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_search_customers_1():
@@ -191,7 +191,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'name': 'Ada'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Ada Lovelace', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_read_customer_1():
@@ -222,7 +222,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'customer_name': 'Ada Lovelace'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'ada@analytical.io', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_list_orders_by_status_1():
@@ -253,7 +253,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'status': 'Paid'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Guidance computer', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_read_order_1():
@@ -284,7 +284,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'order_id': '8'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Punch cards', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_update_customer_city_1():
@@ -317,7 +317,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'name': 'Ada Lovelace', 'city': 'Paris'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'changed successfully', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_admin_panel_filter_customers_by_status_1():
@@ -348,5 +348,5 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'status': 'Churned'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Dennis Ritchie', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

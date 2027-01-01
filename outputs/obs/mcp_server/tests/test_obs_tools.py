@@ -68,16 +68,18 @@ async def test_obs_add_text_source_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_add_text_source"], {'source_name': 'Title', 'text': 'Hello world'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_add_text_source", {'source_name': 'Title', 'text': 'Hello world'})
         rt.note_removed("obs_add_text_source", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Title', None), f"got {output!r}" + (
+    assert check(str(output), 'Title', None), rt.shown_note(was, {'source_name': 'Title', 'text': 'Hello world'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'source_name': 'Title', 'text': 'Hello world'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -94,23 +96,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'source_name': 'Title', 'text': 'Hello world'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Title', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'source_name': 'Title', 'text': 'Hello world'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_obs_add_text_source_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_add_text_source"], {'source_name': 'Subtitle', 'text': 'Good morning'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_add_text_source", {'source_name': 'Subtitle', 'text': 'Good morning'})
         rt.note_removed("obs_add_text_source", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Subtitle', None), f"got {output!r}" + (
+    assert check(str(output), 'Subtitle', None), rt.shown_note(was, {'source_name': 'Subtitle', 'text': 'Good morning'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'source_name': 'Subtitle', 'text': 'Good morning'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -127,23 +131,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'source_name': 'Subtitle', 'text': 'Good morning'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Subtitle', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'source_name': 'Subtitle', 'text': 'Good morning'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_obs_create_scene_collection_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_create_scene_collection"], {'collection_name': 'Interviews'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_create_scene_collection", {'collection_name': 'Interviews'})
         rt.note_removed("obs_create_scene_collection", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Interviews', None), f"got {output!r}" + (
+    assert check(str(output), 'Interviews', None), rt.shown_note(was, {'collection_name': 'Interviews'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'collection_name': 'Interviews'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -160,23 +166,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'collection_name': 'Interviews'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Interviews', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'collection_name': 'Interviews'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_obs_create_scene_collection_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_create_scene_collection"], {'collection_name': 'Podcasts'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_create_scene_collection", {'collection_name': 'Podcasts'})
         rt.note_removed("obs_create_scene_collection", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Podcasts', None), f"got {output!r}" + (
+    assert check(str(output), 'Podcasts', None), rt.shown_note(was, {'collection_name': 'Podcasts'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'collection_name': 'Podcasts'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -193,23 +201,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'collection_name': 'Podcasts'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Podcasts', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'collection_name': 'Podcasts'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_obs_add_scene_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_add_scene"], {'scene_name': 'Intro'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_add_scene", {'scene_name': 'Intro'})
         rt.note_removed("obs_add_scene", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Intro', None), f"got {output!r}" + (
+    assert check(str(output), 'Intro', None), rt.shown_note(was, {'scene_name': 'Intro'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'scene_name': 'Intro'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -226,23 +236,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'scene_name': 'Intro'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Intro', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'scene_name': 'Intro'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_obs_add_scene_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_add_scene"], {'scene_name': 'Gameplay'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_add_scene", {'scene_name': 'Gameplay'})
         rt.note_removed("obs_add_scene", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Gameplay', None), f"got {output!r}" + (
+    assert check(str(output), 'Gameplay', None), rt.shown_note(was, {'scene_name': 'Gameplay'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'scene_name': 'Gameplay'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -259,23 +271,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'scene_name': 'Gameplay'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Gameplay', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'scene_name': 'Gameplay'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_obs_turn_on_studio_mode_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_turn_on_studio_mode"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_turn_on_studio_mode", {})
         rt.note_removed("obs_turn_on_studio_mode", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Preview: Scene', None), f"got {output!r}" + (
+    assert check(str(output), 'Preview: Scene', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -292,23 +306,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Preview: Scene', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_obs_create_profile_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_create_profile"], {'profile_name': 'Podcast'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_create_profile", {'profile_name': 'Podcast'})
         rt.note_removed("obs_create_profile", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Podcast', None), f"got {output!r}" + (
+    assert check(str(output), 'Podcast', None), rt.shown_note(was, {'profile_name': 'Podcast'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'profile_name': 'Podcast'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -325,23 +341,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'profile_name': 'Podcast'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Podcast', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'profile_name': 'Podcast'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_obs_create_profile_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["obs_create_profile"], {'profile_name': 'Streaming'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("obs_create_profile", {'profile_name': 'Streaming'})
         rt.note_removed("obs_create_profile", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Streaming', None), f"got {output!r}" + (
+    assert check(str(output), 'Streaming', None), rt.shown_note(was, {'profile_name': 'Streaming'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'profile_name': 'Streaming'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -358,5 +376,5 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'profile_name': 'Streaming'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Streaming', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'profile_name': 'Streaming'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

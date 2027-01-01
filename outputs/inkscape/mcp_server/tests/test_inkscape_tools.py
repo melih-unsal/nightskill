@@ -68,16 +68,18 @@ async def test_inkscape_make_qr_code_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["inkscape_make_qr_code"], {'text': 'https://example.com'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})
         rt.note_removed("inkscape_make_qr_code", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'text': 'https://example.com'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'text': 'https://example.com'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -94,23 +96,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'text': 'https://example.com'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'text': 'https://example.com'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_inkscape_make_qr_code_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["inkscape_make_qr_code"], {'text': 'https://inkscape.org'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_make_qr_code", {'text': 'https://inkscape.org'})
         rt.note_removed("inkscape_make_qr_code", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'text': 'https://inkscape.org'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'text': 'https://inkscape.org'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -127,7 +131,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'text': 'https://inkscape.org'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'text': 'https://inkscape.org'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_inkscape_set_size_1():
@@ -135,16 +139,18 @@ async def test_inkscape_set_size_1():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_set_size"], {'width': '80', 'height': '60'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_set_size", {'width': '80', 'height': '60'})
         rt.note_removed("inkscape_set_size", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '80', None), f"got {output!r}" + (
+    assert check(str(output), '80', None), rt.shown_note(was, {'width': '80', 'height': '60'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'width': '80', 'height': '60'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_set_size_2():
@@ -152,16 +158,18 @@ async def test_inkscape_set_size_2():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_set_size"], {'width': '120', 'height': '45'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_set_size", {'width': '120', 'height': '45'})
         rt.note_removed("inkscape_set_size", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '120', None), f"got {output!r}" + (
+    assert check(str(output), '120', None), rt.shown_note(was, {'width': '120', 'height': '45'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'width': '120', 'height': '45'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_move_to_1():
@@ -169,16 +177,18 @@ async def test_inkscape_move_to_1():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_move_to"], {'x': '20', 'y': '30'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_move_to", {'x': '20', 'y': '30'})
         rt.note_removed("inkscape_move_to", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Group of 2 objects in layer Layer 1. Click selection again to toggle scale/', None), f"got {output!r}" + (
+    assert check(str(output), 'Group of 2 objects in layer Layer 1. Click selection again to toggle scale/', None), rt.shown_note(was, {'x': '20', 'y': '30'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'x': '20', 'y': '30'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_move_to_2():
@@ -186,32 +196,36 @@ async def test_inkscape_move_to_2():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_move_to"], {'x': '45', 'y': '60'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_move_to", {'x': '45', 'y': '60'})
         rt.note_removed("inkscape_move_to", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'x': '45', 'y': '60'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'x': '45', 'y': '60'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_make_calendar_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["inkscape_make_calendar"], {'year': '2027', 'month': '3'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_make_calendar", {'year': '2027', 'month': '3'})
         rt.note_removed("inkscape_make_calendar", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'year': '2027', 'month': '3'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'year': '2027', 'month': '3'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -228,23 +242,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'year': '2027', 'month': '3'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'year': '2027', 'month': '3'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_inkscape_make_calendar_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["inkscape_make_calendar"], {'year': '2028', 'month': '7'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_make_calendar", {'year': '2028', 'month': '7'})
         rt.note_removed("inkscape_make_calendar", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'year': '2028', 'month': '7'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'year': '2028', 'month': '7'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -261,7 +277,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'year': '2028', 'month': '7'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'year': '2028', 'month': '7'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_inkscape_fit_page_to_drawing_1():
@@ -269,16 +285,18 @@ async def test_inkscape_fit_page_to_drawing_1():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_fit_page_to_drawing"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_fit_page_to_drawing", {})
         rt.note_removed("inkscape_fit_page_to_drawing", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_rotate_drawing_1():
@@ -286,16 +304,18 @@ async def test_inkscape_rotate_drawing_1():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_rotate_drawing"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_rotate_drawing", {})
         rt.note_removed("inkscape_rotate_drawing", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Group of 2 objects in layer Layer 1.', None), f"got {output!r}" + (
+    assert check(str(output), 'Group of 2 objects in layer Layer 1.', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_save_as_1():
@@ -303,16 +323,18 @@ async def test_inkscape_save_as_1():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_save_as"], {'file_path': '/tmp/drawing.svg'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_save_as", {'file_path': '/tmp/drawing.svg'})
         rt.note_removed("inkscape_save_as", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'file_path': '/tmp/drawing.svg'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_path': '/tmp/drawing.svg'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_save_as_2():
@@ -320,16 +342,18 @@ async def test_inkscape_save_as_2():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_save_as"], {'file_path': '/tmp/poster.svg'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_save_as", {'file_path': '/tmp/poster.svg'})
         rt.note_removed("inkscape_save_as", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'file_path': '/tmp/poster.svg'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_path': '/tmp/poster.svg'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_export_png_1():
@@ -337,16 +361,18 @@ async def test_inkscape_export_png_1():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_export_png"], {'path': '/tmp/drawing.png'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_export_png", {'path': '/tmp/drawing.png'})
         rt.note_removed("inkscape_export_png", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '/tmp/drawing.png.', None), f"got {output!r}" + (
+    assert check(str(output), '/tmp/drawing.png.', None), rt.shown_note(was, {'path': '/tmp/drawing.png'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'path': '/tmp/drawing.png'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_export_png_2():
@@ -354,32 +380,36 @@ async def test_inkscape_export_png_2():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_export_png"], {'path': '/tmp/poster.png'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_export_png", {'path': '/tmp/poster.png'})
         rt.note_removed("inkscape_export_png", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '/tmp/poster.png.', None), f"got {output!r}" + (
+    assert check(str(output), '/tmp/poster.png.', None), rt.shown_note(was, {'path': '/tmp/poster.png'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'path': '/tmp/poster.png'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_set_page_size_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["inkscape_set_page_size"], {'width': '120', 'height': '80'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_set_page_size", {'width': '120', 'height': '80'})
         rt.note_removed("inkscape_set_page_size", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '120', None), f"got {output!r}" + (
+    assert check(str(output), '120', None), rt.shown_note(was, {'width': '120', 'height': '80'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'width': '120', 'height': '80'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -396,23 +426,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'width': '120', 'height': '80'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '120', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'width': '120', 'height': '80'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_inkscape_set_page_size_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["inkscape_set_page_size"], {'width': '210', 'height': '297'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_set_page_size", {'width': '210', 'height': '297'})
         rt.note_removed("inkscape_set_page_size", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '210', None), f"got {output!r}" + (
+    assert check(str(output), '210', None), rt.shown_note(was, {'width': '210', 'height': '297'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'width': '210', 'height': '297'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -429,7 +461,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'width': '210', 'height': '297'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '210', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'width': '210', 'height': '297'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_inkscape_set_opacity_of_all_objects_1():
@@ -437,16 +469,18 @@ async def test_inkscape_set_opacity_of_all_objects_1():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_set_opacity_of_all_objects"], {'opacity': '40'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_set_opacity_of_all_objects", {'opacity': '40'})
         rt.note_removed("inkscape_set_opacity_of_all_objects", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Group of 2 objects in layer Layer 1.', None), f"got {output!r}" + (
+    assert check(str(output), 'Group of 2 objects in layer Layer 1.', None), rt.shown_note(was, {'opacity': '40'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'opacity': '40'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_inkscape_set_opacity_of_all_objects_2():
@@ -454,14 +488,16 @@ async def test_inkscape_set_opacity_of_all_objects_2():
     async with Client(server.mcp) as client:
         await client.call_tool("inkscape_make_qr_code", {'text': 'https://example.com'})  # setup
         before = rt.read_before(server.APP, server.SPECS["inkscape_set_opacity_of_all_objects"], {'opacity': '75'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("inkscape_set_opacity_of_all_objects", {'opacity': '75'})
         rt.note_removed("inkscape_set_opacity_of_all_objects", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {'opacity': '75'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'opacity': '75'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

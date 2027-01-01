@@ -68,16 +68,18 @@ async def test_libreoffice_writer_write_text_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_write_text"], {'text': 'hello world'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})
         rt.note_removed("libreoffice_writer_write_text", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hello world', None), f"got {output!r}" + (
+    assert check(str(output), 'hello world', None), rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -94,7 +96,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'text': 'hello world'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'hello world', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'text': 'hello world'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_writer_count_words_1():
@@ -132,16 +134,18 @@ async def test_libreoffice_writer_save_document_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_save_document"], {'file_name': 'my_document'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_save_document", {'file_name': 'my_document'})
         rt.note_removed("libreoffice_writer_save_document", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'my_document', None), f"got {output!r}" + (
+    assert check(str(output), 'my_document', None), rt.shown_note(was, {'file_name': 'my_document'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_name': 'my_document'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_extend_selection_left_1():
@@ -164,32 +168,36 @@ async def test_libreoffice_writer_insert_page_break_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_page_break"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_insert_page_break", {})
         rt.note_removed("libreoffice_writer_insert_page_break", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Pages 1 and 2 of 2', None), f"got {output!r}" + (
+    assert check(str(output), 'Pages 1 and 2 of 2', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_insert_endnote_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_endnote"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_insert_endnote", {})
         rt.note_removed("libreoffice_writer_insert_endnote", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Page', None), f"got {output!r}" + (
+    assert check(str(output), 'Page', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -206,7 +214,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Page', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_writer_open_word_count_dialog_1():
@@ -229,16 +237,18 @@ async def test_libreoffice_writer_make_text_bold_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_make_text_bold"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_make_text_bold", {})
         rt.note_removed("libreoffice_writer_make_text_bold", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Selected: 2 words', None), f"got {output!r}" + (
+    assert check(str(output), 'Selected: 2 words', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_set_line_spacing_1_15_1():
@@ -246,16 +256,18 @@ async def test_libreoffice_writer_set_line_spacing_1_15_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_set_line_spacing_1_15"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_set_line_spacing_1_15", {})
         rt.note_removed("libreoffice_writer_set_line_spacing_1_15", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '2 words', None), f"got {output!r}" + (
+    assert check(str(output), '2 words', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_copy_selection_1():
@@ -263,16 +275,18 @@ async def test_libreoffice_writer_copy_selection_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_copy_selection"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_copy_selection", {})
         rt.note_removed("libreoffice_writer_copy_selection", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Selected: 2 words', None), f"got {output!r}" + (
+    assert check(str(output), 'Selected: 2 words', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_undo_1():
@@ -280,16 +294,18 @@ async def test_libreoffice_writer_undo_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_undo"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_undo", {})
         rt.note_removed("libreoffice_writer_undo", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_find_replace_1():
@@ -297,16 +313,18 @@ async def test_libreoffice_writer_find_replace_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'apple banana apple'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_find_replace"], {'find': 'apple', 'replace': 'pear'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_find_replace", {'find': 'apple', 'replace': 'pear'})
         rt.note_removed("libreoffice_writer_find_replace", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'pear banana pear', None), f"got {output!r}" + (
+    assert check(str(output), 'pear banana pear', None), rt.shown_note(was, {'find': 'apple', 'replace': 'pear'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'find': 'apple', 'replace': 'pear'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_find_all_1():
@@ -329,32 +347,36 @@ async def test_libreoffice_writer_insert_comment_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'Test item 1'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_comment"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_insert_comment", {})
         rt.note_removed("libreoffice_writer_insert_comment", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Test item 1', None), f"got {output!r}" + (
+    assert check(str(output), 'Test item 1', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_new_text_document_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_new_text_document"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_new_text_document", {})
         rt.note_removed("libreoffice_writer_new_text_document", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Untitled', None), f"got {output!r}" + (
+    assert check(str(output), 'Untitled', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -371,7 +393,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Untitled', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_writer_open_autotext_1():
@@ -402,7 +424,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Header', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_writer_save_as_1():
@@ -410,16 +432,18 @@ async def test_libreoffice_writer_save_as_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_save_as"], {'file_name': 'test_doc'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_save_as", {'file_name': 'test_doc'})
         rt.note_removed("libreoffice_writer_save_as", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'test_doc', None), f"got {output!r}" + (
+    assert check(str(output), 'test_doc', None), rt.shown_note(was, {'file_name': 'test_doc'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'file_name': 'test_doc'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_insert_footnote_1():
@@ -427,16 +451,18 @@ async def test_libreoffice_writer_insert_footnote_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'Test item 1'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_footnote"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_insert_footnote", {})
         rt.note_removed("libreoffice_writer_insert_footnote", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Page', None), f"got {output!r}" + (
+    assert check(str(output), 'Page', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_insert_bookmark_1():
@@ -444,16 +470,18 @@ async def test_libreoffice_writer_insert_bookmark_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_bookmark"], {'name': 'MyMark'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_insert_bookmark", {'name': 'MyMark'})
         rt.note_removed("libreoffice_writer_insert_bookmark", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hello world', None), f"got {output!r}" + (
+    assert check(str(output), 'hello world', None), rt.shown_note(was, {'name': 'MyMark'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'name': 'MyMark'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_apply_font_color_1():
@@ -461,16 +489,18 @@ async def test_libreoffice_writer_apply_font_color_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_apply_font_color"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_apply_font_color", {})
         rt.note_removed("libreoffice_writer_apply_font_color", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Selected', None), f"got {output!r}" + (
+    assert check(str(output), 'Selected', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_highlight_text_1():
@@ -478,16 +508,18 @@ async def test_libreoffice_writer_highlight_text_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_highlight_text"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_highlight_text", {})
         rt.note_removed("libreoffice_writer_highlight_text", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Selected', None), f"got {output!r}" + (
+    assert check(str(output), 'Selected', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_open_business_cards_1():
@@ -518,7 +550,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Label', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_writer_spelling_check_1():
@@ -556,16 +588,18 @@ async def test_libreoffice_writer_cut_found_text_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'apple banana'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_cut_found_text"], {'find_text': 'apple'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_cut_found_text", {'find_text': 'apple'})
         rt.note_removed("libreoffice_writer_cut_found_text", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'banana', None), f"got {output!r}" + (
+    assert check(str(output), 'banana', None), rt.shown_note(was, {'find_text': 'apple'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'find_text': 'apple'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_redo_1():
@@ -574,16 +608,18 @@ async def test_libreoffice_writer_redo_1():
         await client.call_tool("libreoffice_writer_write_text", {'text': 'hello world'})  # setup
         await client.call_tool("libreoffice_writer_undo", {})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_redo"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_redo", {})
         rt.note_removed("libreoffice_writer_redo", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hello', None), f"got {output!r}" + (
+    assert check(str(output), 'hello', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_libreoffice_writer_accessibility_check_1():
@@ -605,16 +641,18 @@ async def test_libreoffice_writer_move_cursor_to_end_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_move_cursor_to_end"], {'text': 'hello world'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_move_cursor_to_end", {'text': 'hello world'})
         rt.note_removed("libreoffice_writer_move_cursor_to_end", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hello world', None), f"got {output!r}" + (
+    assert check(str(output), 'hello world', None), rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -631,23 +669,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'text': 'hello world'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'hello world', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'text': 'hello world'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_writer_insert_chart_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_insert_chart"], {'text': 'hello world'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_insert_chart", {'text': 'hello world'})
         rt.note_removed("libreoffice_writer_insert_chart", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'hello world', None), f"got {output!r}" + (
+    assert check(str(output), 'hello world', None), rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'text': 'hello world'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -664,23 +704,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'text': 'hello world'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'hello world', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'text': 'hello world'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_writer_update_selected_style_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_update_selected_style"], {'text': 'Test item 1'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_update_selected_style", {'text': 'Test item 1'})
         rt.note_removed("libreoffice_writer_update_selected_style", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Test item 1', None), f"got {output!r}" + (
+    assert check(str(output), 'Test item 1', None), rt.shown_note(was, {'text': 'Test item 1'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'text': 'Test item 1'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -697,7 +739,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'text': 'Test item 1'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Test item 1', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'text': 'Test item 1'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_libreoffice_writer_new_style_from_selection_1():
@@ -705,14 +747,16 @@ async def test_libreoffice_writer_new_style_from_selection_1():
     async with Client(server.mcp) as client:
         await client.call_tool("libreoffice_writer_write_text", {'text': 'Sample text for style'})  # setup
         before = rt.read_before(server.APP, server.SPECS["libreoffice_writer_new_style_from_selection"], {'style_name': 'MyCustomStyle'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("libreoffice_writer_new_style_from_selection", {'style_name': 'MyCustomStyle'})
         rt.note_removed("libreoffice_writer_new_style_from_selection", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'words', None), f"got {output!r}" + (
+    assert check(str(output), 'words', None), rt.shown_note(was, {'style_name': 'MyCustomStyle'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'style_name': 'MyCustomStyle'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")

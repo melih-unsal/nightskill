@@ -71,7 +71,7 @@ async def test_bygfoot_read_finances_1():
         blank = rt.picture()
         result = await client.call_tool("bygfoot_read_finances", {})
     output = said(result)
-    assert check(str(output), 'Income', None), f"got {output!r}" + (
+    assert check(str(output), 'Income', None), rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
@@ -79,7 +79,7 @@ async def test_bygfoot_read_finances_1():
 rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Income'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_read_finances", {})
@@ -95,7 +95,7 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Income', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_read_fixtures_1():
@@ -105,7 +105,7 @@ async def test_bygfoot_read_fixtures_1():
         blank = rt.picture()
         result = await client.call_tool("bygfoot_read_fixtures", {})
     output = said(result)
-    assert check(str(output), 'Week 6 Round 1', None), f"got {output!r}" + (
+    assert check(str(output), 'Week 6 Round 1', None), rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
@@ -113,7 +113,7 @@ async def test_bygfoot_read_fixtures_1():
 rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Week 6 Round 1'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_read_fixtures", {})
@@ -129,7 +129,7 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Week 6 Round 1', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_read_league_table_1():
@@ -139,7 +139,7 @@ async def test_bygfoot_read_league_table_1():
         blank = rt.picture()
         result = await client.call_tool("bygfoot_read_league_table", {})
     output = said(result)
-    assert check(str(output), 'Urvalsdeild', None), f"got {output!r}" + (
+    assert check(str(output), 'Urvalsdeild', None), rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
@@ -147,7 +147,7 @@ async def test_bygfoot_read_league_table_1():
 rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Urvalsdeild'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_read_league_table", {})
@@ -163,7 +163,7 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Urvalsdeild', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_read_next_opponent_1():
@@ -187,7 +187,7 @@ async def test_bygfoot_read_next_opponent_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Your next opponent', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_read_squad_1():
@@ -197,7 +197,7 @@ async def test_bygfoot_read_squad_1():
         blank = rt.picture()
         result = await client.call_tool("bygfoot_read_squad", {})
     output = said(result)
-    assert check(str(output), 'Kazimir Denness', None), f"got {output!r}" + (
+    assert check(str(output), 'Kazimir Denness', None), rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
@@ -205,7 +205,7 @@ async def test_bygfoot_read_squad_1():
 rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Kazimir Denness'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_read_squad", {})
@@ -221,27 +221,28 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Kazimir Denness', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_swap_players_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_swap_players"], {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_swap_players", {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'})
         rt.note_removed("bygfoot_swap_players", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Ladislao Akam', None), f"got {output!r}" + (
+    assert check(str(output), 'Ladislao Akam', None), rt.shown_note(was, {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Ladislao Akam'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.shown_note(was, {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'}, output) + rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_swap_players", {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'})
@@ -257,7 +258,7 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Ladislao Akam', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'first_player': 'Ladislao Akam', 'second_player': 'Kazimir Denness'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_read_transfer_list_1():
@@ -267,7 +268,7 @@ async def test_bygfoot_read_transfer_list_1():
         blank = rt.picture()
         result = await client.call_tool("bygfoot_read_transfer_list", {})
     output = said(result)
-    assert check(str(output), 'Jody Fulford', None), f"got {output!r}" + (
+    assert check(str(output), 'Jody Fulford', None), rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
@@ -275,7 +276,7 @@ async def test_bygfoot_read_transfer_list_1():
 rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Jody Fulford'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_read_transfer_list", {})
@@ -291,27 +292,28 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Jody Fulford', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_put_on_transfer_list_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_put_on_transfer_list"], {'player': 'Luke Rainerio'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_put_on_transfer_list", {'player': 'Luke Rainerio'})
         rt.note_removed("bygfoot_put_on_transfer_list", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Luke Rainerio', None), f"got {output!r}" + (
+    assert check(str(output), 'Luke Rainerio', None), rt.shown_note(was, {'player': 'Luke Rainerio'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'player': 'Luke Rainerio'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Luke Rainerio'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.shown_note(was, {'player': 'Luke Rainerio'}, output) + rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_put_on_transfer_list", {'player': 'Luke Rainerio'})
@@ -327,7 +329,7 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {'player': 'Luke Rainerio'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Luke Rainerio', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'player': 'Luke Rainerio'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_rearrange_team_1():
@@ -335,36 +337,39 @@ async def test_bygfoot_rearrange_team_1():
     async with Client(server.mcp) as client:
         await client.call_tool("bygfoot_swap_players", {'first_player': 'Kazimir Denness', 'second_player': 'Ladislao Akam'})  # setup
         before = rt.read_before(server.APP, server.SPECS["bygfoot_rearrange_team"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_rearrange_team", {})
         rt.note_removed("bygfoot_rearrange_team", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Kazimir Denness', None), f"got {output!r}" + (
+    assert check(str(output), 'Kazimir Denness', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_bygfoot_set_formation_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_set_formation"], {'formation': '433'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_set_formation", {'formation': '433'})
         rt.note_removed("bygfoot_set_formation", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '"name": "Vasili Isidore", "cpos": "F"', None), f"got {output!r}" + (
+    assert check(str(output), '"name": "Vasili Isidore", "cpos": "F"', None), rt.shown_note(was, {'formation': '433'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'formation': '433'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), '"name": "Vasili Isidore", "cpos": "F"'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.shown_note(was, {'formation': '433'}, output) + rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_set_formation", {'formation': '433'})
@@ -380,23 +385,25 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {'formation': '433'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '"name": "Vasili Isidore", "cpos": "F"', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'formation': '433'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_set_playing_style_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_set_playing_style"], {'style': 'Attack'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_set_playing_style", {'style': 'Attack'})
         rt.note_removed("bygfoot_set_playing_style", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, 'checked'), f"got {output!r}" + (
+    assert check(str(output), None, 'checked'), rt.shown_note(was, {'style': 'Attack'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'style': 'Attack'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -413,24 +420,21 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'style': 'Attack'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, 'checked'), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'style': 'Attack'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_play_week_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_play_week"], {})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_play_week", {})
         rt.note_removed("bygfoot_play_week", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
     blank = rt.picture()
     try:
@@ -453,20 +457,21 @@ async def test_bygfoot_make_transfer_offer_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_make_transfer_offer"], {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_make_transfer_offer", {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600})
         rt.note_removed("bygfoot_make_transfer_offer", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Your offer', None), f"got {output!r}" + (
+    assert check(str(output), 'Your offer', None), rt.shown_note(was, {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'Your offer'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.shown_note(was, {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600}, output) + rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("bygfoot_make_transfer_offer", {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600})
@@ -482,7 +487,7 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Your offer', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'player': 'Jody Fulford', 'fee': 62000, 'wage': 600}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_remove_from_transfer_list_1():
@@ -490,31 +495,30 @@ async def test_bygfoot_remove_from_transfer_list_1():
     async with Client(server.mcp) as client:
         await client.call_tool("bygfoot_put_on_transfer_list", {'player': 'Kazimir Denness'})  # setup
         before = rt.read_before(server.APP, server.SPECS["bygfoot_remove_from_transfer_list"], {'player': 'Kazimir Denness'})
+        was = rt.everywhere()
+        blank = rt.picture()
         result = await client.call_tool("bygfoot_remove_from_transfer_list", {'player': 'Kazimir Denness'})
     output = said(result)
-    assert check(str(output), 'Jody Fulford', None), f"got {output!r}" + (
+    assert check(str(output), 'Jody Fulford', None), rt.shown_note(was, {'player': 'Kazimir Denness'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'player': 'Kazimir Denness'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_bygfoot_offer_new_contract_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_offer_new_contract"], {'player_row': 'Luke Rainerio'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_offer_new_contract", {'player_row': 'Luke Rainerio'})
         rt.note_removed("bygfoot_offer_new_contract", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'player_row': 'Luke Rainerio'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
     try:
         async with Client(server.mcp) as client:
@@ -530,24 +534,23 @@ async def test_bygfoot_offer_new_contract_1():
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'player_row': 'Luke Rainerio'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
-    assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_set_boost_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_set_boost"], {'boost': 'On'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_set_boost", {'boost': 'On'})
         rt.note_removed("bygfoot_set_boost", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, 'checked'), f"got {output!r}" + (
+    assert check(str(output), None, 'checked'), rt.shown_note(was, {'boost': 'On'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'boost': 'On'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -564,23 +567,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'boost': 'On'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, 'checked'), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'boost': 'On'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_bygfoot_set_boost_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["bygfoot_set_boost"], {'boost': 'Anti'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("bygfoot_set_boost", {'boost': 'Anti'})
         rt.note_removed("bygfoot_set_boost", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, 'checked'), f"got {output!r}" + (
+    assert check(str(output), None, 'checked'), rt.shown_note(was, {'boost': 'Anti'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'boost': 'Anti'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -597,5 +602,5 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'boost': 'Anti'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, 'checked'), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'boost': 'Anti'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

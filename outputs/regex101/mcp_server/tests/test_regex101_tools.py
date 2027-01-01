@@ -92,7 +92,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'pattern': '\\d+', 'test_string': 'abc 123 def 45'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '2 matches', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_regex101_substitute_1():
@@ -125,7 +125,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'pattern': '\\d+', 'test_string': 'abc 123 def 45', 'replacement': 'N'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, 'abc N def N'), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_regex101_switch_flavor_1():
@@ -158,5 +158,5 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'flavor': 'JavaScript'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'JavaScript', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

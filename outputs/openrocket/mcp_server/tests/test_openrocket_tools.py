@@ -68,16 +68,18 @@ async def test_openrocket_add_simulation_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_add_simulation"], {'windspeed': '3', 'altitude': '100'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_add_simulation", {'windspeed': '3', 'altitude': '100'})
         rt.note_removed("openrocket_add_simulation", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Simulation 6', None), f"got {output!r}" + (
+    assert check(str(output), 'Simulation 6', None), rt.shown_note(was, {'windspeed': '3', 'altitude': '100'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'windspeed': '3', 'altitude': '100'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -94,37 +96,41 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'windspeed': '3', 'altitude': '100'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Simulation 6', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'windspeed': '3', 'altitude': '100'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_delete_configuration_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_delete_configuration"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         result = await client.call_tool("openrocket_delete_configuration", {})
     output = said(result)
-    assert check(str(output), 'A8-3', None), f"got {output!r}" + (
+    assert check(str(output), 'A8-3', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_openrocket_duplicate_component_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_duplicate_component"], {'component': 'Trapezoidal fin set'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_duplicate_component", {'component': 'Trapezoidal fin set'})
         rt.note_removed("openrocket_duplicate_component", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Trapezoidal fin set', None), f"got {output!r}" + (
+    assert check(str(output), 'Trapezoidal fin set', None), rt.shown_note(was, {'component': 'Trapezoidal fin set'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'component': 'Trapezoidal fin set'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -141,23 +147,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'component': 'Trapezoidal fin set'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Trapezoidal fin set', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'component': 'Trapezoidal fin set'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_duplicate_configuration_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_duplicate_configuration"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_duplicate_configuration", {})
         rt.note_removed("openrocket_duplicate_configuration", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'C6', None), f"got {output!r}" + (
+    assert check(str(output), 'C6', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -174,23 +182,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'C6', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_edit_simulation_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_edit_simulation"], {'simulation': 'Simulation 2 [B4-4]', 'name': 'Renamed Sim', 'average_windspeed': '3', 'altitude': '10'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_edit_simulation", {'simulation': 'Simulation 2 [B4-4]', 'name': 'Renamed Sim', 'average_windspeed': '3', 'altitude': '10'})
         rt.note_removed("openrocket_edit_simulation", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Renamed Sim', None), f"got {output!r}" + (
+    assert check(str(output), 'Renamed Sim', None), rt.shown_note(was, {'simulation': 'Simulation 2 [B4-4]', 'name': 'Renamed Sim', 'average_windspeed': '3', 'altitude': '10'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'simulation': 'Simulation 2 [B4-4]', 'name': 'Renamed Sim', 'average_windspeed': '3', 'altitude': '10'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -207,23 +217,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'simulation': 'Simulation 2 [B4-4]', 'name': 'Renamed Sim', 'average_windspeed': '3', 'altitude': '10'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Renamed Sim', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'simulation': 'Simulation 2 [B4-4]', 'name': 'Renamed Sim', 'average_windspeed': '3', 'altitude': '10'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_move_component_down_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_move_component_down"], {'component': 'Nose cone'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_move_component_down", {'component': 'Nose cone'})
         rt.note_removed("openrocket_move_component_down", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Nose cone', None), f"got {output!r}" + (
+    assert check(str(output), 'Nose cone', None), rt.shown_note(was, {'component': 'Nose cone'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'component': 'Nose cone'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -240,7 +252,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'component': 'Nose cone'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Nose cone', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'component': 'Nose cone'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_read_component_analysis_1():
@@ -320,37 +332,41 @@ async def test_openrocket_read_simulations_1():
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Simulation 1', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_reset_launch_conditions_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_reset_launch_conditions"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         result = await client.call_tool("openrocket_reset_launch_conditions", {})
     output = said(result)
-    assert check(str(output), 'Simulation 1', None), f"got {output!r}" + (
+    assert check(str(output), 'Simulation 1', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_openrocket_save_as_overwrite_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_save_as_overwrite"], {'filename': 'simple-rocket-copy2.ork'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_save_as_overwrite", {'filename': 'simple-rocket-copy2.ork'})
         rt.note_removed("openrocket_save_as_overwrite", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'simple', None), f"got {output!r}" + (
+    assert check(str(output), 'simple', None), rt.shown_note(was, {'filename': 'simple-rocket-copy2.ork'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'filename': 'simple-rocket-copy2.ork'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -367,7 +383,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'filename': 'simple-rocket-copy2.ork'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'simple', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'filename': 'simple-rocket-copy2.ork'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_save_decal_1():
@@ -375,32 +391,36 @@ async def test_openrocket_save_decal_1():
     async with Client(server.mcp) as client:
         await client.call_tool("openrocket_set_nose_cone", {'length': 12})  # setup
         before = rt.read_before(server.APP, server.SPECS["openrocket_save_decal"], {'decal': 'decals/TailStripe.png', 'file_name': '/tmp/nightskill-samples/TailStripe2.png'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_save_decal", {'decal': 'decals/TailStripe.png', 'file_name': '/tmp/nightskill-samples/TailStripe2.png'})
         rt.note_removed("openrocket_save_decal", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '*A simple model rocket', None), f"got {output!r}" + (
+    assert check(str(output), '*A simple model rocket', None), rt.shown_note(was, {'decal': 'decals/TailStripe.png', 'file_name': '/tmp/nightskill-samples/TailStripe2.png'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'decal': 'decals/TailStripe.png', 'file_name': '/tmp/nightskill-samples/TailStripe2.png'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_openrocket_save_default_launch_conditions_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_save_default_launch_conditions"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_save_default_launch_conditions", {})
         rt.note_removed("openrocket_save_default_launch_conditions", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Simulation 1', None), f"got {output!r}" + (
+    assert check(str(output), 'Simulation 1', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -417,23 +437,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Simulation 1', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_save_design_as_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_save_design_as"], {'filename': 'result.ork'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_save_design_as", {'filename': 'result.ork'})
         rt.note_removed("openrocket_save_design_as", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'result.ork', None), f"got {output!r}" + (
+    assert check(str(output), 'result.ork', None), rt.shown_note(was, {'filename': 'result.ork'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'filename': 'result.ork'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -450,23 +472,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'filename': 'result.ork'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'result.ork', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'filename': 'result.ork'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_scale_design_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_scale_design"], {'scale_target': 'Entire rocket', 'scaling_percent': '150'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_scale_design", {'scale_target': 'Entire rocket', 'scaling_percent': '150'})
         rt.note_removed("openrocket_scale_design", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'Entire rocket', None), f"got {output!r}" + (
+    assert check(str(output), 'Entire rocket', None), rt.shown_note(was, {'scale_target': 'Entire rocket', 'scaling_percent': '150'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'scale_target': 'Entire rocket', 'scaling_percent': '150'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -483,12 +507,13 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'scale_target': 'Entire rocket', 'scaling_percent': '150'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'Entire rocket', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'scale_target': 'Entire rocket', 'scaling_percent': '150'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_set_body_tube_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Length": "31 cm"'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -505,16 +530,17 @@ async def test_openrocket_set_body_tube_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'length': 31}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'length': 31}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'length': 31}, output) + f"got {output!r}"
 
 async def test_openrocket_set_centering_ring_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Thickness": "0.3 cm"'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -531,27 +557,29 @@ async def test_openrocket_set_centering_ring_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'thickness': 0.3}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'thickness': 0.3}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'thickness': 0.3}, output) + f"got {output!r}"
 
 async def test_openrocket_set_ignition_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_set_ignition"], {'configuration': '[B4-4]', 'ignition_at': 'Launch'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_set_ignition", {'configuration': '[B4-4]', 'ignition_at': 'Launch'})
         rt.note_removed("openrocket_set_ignition", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '[B4-4]', None), f"got {output!r}" + (
+    assert check(str(output), '[B4-4]', None), rt.shown_note(was, {'configuration': '[B4-4]', 'ignition_at': 'Launch'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'configuration': '[B4-4]', 'ignition_at': 'Launch'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -568,12 +596,13 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'configuration': '[B4-4]', 'ignition_at': 'Launch'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '[B4-4]', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'configuration': '[B4-4]', 'ignition_at': 'Launch'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_set_launch_lug_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Length": "4.2 cm"'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -590,16 +619,17 @@ async def test_openrocket_set_launch_lug_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'length': 4.2}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'length': 4.2}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'length': 4.2}, output) + f"got {output!r}"
 
 async def test_openrocket_set_mass_component_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Mass": "3 g"'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -616,27 +646,29 @@ async def test_openrocket_set_mass_component_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'mass': 3}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'mass': 3}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'mass': 3}, output) + f"got {output!r}"
 
 async def test_openrocket_set_motor_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_set_motor"], {'motor': '[B4-4]'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_set_motor", {'motor': '[B4-4]'})
         rt.note_removed("openrocket_set_motor", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'B4-4', None), f"got {output!r}" + (
+    assert check(str(output), 'B4-4', None), rt.shown_note(was, {'motor': '[B4-4]'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'motor': '[B4-4]'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -653,7 +685,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'motor': '[B4-4]'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'B4-4', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'motor': '[B4-4]'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
     args, other_args = {'motor': '[B4-4]'}, {'motor': '[No motors]'}
     try:
@@ -679,6 +711,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
 async def test_openrocket_set_nose_cone_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Length": "11 cm"'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -695,16 +728,17 @@ async def test_openrocket_set_nose_cone_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'length': 11}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'length': 11}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'length': 11}, output) + f"got {output!r}"
 
 async def test_openrocket_set_parachute_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Diameter": "31 cm"'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -721,16 +755,17 @@ async def test_openrocket_set_parachute_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'diameter': 31}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'diameter': 31}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'diameter': 31}, output) + f"got {output!r}"
 
 async def test_openrocket_set_shock_cord_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Shock cord length": "41 cm"'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -747,16 +782,17 @@ async def test_openrocket_set_shock_cord_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'shock_cord_length': 41}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'shock_cord_length': 41}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'shock_cord_length': 41}, output) + f"got {output!r}"
 
 async def test_openrocket_set_stage_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Override mass": true'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -773,16 +809,17 @@ async def test_openrocket_set_stage_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'override_mass': True}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'override_mass': True}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'override_mass': True}, output) + f"got {output!r}"
 
 async def test_openrocket_set_trapezoidal_fin_set_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
+        was = rt.everywhere()
         shown = rt.rows_now()
         want = '"Number of fins": "4"'
         try:  # what the read tool shows before the tool acts: the effect must not be there already
@@ -799,28 +836,30 @@ async def test_openrocket_set_trapezoidal_fin_set_1():
         checked = said(checked)
     output = said(result)
     assert check(str(checked), want, None), (
-        f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
+rt.shown_note(was, {'number_of_fins': 4}, output) + f"the check with openrocket_read_configuration after the tool returned {checked!r}, without {want!r}: the tool did "
         "not have the effect the test expects")
     assert seen is None or not check(str(seen), want, None), (
-        f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
+rt.shown_note(was, {'number_of_fins': 4}, output) + f"inconclusive: openrocket_read_configuration already returned {seen!r}, with {want!r}, before the tool acted, so the "
         "check cannot tell whether it did anything. Use args or a setup whose effect differs from how the app starts")
-    assert check(str(output), None, None), f"got {output!r}"
+    assert check(str(output), None, None), rt.shown_note(was, {'number_of_fins': 4}, output) + f"got {output!r}"
 
 async def test_openrocket_run_simulations_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         await client.call_tool("openrocket_set_nose_cone", {'length': 20})  # setup
         before = rt.read_before(server.APP, server.SPECS["openrocket_run_simulations"], {})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_run_simulations", {})
         rt.note_removed("openrocket_run_simulations", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
+    assert check(str(output), None, None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
 
 async def test_openrocket_find_motors_1():
@@ -851,7 +890,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'search_text': 'C6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'C6', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_find_motors_2():
@@ -882,23 +921,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'search_text': 'D12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'D12', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_choose_motor_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_choose_motor"], {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_choose_motor", {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
         rt.note_removed("openrocket_choose_motor", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'B6-4', None), f"got {output!r}" + (
+    assert check(str(output), 'B6-4', None), rt.shown_note(was, {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -915,23 +956,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'B6-4', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'motor': 'B6', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_choose_motor_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_choose_motor"], {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_choose_motor", {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'})
         rt.note_removed("openrocket_choose_motor", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), 'C11', None), f"got {output!r}" + (
+    assert check(str(output), 'C11', None), rt.shown_note(was, {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -948,23 +991,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'C11', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'motor': 'C11', 'tube': 'Inner Tube', 'configuration': '[A8-3]'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_set_ignition_delay_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_set_ignition_delay"], {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_set_ignition_delay", {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'})
         rt.note_removed("openrocket_set_ignition_delay", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '+ 5 s', None), f"got {output!r}" + (
+    assert check(str(output), '+ 5 s', None), rt.shown_note(was, {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -981,23 +1026,25 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '+ 5 s', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'delay_seconds': '5', 'tube': 'Inner Tube', 'configuration': '[B4-4]'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_openrocket_set_ignition_delay_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["openrocket_set_ignition_delay"], {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("openrocket_set_ignition_delay", {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'})
         rt.note_removed("openrocket_set_ignition_delay", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '+ 12 s', None), f"got {output!r}" + (
+    assert check(str(output), '+ 12 s', None), rt.shown_note(was, {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -1014,5 +1061,5 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '+ 12 s', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'delay_seconds': '12', 'tube': 'Inner Tube', 'configuration': '[C6-5]'}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")

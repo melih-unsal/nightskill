@@ -92,7 +92,7 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'term': 'Total'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '1 Text Occurrence', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
     args, other_args = {'term': 'Total'}, {'term': 'zzqx no such entry'}
     try:
@@ -116,20 +116,21 @@ async def test_pdf_studio_viewer_set_zoom_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["pdf_studio_viewer_set_zoom"], {'zoom': 150})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("pdf_studio_viewer_set_zoom", {'zoom': 150})
         rt.note_removed("pdf_studio_viewer_set_zoom", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '150%', None), f"got {output!r}" + (
+    assert check(str(output), '150%', None), rt.shown_note(was, {'zoom': 150}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'zoom': 150}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), '150%'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.shown_note(was, {'zoom': 150}, output) + rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("pdf_studio_viewer_set_zoom", {'zoom': 150})
@@ -145,7 +146,7 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {'zoom': 150}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), '150%', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'zoom': 150}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_pdf_studio_viewer_read_document_properties_1():
@@ -155,7 +156,7 @@ async def test_pdf_studio_viewer_read_document_properties_1():
         blank = rt.picture()
         result = await client.call_tool("pdf_studio_viewer_read_document_properties", {})
     output = said(result)
-    assert check(str(output), 'invoice.pdf', None), f"got {output!r}" + (
+    assert check(str(output), 'invoice.pdf', None), rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
@@ -163,7 +164,7 @@ async def test_pdf_studio_viewer_read_document_properties_1():
 rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), 'invoice.pdf'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("pdf_studio_viewer_read_document_properties", {})
@@ -179,27 +180,28 @@ rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as b
     if output != first and rt.refused_twice(output, {}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), 'invoice.pdf', None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_pdf_studio_viewer_rotate_right_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["pdf_studio_viewer_rotate_right"], {})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("pdf_studio_viewer_rotate_right", {})
         rt.note_removed("pdf_studio_viewer_rotate_right", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), '95.2%', None), f"got {output!r}" + (
+    assert check(str(output), '95.2%', None), rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     assert before is None or rt.newly_said(str(before), str(output), '95.2%'), (
-        rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
+rt.shown_note(was, {}, output) + rt.picture_note(blank) + "not new: what the test expects was on the screen before the tool acted, so it does not show that the tool did anything")
     try:
         async with Client(server.mcp) as client:
             again = await client.call_tool("pdf_studio_viewer_rotate_right", {})
@@ -221,16 +223,18 @@ async def test_pdf_studio_viewer_go_to_page_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["pdf_studio_viewer_go_to_page"], {'page_number': 2})
+        was = rt.everywhere()
+        blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("pdf_studio_viewer_go_to_page", {'page_number': 2})
         rt.note_removed("pdf_studio_viewer_go_to_page", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, '2'), f"got {output!r}" + (
+    assert check(str(output), None, '2'), rt.shown_note(was, {'page_number': 2}, output) + rt.picture_note(blank) + f"got {output!r}" + (
         ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
         "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
         if before is not None and str(before).strip() == str(output).strip() else "")
     assert before is None or str(before).strip() != str(output).strip(), (
-f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
+rt.shown_note(was, {'page_number': 2}, output) + rt.picture_note(blank) + f"inconclusive: the tool read {output!r}, the same as before it acted, so the test cannot tell whether "
         "it did anything. Use args or a setup that make its effect show (the square root of 9, not of 0)")
     try:
         async with Client(server.mcp) as client:
@@ -247,24 +251,21 @@ f"inconclusive: the tool read {output!r}, the same as before it acted, so the te
     if output != first and rt.refused_twice(output, {'page_number': 2}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
     assert check(str(output), None, '2'), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
+rt.shown_note(was, {'page_number': 2}, output) + f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
         "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_pdf_studio_viewer_set_page_layout_1():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["pdf_studio_viewer_set_page_layout"], {'layout': 'Cover Continuous'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("pdf_studio_viewer_set_page_layout", {'layout': 'Cover Continuous'})
         rt.note_removed("pdf_studio_viewer_set_page_layout", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'layout': 'Cover Continuous'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
     try:
         async with Client(server.mcp) as client:
@@ -280,25 +281,19 @@ async def test_pdf_studio_viewer_set_page_layout_1():
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'layout': 'Cover Continuous'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
-    assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
 
 async def test_pdf_studio_viewer_set_page_layout_2():
     rt.reset_app(server.APP)
     async with Client(server.mcp) as client:
         before = rt.read_before(server.APP, server.SPECS["pdf_studio_viewer_set_page_layout"], {'layout': 'Facing'})
+        was = rt.everywhere()
         blank = rt.picture()
         shown = rt.rows_now()
         result = await client.call_tool("pdf_studio_viewer_set_page_layout", {'layout': 'Facing'})
         rt.note_removed("pdf_studio_viewer_set_page_layout", shown, rt.rows_now())
     output = said(result)
-    assert check(str(output), None, None), f"got {output!r}" + (
-        ", the same as before it acted: what it clicked changed nothing there, so that control may do something "
-        "else (a toolbar 'Clear' that clears formatting); try another route, such as a key or a menu command"
-        if before is not None and str(before).strip() == str(output).strip() else "")
     assert rt.drew(blank, rt.picture()), (
-        f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
+rt.shown_note(was, {'layout': 'Facing'}, output) + f"inconclusive: the tool read {output!r} and the picture of the app is the same as before it acted, so the test "
         "cannot tell whether it did anything")
     try:
         async with Client(server.mcp) as client:
@@ -314,6 +309,3 @@ async def test_pdf_studio_viewer_set_page_layout_2():
     first, output = output, said(again)
     if output != first and rt.refused_twice(output, {'layout': 'Facing'}):
         return  # a web form that says so on the page ("Customer with this Email already exists.")
-    assert check(str(output), None, None), (
-        f"not repeatable: called again right after the first call it returned {output!r}. A tool must reach the "
-        "state it needs with its own steps (close a dialog, clear an entry), not rely on a fresh app")
