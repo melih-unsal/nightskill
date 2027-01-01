@@ -287,7 +287,9 @@ def test_a_hash_follows_from_the_values_but_has_to_be_right_with_the_same_ones(p
 def test_keys_do_not_reach_a_script(project, monkeypatch):
     monkeypatch.setenv("SOME_API_KEY", "k")
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "someone else")
     env = P._env(project)
+    assert env["GIT_AUTHOR_NAME"] == "someone else"  # the commit is made in the name that you set
     assert "SOME_API_KEY" not in env and "GIT_CONFIG_COUNT" not in env and env["GIT_TERMINAL_PROMPT"] == "0"
 
 
