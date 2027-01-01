@@ -285,3 +285,43 @@ def test_a_refusal_of_the_app_proves_nothing() -> None:
         assert "when it did not do it" in problem(said), said
     for said in ("No exposed passwords in the database", "Notes of Monday", "3 matches found", "The box is not selected by this"):
         assert "when it did not do it" not in problem(said), said
+
+
+def test_a_call_goes_back_to_the_view_it_needs(monkeypatch) -> None:
+    from nightskill.runtime import ns_runtime as rt
+
+    view = ["tasks"]
+
+    def screen() -> dict:
+        return {"elements": [{"id": n, "role": "toggle button", "path": f"0.1.{i}.0", "states": ["checked"] if view[0] == n else []}
+                             for i, n in enumerate(("gantt", "tasks", "people"))]}
+    before = screen()
+    view[0] = "people"
+    assert rt._switched(before, screen()) == [("toggle button", "0.1.1.0")]
+    assert rt._switched(before, {"elements": []}) == [] == rt._switched(before, before)
+
+    class Client:
+        def __enter__(self):  # noqa: ANN204
+            return self
+
+        def __exit__(self, *a):  # noqa: ANN002, ANN204
+            return False
+
+        def post(self, path, json):  # noqa: ANN001, ANN202
+            view[0] = json["element_id"]
+
+    def add_task() -> str:
+        if view[0] != "tasks":
+            raise rt.ToolError("click failed: element not found in the current screen: menu item 'Insert Task'")
+        return "added"
+    for name, value in {"_client": Client, "snapshot": screen, "_acted": False, "_began": False, "_warning": "", "_views": []}.items():
+        monkeypatch.setattr(rt, name, value)
+    with pytest.raises(rt.ToolError):
+        rt._in_the_right_view(add_task)  # no call of ours changed the view
+    monkeypatch.setattr(rt, "_views", [("toggle button", "0.1.0.0"), ("toggle button", "0.1.1.0")])
+    assert rt._in_the_right_view(add_task) == "added" and view == ["tasks"] and "another view" in rt._warning
+    view[0] = "people"
+    monkeypatch.setattr(rt, "_began", True)  # half of its work is done: no second start
+    with pytest.raises(rt.ToolError):
+        rt._in_the_right_view(add_task)
+    assert view == ["people"]
