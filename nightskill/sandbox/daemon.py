@@ -311,13 +311,16 @@ def create_app(slot: int, web_only: bool = False) -> FastAPI:
     def with_working_file(app: dict[str, Any]) -> dict[str, Any]:
         """The app with its own example file open, as new, while it is learned and tested (agents/working_file.py)."""
         from nightskill import samples
-        from nightskill.agents.survey import with_file
         from nightskill.drivers.base import own_home
 
         if app.get("kind") == "web" or not own_home():
             return app
         path = samples.fresh_working(str(app.get("name") or ""), Path.home())
-        return with_file(app, str(path)) if path else app
+        if not path:
+            return app
+        from nightskill.agents.survey import with_file  # a computer that only runs tools has no agents installed
+
+        return with_file(app, str(path))
 
     async def unlock(drv: Any) -> None:
         """An example file with a password asks for it at every start: it is nightskill's own."""
