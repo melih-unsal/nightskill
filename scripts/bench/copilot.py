@@ -381,7 +381,7 @@ def many(work: Path, arm: str, todo: list[dict[str, Any]], times: int, top: str 
 
 
 WHAT = {"dev": "Fixes that nightskill was developed on", "test": "20 bug fixes in five projects, with the parts of nightskill that were there at first", "held": "18 bug fixes in nine projects that nobody had looked at",
-        "last": "24 bug fixes in twelve projects that nobody had looked at, twice on each side"}
+        "last": "15 of 24 bug fixes in twelve projects that nobody had looked at, ended early", "final": "16 bug fixes in eight projects that nobody had looked at, three times on each side"}
 
 
 def spread(rows: list[dict[str, Any]], arm: str, base: str, of: str) -> dict[str, Any]:
