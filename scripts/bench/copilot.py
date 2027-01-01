@@ -25,11 +25,18 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Any
 
 MODEL = os.environ.get("BENCH_MODEL", "claude-haiku-5-5")
+
+
+def name_of(repo: str) -> str:
+    return repo.split("/")[1]
+
+
 # repository: folder of the code, packages its tests need
 DEV = {
     "lark-parser/lark": ("", ["pytest", "regex", "js2py", "interegular", "atomicwrites"]),
@@ -133,20 +140,20 @@ FINAL = {
     "jd/tenacity": ("", ["pytest", "tornado", "trio", "typeguard"]),
     "mkdocstrings/griffe": ("src", ["pytest", "pytest-randomly", "jsonschema", "mkdocstrings"]),
 }
-SETS = {"dev": DEV, "test": TEST, "held": HELD, "last": LAST, "final": FINAL}
-HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3, "last": 2, "final": 2}  # fixes of each project: older ones to learn from, and newer ones to measure
+# new features in place of fixes, in projects of the third and the fourth measurement: what nightskill learned there from older fixes is what it has
+FEATURE = {k: v for k, v in (LAST | FINAL).items() if name_of(k) in ("anyio", "black", "conan", "datasette", "kombu", "pdm", "pipx", "pytest", "redis-py", "tomlkit", "urllib3", "uvicorn", "virtualenv", "pyparsing", "nox", "mistune", "markdown-it-py", "pelican", "parsel", "dateparser", "tenacity")}
+# TypeScript and JavaScript, fixes and features. Those that qualify are taken
+TS: dict[str, tuple[str, list[str]]] = {f"{k}": ("", []) for k in ("unjs/unstorage", "pmndrs/jotai", "h3js/h3", "honojs/hono", "toss/es-toolkit", "axios/axios", "cheeriojs/cheerio", "rolldown/tsdown")}
+SETS = {"dev": DEV, "test": TEST, "held": HELD, "last": LAST, "final": FINAL, "feature": FEATURE, "ts": TS}
+HISTORY, NEW = 3, {"dev": 2, "test": 4, "held": 3, "last": 2, "final": 2, "feature": 1, "ts": 2}  # fixes of each project: older ones to learn from, and newer ones to measure
 
 
 def sh(*args: str, d: Path, env: dict[str, str] | None = None, timeout: float = 300, text: str | None = None) -> subprocess.CompletedProcess[str]:
     return subprocess.run(args, cwd=d, env=env, input=text, capture_output=True, text=True, errors="replace", timeout=timeout)
 
 
-def name_of(repo: str) -> str:
-    return repo.split("/")[1]
-
-
 def code_of(repo: str) -> tuple[str, list[str]]:
-    return (DEV | TEST | HELD | LAST | FINAL)[repo]
+    return (DEV | TEST | HELD | LAST | FINAL | TS)[repo]
 
 
 def env_of(work: Path, repo: str, d: Path) -> dict[str, str]:
@@ -155,13 +162,23 @@ def env_of(work: Path, repo: str, d: Path) -> dict[str, str]:
     env = {k: v for k, v in os.environ.items() if not re.search(r"API_KEY|^GH_|^GITHUB|^PYTHON|^NIGHTSKILL", k) and not re.search(cloud, k)}
     code = d / code_of(repo)[0]
     (d.parent / "tmp").mkdir(exist_ok=True)
-    return env | {"PATH": f"{work}/venv/{name_of(repo)}/bin:{env['PATH']}", "PYTHONPATH": str(code), "PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": str(d.parent / "tmp"), "RTK_TELEMETRY_DISABLED": "1"}
+    return env | {"PATH": f"{work}/venv/{name_of(repo)}/{'node_modules/.bin' if repo in TS else 'bin'}:{env['PATH']}", "PYTHONPATH": str(code), "PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": str(d.parent / "tmp"), "RTK_TELEMETRY_DISABLED": "1"}
 
 
 def prepare(work: Path, repo: str) -> Path:
     src, venv = work / "src" / name_of(repo), work / "venv" / name_of(repo)
     if not src.exists():
         subprocess.run(["git", "clone", "-q", "--shallow-since=2026-04-01", f"https://github.com/{repo}", str(src)], check=True)
+    if repo in TS:
+        if not venv.exists():  # the packages only, without the code of the project
+            subprocess.run(["git", "clone", "-q", str(src), str(venv)], check=True)
+            how = next((a for f, a in {"pnpm-lock.yaml": ["corepack", "pnpm", "install", "--frozen-lockfile", "--config.engine-strict=false"], "yarn.lock": ["corepack", "yarn", "install", "--immutable"], "package-lock.json": ["npm", "ci"]}.items() if (venv / f).exists()), ["npm", "install"])
+            subprocess.run(how, cwd=venv, check=True, capture_output=True, timeout=300, env=env_of(work, repo, venv) | {"CI": "1", "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0", "COREPACK_ENABLE_STRICT": "0"})
+            for f in sh("git", "ls-files", d=venv).stdout.split("\n"):
+                if f and not f.endswith("package.json"):
+                    (venv / f).unlink(missing_ok=True)
+            shutil.rmtree(venv / ".git")
+        return src
     if not venv.exists():
         subprocess.run(["uv", "venv", "-q", "--seed", "--python", "3.12" if repo in LAST | FINAL else "3", str(venv)], check=True)
         subprocess.run(["uv", "pip", "install", "-q", "--python", str(venv / "bin/python"), str(src), *code_of(repo)[1]], check=True)
@@ -193,6 +210,13 @@ def checkout(work: Path, repo: str, commit: str, d: Path, tests: list[str] | Non
     for a in (["init", "-q", "-b", "main"], ["fetch", "-q", "--no-tags", "--update-shallow", f"file://{src}", parent], ["reset", "-q", "--hard", parent]):
         subprocess.run(["git", *a], cwd=d, check=True, capture_output=True)
     (d / ".git/FETCH_HEAD").unlink(missing_ok=True)
+    if repo in TS:
+        with (d / ".git/info/exclude").open("a") as f:
+            f.write("node_modules\n")
+        for f in (work / "venv" / name_of(repo)).glob("**/node_modules"):
+            at = d / f.relative_to(work / "venv" / name_of(repo))
+            if "node_modules" not in f.parent.relative_to(work / "venv" / name_of(repo)).parts and at.parent.is_dir():
+                at.symlink_to(f)
     for f in (work / "venv" / name_of(repo)).glob("lib/python*/site-packages/**/*version*.py"):  # a build writes the version into a file that git ignores
         mine = d / code_of(repo)[0] / f.relative_to(next(x for x in f.parents if x.name == "site-packages"))
         if mine.parent.is_dir() and not mine.exists() and not sh("git", "check-ignore", "-q", str(mine), d=d).returncode:
@@ -205,7 +229,7 @@ def checkout(work: Path, repo: str, commit: str, d: Path, tests: list[str] | Non
 def put_tests(work: Path, repo: str, commit: str, d: Path) -> None:
     src = work / "src" / name_of(repo)
     for f in sh("git", "show", "--name-only", "--format=", commit, d=src).stdout.split("\n"):
-        if re.search(r"(^|/)tests?/|(^|/)test_[^/]*\.py$", f):
+        if re.search(r"(^|/)tests?/|(^|/)test_[^/]*\.py$" if repo not in TS else TS_TEST, f):
             got = subprocess.run(["git", "show", f"{commit}:{f}"], cwd=src, capture_output=True)
             if got.returncode == 0:
                 (d / f).parent.mkdir(parents=True, exist_ok=True)
@@ -216,6 +240,11 @@ def results(work: Path, repo: str, d: Path, tests: list[str]) -> dict[str, bool]
     """Each test of these files: did it pass?"""
     out = d.parent / "junit.xml"
     out.unlink(missing_ok=True)
+    if repo in TS:
+        with contextlib.suppress(subprocess.TimeoutExpired, ValueError, OSError):
+            sh("vitest", "run", "--reporter=json", f"--outputFile={out}", *tests, d=d, env=env_of(work, repo, d) | {"CI": "1"}, timeout=240)
+            return {f"{Path(f['name']).relative_to(d)}::{x['fullName']}": x["status"] == "passed" for f in json.loads(out.read_text())["testResults"] for x in f["assertionResults"] if x["status"] in ("passed", "failed")}
+        return {}
     try:
         sh("python", "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={out}", *tests, d=d, env=env_of(work, repo, d), timeout=240)
     except subprocess.TimeoutExpired:
@@ -238,6 +267,36 @@ def words(src: Path, commit: str) -> str:
     return re.sub(r"\n\s*\n(\s*\n)+", "\n\n", "\n".join([subject, *rest])).strip()
 
 
+TS_TEST = r"\.(test|spec)\.[cm]?[jt]sx?$|(^|/)(tests?|__tests__)/"
+FIX = r"fix|bug|wrong|incorrect|crash|raise|reject|handle|preserve|respect|don't|do not|keep|detect|stop"
+NEW_THING = r"\b(feat|add|support|allow|new|implement|introduce|accept)"
+
+
+def names(src: Path, commit: str, tests: list[str], ask: str) -> str:
+    """What the hidden tests call and nobody could know: names that the change brings, that were nowhere before and that the message does not say."""
+    def added(paths: list[str]) -> set[str]:
+        return {w for x in sh("git", "show", "--format=", commit, "--", *paths, d=src).stdout.splitlines() if x.startswith("+") and not x.startswith("+++") for w in re.findall(r"[A-Za-z_]\w{3,}", x)}
+    files = [f for f in sh("git", "show", "--name-only", "--format=", commit, d=src).stdout.split("\n") if re.search(r"\.(py|[cm]?[jt]sx?)$", f) and not re.search(TS_TEST + r"|(^|/)test_", f)]
+    both = [w for w in sorted(added(tests) & added(files)) if w not in ask and sh("git", "grep", "-qw", w, f"{commit}~1", d=src).returncode]
+    return f"\n\nNames to use: {', '.join(both)}" if both else ""
+
+
+def candidates_more(src: Path, which: str) -> list[tuple[str, list[str]]]:
+    """Fixes and features of a TypeScript project, or the features of a Python project."""
+    ts, out = which == "ts", []
+    for c in sh("git", "log", "--no-merges", "--format=%h", "-n", "500", d=src).stdout.split():
+        rows = [r.split("\t") for r in sh("git", "show", "--numstat", "--format=", c, d=src).stdout.splitlines() if r.count("\t") == 2]
+        if not rows or any(a == "-" for a, _, _ in rows):
+            continue
+        tests = [f for _, _, f in rows if re.search(r"\.(test|spec)\.[cm]?[jt]sx?$" if ts else r"(^|/)tests?/(.*/)?test_[^/]*\.py$|(^|/)test_[^/]*\.py$", f)]
+        code = [(int(a) + int(b), f) for a, b, f in rows if re.search(r"\.[cm]?[jt]sx?$" if ts else r"\.py$", f) and not re.search(TS_TEST + r"|(^|/)(docs|bench\w*|examples?|scripts|tasks)/|(^|/)test_", f)]
+        subject = sh("git", "log", "-1", "--format=%s", c, d=src).stdout
+        fix, new = re.search(FIX, subject, re.I), re.search(NEW_THING, subject, re.I)
+        if tests and 1 <= len(code) <= (4 if ts else 6) and 8 <= sum(n for n, _ in code) <= (150 if ts else 300) and ((fix or new) if ts else (new and not fix)):
+            out.append((c, tests))
+    return out
+
+
 def candidates(src: Path) -> list[tuple[str, list[str]]]:
     out = []
     for c in sh("git", "log", "--no-merges", "--format=%h", "-n", "500", d=src).stdout.split():
@@ -256,22 +315,26 @@ def tasks(work: Path, which: str) -> None:
     file = work / f"tasks-{which}.json"
     had = [t for t in json.loads(file.read_text()) if t["repo"] in SETS[which]] if file.exists() else []
 
+    lock = threading.Lock()
+
     def one(repo: str) -> list[dict[str, Any]]:
         if mine := [t for t in had if t["repo"] == repo]:
             return mine
         try:
             src = prepare(work, repo)
         except subprocess.CalledProcessError as exc:
-            print(name_of(repo), "left out, it cannot be installed here:", str(exc)[-200:], flush=True)
+            print(name_of(repo), "left out, it cannot be installed here:", str(exc)[-200:], str(exc.stdout or "")[-300:], flush=True)
             shutil.rmtree(work / "venv" / name_of(repo), ignore_errors=True)
             return []
         found: list[dict[str, Any]] = []
-        for n, (c, t) in enumerate(candidates(src)):
+        more = which in ("feature", "ts")
+        need = NEW[which] + (0 if which == "feature" else HISTORY)
+        for n, (c, t) in enumerate(candidates_more(src, which) if more else candidates(src)):
             d = work / f"check-{which}" / name_of(repo) / "p"
             checkout(work, repo, c, d, t)
             before = results(work, repo, d, t)
             for f in sh("git", "show", "--name-only", "--format=", c, d=src).stdout.split("\n"):
-                if f.endswith(".py"):
+                if f.endswith(".py") or repo in TS and f:
                     got = subprocess.run(["git", "show", f"{c}:{f}"], cwd=src, capture_output=True)
                     if got.returncode == 0:
                         (d / f).parent.mkdir(parents=True, exist_ok=True)
@@ -280,21 +343,26 @@ def tasks(work: Path, which: str) -> None:
             prove = [k for k, ok in after.items() if ok and not before.get(k, False)]
             keep = [k for k, ok in after.items() if ok and before.get(k, False) and str(work) not in k]  # a test with the folder in its name is another one in each run
             if prove and len(prove) <= 60:
-                found.append({"repo": repo, "commit": c, "tests": t, "prove": prove, "keep": keep, "ask": words(src, c)})
+                found.append({"repo": repo, "commit": c, "tests": t, "prove": prove, "keep": keep, "ask": words(src, c) + (names(src, c, t, words(src, c)) if more else "")})
                 print(name_of(repo), c, len(prove), "prove", len(keep), "keep", found[-1]["ask"][:90].replace("\n", " "), flush=True)
-            if len(found) == HISTORY + NEW[which]:
+            if len(found) == need:
                 break
-            if n >= 60 and not found:
+            if n >= (25 if more else 60) and not found:
                 break
-        if which in ("last", "final") and len(found) < HISTORY + NEW[which]:
+        if which in ("last", "final", "feature", "ts") and len(found) < need:
             print(name_of(repo), "left out, it has too few fixes that can be checked here:", len(found), flush=True)
-            shutil.rmtree(work / "venv" / name_of(repo), ignore_errors=True)
+            if which != "feature":
+                shutil.rmtree(work / "venv" / name_of(repo), ignore_errors=True)
             return []
         for i, x in enumerate(found):
             x["role"] = "new" if i < NEW[which] else "history"
+        with lock:  # a stop in between loses nothing
+            had.extend(found)
+            file.write_text(json.dumps(had, indent=1))
         return found
 
-    with futures.ThreadPoolExecutor(3) as pool:
+    os.nice(5)
+    with futures.ThreadPoolExecutor(1 if which == "ts" else 3) as pool:  # the packages of a TypeScript project are large
         got = [x for xs in pool.map(one, SETS[which]) for x in xs]
     file.write_text(json.dumps(got, indent=1))
     shutil.rmtree(work / f"check-{which}", ignore_errors=True)
