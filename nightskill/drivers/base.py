@@ -588,16 +588,17 @@ def resolve_selector(elements: list[Element], selector: dict[str, Any]) -> Eleme
         # As a person retypes it: "canim ablacigim" is "Canım Ablacığım❤️". Two different ones that read the same
         # are not guessed between.
         want = fold(str(name))
-        if by_tip := [e for e in elements if e.role == role and e.attrs.get("tooltip") == name]:
+        # A field for a password is a plain one while it shows what is in it.
+        alike = ("text", "password text") if role in ("text", "password text") else (role,)
+        if by_tip := [e for e in elements if e.role in alike and (tip := e.attrs.get("tooltip")) and (
+                tip == name or len(str(name)) >= CUT_NAME and tip.startswith(str(name)))]:
             return by_tip[0]
         same = [e for e in elements if e.role == role and want and fold(e.name) == want]
         if same and len({e.name for e in same}) == 1:
             return same[0]
         if len(str(name)) >= CUT_NAME:
-            # Screens list long names cut short (Element.short), and a name copied from there is the same control. A field for a
-            # password is a plain one while it shows what is in it.
-            fields = ("text", "password text")
-            cut = [e for e in elements if (e.role == role or role in fields and e.role in fields) and (e.name.startswith(str(name)) or fold(
+            # Screens list long names cut short (Element.short), and a name copied from there is the same control.
+            cut = [e for e in elements if e.role in alike and (e.name.startswith(str(name)) or fold(
                 f"{e.name} {e.attrs.get('detail', '')}").startswith(want))]
             if cut and len({e.name for e in cut}) == 1:
                 return cut[0]

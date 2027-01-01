@@ -1046,3 +1046,36 @@ def test_a_window_to_open_a_file_gets_its_box_for_the_path(monkeypatch) -> None:
     assert pressed == []
     d._show_path_box([Acc("frame"), Acc("file chooser", Acc("filler", Acc("push button")))])
     assert pressed == [("key", "--clearmodifiers", "ctrl+l")]
+
+
+def test_a_field_in_a_box_of_its_own_is_called_by_the_label_beside_the_box(monkeypatch) -> None:
+    """KeePassXC: each password field shares a box with its two buttons, and the labels stand beside the boxes."""
+    from nightskill.drivers import atspi
+
+    class Acc:
+        def __init__(self, role: str, box: tuple, *children: "Acc", name: str = "") -> None:
+            self.role, self.box, self.children, self.name, self.childCount, self.parent = role, box, children, name, len(children), None
+            for c in children:
+                c.parent = self
+
+        def getRoleName(self) -> str:  # noqa: N802
+            return self.role
+
+        def getChildAtIndex(self, i: int) -> "Acc":  # noqa: N802
+            return self.children[i]
+
+    monkeypatch.setattr(atspi, "_extents", lambda acc: acc.box)
+    fields = [Acc("password text", (100, y, 200, 30)) for y in (10, 60)]
+    boxes = [Acc("panel", f.box, f, Acc("check box", (270, f.box[1], 20, 30))) for f in fields]
+    Acc("panel", (0, 0, 400, 100), Acc("label", (0, 10, 90, 30), name="Enter password:"), boxes[0],
+        Acc("label", (0, 60, 90, 30), name="Confirm password:"), boxes[1])
+    assert [atspi._label_left(f) for f in fields] == ["Enter password", "Confirm password"]
+
+
+def test_a_field_is_still_found_by_the_tooltip_that_was_its_name() -> None:
+    from nightskill.drivers.base import Element, resolve_selector
+
+    tip = "Toggle password visibility using Control + H. Open the password generator using C"
+    els = [Element(id="1", role="text", name="Title"), Element(id="2", role="text", name="Password", attrs={"tooltip": tip})]
+    for name in (tip, tip[:60]):
+        assert resolve_selector(els, {"role": "password text", "name": name}).id == "2"

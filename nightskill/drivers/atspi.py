@@ -38,6 +38,7 @@ from nightskill.drivers.base import (
     UIDriver,
     DRAW_MODES,
     SILENT,
+    CUT_NAME,
     drag_points,
     draw_strokes,
     name_apart,
@@ -1110,7 +1111,7 @@ class LinuxAtspiDriver(UIDriver):
                         continue
                     if parent_role != "menu" or not _open_menu_item(acc, state_set, popups):
                         continue
-                told = name
+                told, tooltip = name, ""
                 plain = _plain_button(acc, name, state_set) if role == "section" and kit == "Chromium" else ""
                 if plain:
                     role, name = "push button", plain
@@ -1124,11 +1125,14 @@ class LinuxAtspiDriver(UIDriver):
                     # after the combo box next to it in the tree, and a tool that set one would have typed in the other.
                     if role == "text" and _role(frame) == FILE_CHOOSER and kit.lower().startswith("gtk") and not _label_of(acc):
                         name = PATH_BOX  # it stands beside the list of places, and took the name of one ("Recent")
-                    beside = name or _label_left(acc) if role in FORM_FIELD_ROLES and not java and not _label_of(acc) else ""
+                    # A field for a password too: KeePassXC's two were both called by the tooltip they share.
+                    fills = role in FORM_FIELD_ROLES or role == "password text"
+                    beside = name or _label_left(acc) if fills and not java and not _label_of(acc) else ""
                     name = beside or _labelled_by(acc) or _described(acc)
+                    if name and role in ("text", "password text") and len(tip := _described(acc)) >= CUT_NAME and tip != name:
+                        tooltip = tip  # a tool learned before the label was read still finds the field by it
                     if not name and java and role in FORM_FIELD_ROLES:
                         name = _label_before(acc)
-                tooltip = ""
                 if java and role in (*FORM_FIELD_ROLES, "check box", "combo box") and _is_tooltip(name):
                     tooltip = name  # tools learned before the label was read still find the field by it
                     name = (_label_before(acc) if role != "check box" else "") or _plain(name)
@@ -2797,7 +2801,7 @@ def _drop_down(acc: Any) -> Any:
         return None
 
 
-def _label_left(acc: Any) -> str:
+def _label_left(acc: Any, climb: bool = True) -> str:
     """The label a person reads for a field nothing in the tree names: the nearest one to its left on the same line,
     next to it in the same panel ("Name:" in HomeBank's Edit Payee), when it ends in a colon."""
     try:
@@ -2822,6 +2826,10 @@ def _label_left(acc: Any) -> str:
         gap = box[0] - (at[0] + at[2])
         if best is None or gap < best[0]:
             best = gap, name.rstrip(": ")
+    if best is None and climb and parent is not None and parent.getRoleName() in ("panel", "filler", "text", "password text"):
+        with contextlib.suppress(Exception):  # the field has a box of its own, with its buttons: the label is beside that box
+            if not any(k is not None and k != acc and k.getRoleName() in (*FORM_FIELD_ROLES, "password text", "label") for k in near):
+                return _label_left(parent, climb=False)
     return best[1] if best else ""
 
 
@@ -3195,7 +3203,7 @@ def _labelled_by(acc: Any) -> str:
     if own:
         return own
     try:
-        if acc.getRoleName() not in ("text", "entry"):
+        if acc.getRoleName() not in ("text", "entry", "password text"):
             return ""
         parent = acc.parent
         if parent is None:
