@@ -291,6 +291,8 @@ def candidates_more(src: Path, which: str) -> list[tuple[str, list[str]]]:
         tests = [f for _, _, f in rows if re.search(r"\.(test|spec)\.[cm]?[jt]sx?$" if ts else r"(^|/)tests?/(.*/)?test_[^/]*\.py$|(^|/)test_[^/]*\.py$", f)]
         code = [(int(a) + int(b), f) for a, b, f in rows if re.search(r"\.[cm]?[jt]sx?$" if ts else r"\.py$", f) and not re.search(TS_TEST + r"|(^|/)(docs|bench\w*|examples?|scripts|tasks)/|(^|/)test_", f)]
         subject = sh("git", "log", "-1", "--format=%s", c, d=src).stdout
+        if re.match(r"(chore|ci|build|docs|test|style)\b", subject):
+            continue
         fix, new = re.search(FIX, subject, re.I), re.search(NEW_THING, subject, re.I)
         if tests and 1 <= len(code) <= (4 if ts else 6) and 8 <= sum(n for n, _ in code) <= (150 if ts else 300) and ((fix or new) if ts else (new and not fix)):
             out.append((c, tests))
