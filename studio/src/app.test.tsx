@@ -13,7 +13,7 @@ import { linkCode } from './pages/Open';
 import { barePlan, bareRun } from './cloud';
 import { Ended } from './pages/Flow';
 import { saved } from './pages/Home';
-import { Copilot } from './pages/Copilot';
+import { Copilot, CopilotOnWeb, MEASURED } from './pages/Copilot';
 import { Match } from './pages/Match';
 import { Get, onPhone } from './pages/Web';
 import type { Flow } from './types';
@@ -42,6 +42,18 @@ describe('the copilot of Claude Code', () => {
     fireEvent.click(screen.getByRole('switch', { name: /Work beside/ }));
     await waitFor(() => expect(screen.queryByText(/tokens were not sent/)).toBeNull());
     expect(screen.queryByText('Haiku looks first')).toBeNull();
+  });
+});
+
+describe('what the copilot saved in the measurement', () => {
+  afterEach(cleanup);
+  it('is the number in the runs, on the web too', () => {
+    const { plain, nightskill } = JSON.parse(readFileSync(`${__dirname}/../../reports/runs/copilot.json`, 'utf8')).summary;
+    for (const [side, run] of [[MEASURED.alone, plain], [MEASURED.with, nightskill]]) { expect(run.right).toBe(`${side.solved} of ${MEASURED.runs}`); expect(side.usd).toBeCloseTo(run['mean cost'], 3); }
+    change({ lang: 'en' });
+    render(<CopilotOnWeb />);
+    screen.getByText('A bug fix for 41% less');
+    screen.getByText('39 of 48 solved');
   });
 });
 

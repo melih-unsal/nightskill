@@ -8,7 +8,7 @@ import { Home } from './pages/Home';
 import { Flow } from './pages/Flow';
 import { Teach } from './pages/Teach';
 import { Agents } from './pages/Agents';
-import { Copilot } from './pages/Copilot';
+import { Copilot, CopilotOnWeb } from './pages/Copilot';
 import { Runs } from './pages/Runs';
 import { Open } from './pages/Open';
 import { Settings } from './pages/Settings';
@@ -22,8 +22,8 @@ export function App() {
   useEffect(() => { document.title = page === '' ? 'nightskill' : `${t(`nav.${{ teach: 'teach', agents: 'agents', copilot: 'copilot', runs: 'runs', settings: 'settings' }[page] || 'home'}`)} - nightskill`; }, [page, t]);
   useEffect(() => { if (bridge.surface === 'desktop') void window.nightskill!.settings({ lang: s.lang }); }, [bridge, s.lang]);
   if (bridge.surface === 'desktop' && !s.welcomed) return <Welcome />;
-  const links: [string, string, typeof House][] = [['teach', t('nav.teach'), Plus], ['', t('nav.home'), House], ...(bridge.surface === 'web' ? [] : [['agents', t('nav.agents'), Bot], ['copilot', t('nav.copilot'), Gauge]] as [string, string, typeof House][]), ['runs', t('nav.runs'), History], ['settings', t('nav.settings'), Gear]];
-  const shown = page === 'flow' && about ? <Flow name={about} key={about} /> : page === 'teach' ? <Teach way={about} more={more} key={about} /> : page === 'agents' ? <Agents /> : page === 'copilot' && bridge.surface !== 'web' ? <Copilot /> : page === 'runs' ? <Runs /> : page === 'open' ? <Open code={about} key={about} /> : page === 'settings' ? <Settings /> : page === 'hello' ? <Welcome /> : <Home />;
+  const links: [string, string, typeof House][] = [['teach', t('nav.teach'), Plus], ['', t('nav.home'), House], ...(bridge.surface === 'web' ? [] : [['agents', t('nav.agents'), Bot]] as [string, string, typeof House][]), ['copilot', t('nav.copilot'), Gauge], ['runs', t('nav.runs'), History], ['settings', t('nav.settings'), Gear]];
+  const shown = page === 'flow' && about ? <Flow name={about} key={about} /> : page === 'teach' ? <Teach way={about} more={more} key={about} /> : page === 'agents' ? <Agents /> : page === 'copilot' ? (bridge.surface === 'web' ? <CopilotOnWeb /> : <Copilot />) : page === 'runs' ? <Runs /> : page === 'open' ? <Open code={about} key={about} /> : page === 'settings' ? <Settings /> : page === 'hello' ? <Welcome /> : <Home />;
   return (
     <div className="app">
       <nav aria-label="nightskill"><button type="button" className="brand" onClick={() => go('')}><Mascot size={36} awake /><b>nightskill</b></button>
