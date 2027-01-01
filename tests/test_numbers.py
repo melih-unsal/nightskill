@@ -48,3 +48,25 @@ def test_the_sums_and_medians_are_those_of_the_runs():
     for side in ("alone", "with"):
         for field, median in claw["medians"][side].items():
             assert sorted(r[field] for r in claw["runs"] if r["run"].startswith(side))[1] == median
+
+
+def test_the_numbers_of_the_project_jobs_are_those_of_the_runs():
+    file = json.loads((RUNS / "project-jobs.json").read_text(encoding="utf-8"))
+    said, runs = file["summary"], file["runs"]
+    for side, means in said["mean"].items():
+        mine = [r for r in runs if r["arm"] == side]
+        assert len(mine) == said["runs_per_side"][side] == 24 and sum(r["ok"] for r in mine) == said["right"][side]
+        for field, mean in means.items():
+            assert sum(r[field] for r in mine) / 24 == pytest.approx(mean, abs=0.5 if field == "tokens" else 0.001)
+    page = (ROOT / "docs" / "jobs.md").read_text(encoding="utf-8")
+    for side in said["mean"]:
+        assert f"{round(said['mean'][side]['tokens']):,}" in page, side
+        assert f"{said['right'][side]} of 24" in page, side
+    assert f"{said['job_was_called']} of 24" in page
+    for other in ("plain", "claude-md"):
+        less = round(-100 * said["nightskill_against"][f"{other}: tokens"]["change"])
+        assert f"{less}% fewer" in page
+        if other == "plain":
+            assert f"{less}% fewer" in (ROOT / "README.md").read_text(encoding="utf-8")
+    often = [r["like_an_earlier_one"] / r["commits"] for r in file["how_often"]]
+    assert f"{round(100 * min(often))}% to {round(100 * max(often))}%" in page

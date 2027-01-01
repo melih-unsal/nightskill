@@ -295,11 +295,11 @@ def change(work: Work) -> Change:
     before = next((c for c in all_ if c.id not in mine and c.at <= made[0].at and "[bot]" not in c.by and any(alike(c, m) for m in made)), None)
     if before is None:
         raise ProjectJobError(f"the first of its kind in this project: {tip.subject[:80]}")
-    moves = []
+    moves, goes = [], any(re.search(r"\bgit\b.*\b(checkout|switch)\b", c) for c in work.commands())  # you may have changed the branch just before
     for line in git(root, "log", "-g", "--format=%gs%x02%gd", "--date=unix", "HEAD", "-200", ok=True).splitlines():
         what, _, when = line.partition("\x02")
         m, t = re.match(r"checkout: moving from (\S+) to (\S+)$", what), re.search(r"@\{(\d+)\}", when)
-        if m and t and work.began - 2 <= float(t[1]) <= work.ended + 2:
+        if goes and m and t and work.began - 2 <= float(t[1]) <= work.ended + 2:
             moves.insert(0, (m[1], m[2]))
     now = git(root, "branch", "--contains", tip.id, "--format=%(refname:short)", ok=True).split("\n")
     branch = moves[-1][1] if moves else (now[0].strip() or "main")
