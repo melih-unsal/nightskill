@@ -45,6 +45,15 @@ Most of these are single runs on one computer. Yours will differ.
 | 5/10 and 3/10, $0.011 and $0.027, 305 s and 141 s | [The Starry Night](examples.md#paint-the-starry-night-gimp), nightskill and computer use, three runs each | [paint-race.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/paint-race.json), [script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/gimp.py) |
 | 52 s, $0.073, 6 calls | [a photo edited in GIMP](tour.md#compared-with-screenshots-and-clicks), five runs | [gimp-photo.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/gimp-photo.json), [script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/gimp.py) |
 
+## The copilot
+
+| Number | What it is | File |
+| --- | --- | --- |
+| 42% less, $0.272 and $0.159, 33% fewer tokens, 27% fewer steps, 12 and 10 of 18 solved | [18 bug fixes in nine projects](copilot.md#what-came-out) with Sonnet 5.6, Claude Code alone and with nightskill, once each | [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) |
+| 25% less | the same runs, as if both sides had paid the price of a cache of five minutes, as with an API key | [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) |
+| 24% and 14% less | the first measurement, 20 tasks with Haiku: nightskill with two of its parts, and RTK, each against Claude Code alone | [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json) |
+| 1.5M tokens not sent, 28% | the page in the picture of the README: the 18 sessions with nightskill of the second measurement | the page itself |
+
 ## Once with an agent, then a command
 
 | Number | What it is | File |
