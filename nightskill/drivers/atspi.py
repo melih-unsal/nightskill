@@ -632,7 +632,14 @@ class LinuxAtspiDriver(UIDriver):
                 # The command itself failed (not installed, bad arguments): say so now instead of
                 # waiting out the startup timeout. Exit 0 is fine: some launchers hand off and return.
                 err_log.seek(0)
-                tail = err_log.read().decode(errors="replace").strip().splitlines()[-3:]
+                said = err_log.read().decode(errors="replace")
+                if "setSecurityManager" in said and OLD_JAVA not in env["JAVA_TOOL_OPTIONS"]:
+                    # Written for Java 17 or older (Freeplane 1.7): Java 18 to 23 runs it when it is allowed to set one.
+                    env["JAVA_TOOL_OPTIONS"] += f" {OLD_JAVA}"
+                    self.proc = subprocess.Popen(["bash", "-lc", cmd], env=env, cwd=os.environ.get("HOME", "/tmp"),
+                                                 stdout=subprocess.DEVNULL, stderr=err_log, start_new_session=True)
+                    continue
+                tail = said.strip().splitlines()[-3:]
                 raise RuntimeError(
                     f"App '{self.app.get('name')}' could not be started: `{cmd}` exited with code {code}"
                     + (f": {' / '.join(tail)}" if tail else "")
@@ -2399,6 +2406,7 @@ COORD_RX = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
 #   they are drawn in: every item reads one menu bar height too high, and a click lands on the item above. The popup
 #   menu itself reports its real place, so each item is moved by the popup's offset (_menu_shift).
 JAVA_TOOLKITS = ("j2se", "java")
+OLD_JAVA = "-Djava.security.manager=allow"
 FRAME_SHIFT_TTL = 3.0
 _ERE_SPECIAL = re.compile(r"([.^$*+?()\[\]{}|\\])")
 
