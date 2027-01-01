@@ -67,6 +67,7 @@ class Session:
     skills: set[str] = field(default_factory=set)
     offered: set[str] = field(default_factory=set)  # skills that Claude was told about
     calls: dict[str, dict[str, int]] = field(default_factory=dict)  # message id: what it was billed for
+    when: dict[str, str] = field(default_factory=dict)  # message id: its time
     first: int = 0  # tokens of the first request: what is sent with every step
     model: str = ""
     answer: str = ""
@@ -104,6 +105,7 @@ def read(file: Path) -> Session | None:
             if m.get("id") not in s.calls and not s.calls:
                 s.first = sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
             s.calls[m.get("id", "")], s.model = u, m.get("model", "")
+            s.when.setdefault(m.get("id", ""), e.get("timestamp", ""))
             for b in content or []:
                 if b.get("type") == "tool_use":
                     open_[b["id"]] = (SAME.get(b["name"], b["name"]), b.get("input") or {})
@@ -156,6 +158,12 @@ class Notes(BaseModel):
     lines: list[Line] = Field(description="at most 8, the most useful first. None when nothing holds for other jobs")
 
 
+def _here(text: str, cwd: str) -> str:
+    """Paths as they are seen from the project."""
+    cwd = cwd.rstrip("/")
+    return text.replace(cwd + "/", "").replace(cwd, ".") if cwd else text
+
+
 def digest(sessions: list[Session], chars: int = 60_000) -> str:
     """The steps of these sessions, short: what was run, and how it went."""
     each, out = chars // max(1, len(sessions)), []
@@ -163,10 +171,9 @@ def digest(sessions: list[Session], chars: int = 60_000) -> str:
         asked = "(left out)" if SECRET.search(s.asked[:400]) else s.asked[:400]
         rows = [f"SESSION {n}\nasked: {asked}"]
         for name, given, said, bad in s.steps:
-            root = s.cwd.rstrip("/") + "/"
-            what = str(given.get("command") or " ".join(str(given.get(k, "")) for k in ("file_path", "pattern", "path")).strip()).replace(root, "")
+            what = str(given.get("command") or " ".join(str(given.get(k, "")) for k in ("file_path", "pattern", "path")).strip())
             keep = 500 if bad or re.search(r"rror|not found|No module|FAILED|usage:", said[-1500:]) else 120
-            row = f"{name}{' FAILED' if bad else ''}: {what[:400]}\n  -> {said.strip()[-keep:].replace(root, '')}"
+            row = f"{name}{' FAILED' if bad else ''}: {_here(what, s.cwd)[:400]}\n  -> {_here(said.strip()[-keep:], s.cwd)}"
             rows.append("\n".join("(left out: a password or a key)" if SECRET.search(x) else x for x in row.split("\n")))
         out.append("\n".join(rows)[:each])
     return "\n\n".join(out)
@@ -201,20 +208,9 @@ async def learn_notes(sessions: list[Session], reader: Any, wrong: list[str] | N
     return [x for x in proven(said, sessions) if x not in (wrong or [])] if said else []
 
 
-HABITS = """How to get there in few steps, since everything so far is sent again with each one:
-- Look at several places with one command (grep -n, then sed -n of the parts that matter), not one file per step.
-- Make all edits in one step. Then run the tests that belong to the change once, with everything else you want to check in the same command.
-- When they pass, you are done: no second look at the diff. Answer in a few sentences."""
-
-
-def told(notes: list[str], habits: bool = True) -> str:
+def told(notes: list[str]) -> str:
     """What Claude is told when a session begins."""
-    parts = []
-    if notes:
-        parts.append("From earlier sessions in this project (nightskill):\n" + "\n".join(f"- {x}" for x in notes))
-    if habits:
-        parts.append(HABITS)
-    return "\n\n".join(parts)
+    return "From earlier sessions in this project (nightskill):\n" + "\n".join(f"- {x}" for x in notes) if notes else ""
 
 
 # In Claude Code ---------------------------------------------------------------------------------------------------
@@ -329,6 +325,8 @@ def take_out(s: dict[str, Any], added: dict[str, Any]) -> dict[str, Any]:
             del s["hooks"][event]
     if s.get("hooks") == {}:
         del s["hooks"]
+    if added.get("cache") and s.get("promptCacheTtl") == added["cache"]:
+        del s["promptCacheTtl"]
     return s
 
 
@@ -411,7 +409,7 @@ def alone() -> Iterator[bool]:
 def on(tell: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
     """Connects Claude Code. What is unused is put away at once when there are enough sessions, or later by itself."""
     s = state()
-    s |= {"on": True, "since": s.get("since") or time.time(), "settings": str(settings_file()), "words": OPTIONAL, "told": HABITS, "learn": learner()}
+    s |= {"on": True, "since": s.get("since") or time.time(), "settings": str(settings_file()), "words": OPTIONAL, "learn": learner()}
     s.setdefault("away", {"tools": [], "skills": []})
     _save(s)
     settings_file().parent.mkdir(parents=True, exist_ok=True)
@@ -420,6 +418,8 @@ def on(tell: Callable[[str], None] = lambda _: None) -> dict[str, Any]:
     if len(sessions := past()) >= ENOUGH and not any(s["away"].values()):
         with alone() as free:
             try:
+                if free:
+                    set_cache(sessions, tell)
                 if free and not put_away(sessions, tell):
                     _save(state() | {"looked": time.time()})
             except CopilotError as exc:  # it is tried again after the next session
@@ -431,10 +431,10 @@ def off() -> bool:
     """Takes back exactly what was added. What was learned stays, for the next time."""
     s = state()
     if settings_file().exists():
-        write(str(settings_file()), take_out(_settings(), s.get("away", {})))
+        write(str(settings_file()), take_out(_settings(), s.get("away", {}) | {"cache": s.get("cache")}))
     was = bool(s.get("on"))
     if s:
-        _save(s | {"on": False, "away": {"tools": [], "skills": []}, "spans": closed(s.get("spans", [])), "looked": 0})
+        _save(s | {"on": False, "away": {"tools": [], "skills": []}, "cache": None, "spans": closed(s.get("spans", [])), "looked": 0})
     return was
 
 
@@ -460,6 +460,49 @@ def put_away(sessions: list[Session], tell: Callable[[str], None] = lambda _: No
     return True
 
 
+# How long the cache holds. Writing for an hour costs 2 times the input, for five minutes 1.25 times. So an hour is worth it only for
+# those who often come back after more than five minutes, and the sessions show who does.
+HOLDS = {"5m": (300, 1.25), "1h": (3600, 2.0)}
+
+
+def cached(sessions: list[Session], hold: str) -> float:
+    """What the input of these sessions costs when the cache holds for so long, in dollars of the API."""
+    seconds, write_price = HOLDS[hold]
+    usd, before = 0.0, 0.0  # the time of the last request of any session
+    for s in sorted(sessions, key=lambda x: x.started):
+        if not (p := price(s.model)):
+            continue
+        size = last = 0.0
+        for n, (k, u) in enumerate(s.calls.items()):
+            new, read_ = sum(int(u.get(x) or 0) for x in ("input_tokens", "cache_creation_input_tokens")), int(u.get("cache_read_input_tokens") or 0)
+            now = at(s.when.get(k, ""))
+            known = (read_ if now - before <= seconds else 0) if n == 0 else min(size, new + read_) if now - last <= seconds else 0
+            size, last, before = new + read_, now, max(before, now)
+            usd += (known * p[2] + (size - known) * p[0] * write_price) / 1e6
+    return usd
+
+
+def set_cache(sessions: list[Session], tell: Callable[[str], None] = lambda _: None, enough: int = ENOUGH) -> None:
+    """Lets Claude Code keep the cache for as long as it pays off in these sessions. What you set yourself stays."""
+    s, now = state(), _settings()
+    if len(sessions) < enough or ("promptCacheTtl" in now and now["promptCacheTtl"] != s.get("cache")):
+        return
+    kinds = Counter()
+    for x in sessions[-enough:]:
+        for u in x.calls.values():
+            kinds.update({k: int((u.get("cache_creation") or {}).get(f"ephemeral_{k}_input_tokens") or 0) for k in HOLDS})
+    if not any(kinds.values()):
+        return
+    used = s.get("cache") or kinds.most_common(1)[0][0]
+    cost = {k: cached(sessions, k) for k in HOLDS}
+    best = min(cost, key=lambda k: cost[k])
+    if best == used or cost[best] > 0.97 * cost[used]:
+        return
+    write(str(settings_file()), now | {"promptCacheTtl": best})
+    _save(s | {"cache": best, "cache_less": round(1 - cost[best] / cost[used], 3), "cache_sessions": len(sessions)})
+    tell(f"the cache is kept for {'5 minutes' if best == '5m' else 'an hour'} now: {1 - cost[best] / cost[used]:.0%} less for the input of your last {len(sessions)} sessions")
+
+
 async def update(reader: Any, tell: Callable[[str], None] = lambda _: None, now: bool = False) -> None:
     """After a session: what is unused, once a week, and the notes of projects with enough new sessions. Or both at once."""
     with alone() as free:
@@ -472,6 +515,7 @@ async def _update(reader: Any, tell: Callable[[str], None], now: bool) -> None:
     came_back = any(s["away"].values()) and not any("to" not in x for x in s.get("spans", []))  # what is sent now has to be counted again
     if now or came_back or time.time() - s.get("looked", 0) > AGAIN:
         try:
+            set_cache(sessions, tell)
             if not await asyncio.to_thread(put_away, sessions, tell):
                 _save(state() | ({"looked": time.time()} if len(sessions) >= ENOUGH else {}))
         except CopilotError as exc:
@@ -545,6 +589,7 @@ def saved(s: dict[str, Any], sessions: list[Session]) -> dict[str, Any]:
         kept_out += row["not_sent"]
         rows.append(row)
     return {"on": bool(s.get("on")), "since": s.get("since"), "before": s.get("before"), "after": s.get("after"), "away": s.get("away", {"tools": [], "skills": []}),
+            "cache": {"holds": s["cache"], "less": s.get("cache_less", 0), "sessions": s.get("cache_sessions", 0)} if s.get("cache") else None,
             "kept": s.get("kept", []), "not_sent": kept_out, "usd_not_sent": round(usd_out, 6), "tokens": sum(x["tokens"] for x in rows), "usd": round(sum(x["usd"] for x in rows), 6),
             "learning_usd": round(sum(p.get("usd", 0) for p in s.get("projects", {}).values()), 5),
             "projects": [{"path": k, "name": Path(k).name, "notes": p["notes"], "sessions": len(p["sessions"])} for k, p in s.get("projects", {}).items()],
@@ -640,18 +685,21 @@ def bench_learn(work: Path, repo: str, name: str, arm: str) -> None:
     notes = asyncio.run(learn_notes(mine, reader))
     d = work / "data" / name
     d.mkdir(parents=True, exist_ok=True)
-    (d / "learned.json").write_text(json.dumps({"away": unused(every, 6), "notes": notes, "usd": reader.spent.usd, "sessions": len(mine), "all sessions": len(every)}, indent=1, ensure_ascii=False))
+    cost = {k: round(cached(every, k), 5) for k in HOLDS}
+    (d / "learned.json").write_text(json.dumps({"away": unused(every, ENOUGH), "cache": min(cost, key=lambda k: cost[k]), "cache_cost": cost, "notes": notes, "usd": reader.spent.usd, "sessions": len(mine), "all sessions": len(every)}, indent=1, ensure_ascii=False))
     print(name, len(mine), "of", len(every), "sessions", f"${reader.spent.usd:.4f}", *notes, sep="\n  ")
 
 
 def bench_dress(data: Path, d: Path, out: Path) -> tuple[list[str], dict[str, str]]:
     """data: WORK/data/ARM/PROJECT. The arm says which parts are on, for the development runs."""
     arm, got = data.parent.name, json.loads((data.parent.parent / data.name / "learned.json").read_text())
-    on = set(arm.split("-")[1:]) or {"trim", "notes", "habits"}
-    text = told(got["notes"] if "notes" in on else [], "habits" in on)
+    on = set(arm.split("-")[1:]) or {"trim", "notes", "cache"}
+    text = told(got["notes"] if "notes" in on else [])
     (d.parent / "told.txt").write_text(text)
     (d.parent / "hook.py").write_text("import sys\nsys.stdout.write(open(sys.argv[1], encoding='utf-8').read())\n")
     s = settings(got["away"] if "trim" in on else {}, [sys.executable, "-I", "-S", str(d.parent / "hook.py"), str(d.parent / "told.txt")] if text else None)
+    if "cache" in on and got.get("cache"):
+        s["promptCacheTtl"] = got["cache"]
     (d / ".claude").mkdir(exist_ok=True)
     (d / ".claude/settings.json").write_text(json.dumps(s, indent=1))
     return [], {}

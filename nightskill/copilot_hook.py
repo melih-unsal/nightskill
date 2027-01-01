@@ -77,7 +77,7 @@ def main():
         except OSError:  # nightskill is gone or moved: what is known is still said
             pass
     if what == "SessionStart" and event.get("source") != "resume":  # a resumed session has it already
-        text = state.get("projects", {}).get(root_of(event.get("cwd")), {}).get("told") or state.get("told", "")
+        text = state.get("projects", {}).get(root_of(event.get("cwd")), {}).get("told") or ""
     elif what == "UserPromptSubmit":
         asked = event.get("prompt", "")
         away = state.get("away", {}).get("tools", [])

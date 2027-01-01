@@ -33,6 +33,7 @@ export function Copilot() {
         <p className="ends"><span>{days[0].day.toLocaleDateString(t.lang, { day: 'numeric', month: 'short' })}</span><span>{days[13].day.toLocaleDateString(t.lang, { day: 'numeric', month: 'short' })}</span></p></section>}
       {s.projects.some(p => p.notes.length) && <section><h2>{t('copilot.notes')}</h2><p>{t('copilot.notes.sub')}</p>{s.projects.filter(p => p.notes.length).map(p => <div className="notes" key={p.path}><h3>{p.name}</h3>{p.notes.map(x => <div key={x}><span>{x}</span><Button look="quiet" disabled={busy} onClick={() => ask({ what: 'forget', project: p.path, note: x })}>{t('copilot.wrong')}</Button></div>)}</div>)}</section>}
       {away.length > 0 && <details className="more"><summary>{t('copilot.away', { n: away.length })}</summary><p>{t('copilot.away.sub')}</p><p className="names">{away.map(x => <code key={x}>{x}</code>)}</p></details>}
+      {s.cache && <p className="note">{t(s.cache.holds === '5m' ? 'copilot.cache.5m' : 'copilot.cache.1h', { part: Math.round(100 * s.cache.less), n: s.cache.sessions })}</p>}
       {s.sessions.length > 0 && <section><h2>{t('copilot.sessions')}</h2><div className="sessions">{s.sessions.slice(0, 12).map(x => <div key={x.id}><b>{x.asked}</b><span>{n(x.tokens)}</span><small>{t('copilot.steps', { project: x.project, n: x.requests, when: when(new Date(x.at * 1000).toISOString(), t.lang) })}</small></div>)}</div></section>}
     </main>
   );

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nightskill"
-version = "0.9.52"
+version = "0.10.0"
 description = "A copilot for Claude Code. It learns from your sessions, and the next ones need fewer tokens."
 readme = { file = "docs/pypi.md", content-type = "text/markdown" }
 license = "Apache-2.0"

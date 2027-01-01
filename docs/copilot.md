@@ -13,11 +13,13 @@ Use Claude Code as always, in the terminal, in VS Code or in the Claude app. nig
 
 ## What it does
 
-Claude Code sends everything so far again with each step. So the bill has three parts: what goes with every step, how many steps there are, and what Claude writes. nightskill works on the first two, with what your own sessions show:
+Claude Code sends everything so far again with each step. So the bill has three parts: what goes with every step, how many steps there are, and what Claude writes. nightskill works on the first two, and on the price of the cache, with what your own sessions show:
 
 - **It puts away what you never use.** Claude Code sends the descriptions of its tools with every step, also of those that you never used. After ten sessions nightskill takes the unused ones out of the request, and shortens skills that you never used to their name. It tries it first and keeps it only when less is sent. When you ask for something that needs such a tool, it is back before Claude reads your request, and stays.
 - **It tells Claude what earlier sessions found out.** How the tests of this project run here, what does not work on this computer, where things are. A small model writes these notes from your sessions. A command gets in only when it ran without an error in a session, anything else only when two sessions show it.
-- **It asks for fewer steps.** A few lines at the start of a session: look at several places at once, make the edits together, run the tests once.
+- **It keeps the cache for as long as you need it.** What was sent before is cheap as long as it is in the cache of Claude. Keeping it for an hour costs more to write than keeping
+  it for five minutes, so an hour pays off only for those who often pause longer. Your sessions show which one you are, and nightskill sets `promptCacheTtl` to what
+  would have cost less. With a Claude subscription Claude Code starts with an hour, with an API key with five minutes.
 - **It makes one call of a job that comes back.** A release, one more example, a form on a website: [one command, no model](jobs.md).
 
 It does not stand between Claude Code and its model, and it does not shorten what commands print. All of it is settings and hooks of Claude Code.
