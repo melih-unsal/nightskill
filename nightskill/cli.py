@@ -34,7 +34,7 @@ from nightskill.errors import Problem, api_unreachable, explain, http_problem, m
 from nightskill.sessions import with_session
 
 # Never print local variables in tracebacks: they can hold API keys.
-app = typer.Typer(help="nightskill: a copilot for Claude Code that learns from your sessions. It also makes tools of jobs that come back and of apps with no API.", no_args_is_help=True,
+app = typer.Typer(help="nightskill: a copilot for Claude Code, Codex, Gemini CLI and Cursor that learns from your sessions. It also makes tools of jobs that come back and of apps with no API.", no_args_is_help=True,
                   add_completion=False, pretty_exceptions_show_locals=False)
 memory_app = typer.Typer(help="Inspect and maintain the hierarchical memory.", no_args_is_help=True)
 app.add_typer(memory_app, name="memory")
@@ -111,7 +111,7 @@ def _print_version(value: bool) -> None:
 @app.callback()
 def _main(show_version: bool = typer.Option(False, "--version", "-V", is_eager=True, callback=_print_version,
                                             help="Print the version and exit.")) -> None:
-    """nightskill: a copilot for Claude Code that learns from your sessions. It also makes tools of jobs that come back and of apps with no API."""
+    """nightskill: a copilot for Claude Code, Codex, Gemini CLI and Cursor that learns from your sessions. It also makes tools of jobs that come back and of apps with no API."""
     from nightskill.generation.install import update_learned_apps
 
     try:
@@ -2617,37 +2617,42 @@ def watch_cmd(
 @app.command("copilot")
 def copilot_cmd(
     what: str = typer.Argument("status", metavar="[check|on|off|status|open|now|forget|ahead|no-ahead]", help="check: what your sessions cost and what of it need not have been, nothing is changed. on: from then on it goes by itself. off: takes back "
-                               "exactly what was added. open: the page with what it saved. now: learn from the sessions at once. ahead, no-ahead: whether Haiku looks into a request before a larger model begins"),
+                               "exactly what was added. open: the page with what it saved. now: learn from the sessions at once. ahead, no-ahead: whether a small model looks into a request before a larger one begins"),
     json_: bool = typer.Option(False, "--json", help="status and check, for programs"),
     project: str = typer.Option("", "--project", help="forget: the folder of the project"),
     note: str = typer.Option("", "--note", help="forget: the note that is wrong, as it is shown"),
     budget: float = typer.Option(0.25, "--budget", "-b", help="now: the most to spend on the model, in US dollars"),
 ) -> None:
-    """A copilot for Claude Code: it learns from your sessions and makes the next ones cheaper.
+    """A copilot for Claude Code, Codex, Gemini CLI and Cursor: it learns from your sessions and makes the next ones cheaper.
 
     nightskill copilot on
 
     Claude Code sends its tools and everything so far again with each step. nightskill puts away the tools that your sessions never
     used, tells each new session what earlier ones found out about the project, finds the place in the code before a larger model
-    begins, and makes one call of a job that comes back. A tool that was put away comes back by itself when you ask for something that needs it. Everything stays on this computer."""
+    begins, and makes one call of a job that comes back. A tool that was put away comes back by itself when you ask for something that needs it. Everything stays on this computer.
+
+    Codex and Gemini CLI get the notes and the place in the code too, and Cursor as well in its terminal. What one of them found out helps the others."""
     from nightskill import copilot as C
 
     _quiet_logs()
     try:
         if what == "on":
-            jobs = importlib.util.find_spec("fastmcp")
-            if jobs:
+            jobs, others = importlib.util.find_spec("fastmcp"), [x["id"] for x in C.agents()]
+            claude = "claude" in others or not others
+            if jobs and claude:
                 _watch_connect("claude", browser=False)
             C.on(lambda x: console.print(x[0].upper() + x[1:], highlight=False, markup=False, soft_wrap=True))
-            n = len(C.past())
-            console.print("Use Claude Code as always. " + ("nightskill learns from your sessions while you work." if n >= C.ENOUGH else
-                          f"nightskill puts tools away after {C.ENOUGH} sessions, there are {n} so far.") + " See it: nightskill copilot", highlight=False, soft_wrap=True)
-            if not jobs:
+            n = len(C.of_claude(C.past()))
+            if any(x["id"] == "codex" and x["on"] and not x["heard"] for x in C.agents()):
+                console.print("Codex asks once whether a new hook may run: open codex, type /hooks and trust nightskill.", highlight=False, soft_wrap=True)
+            console.print("Work as always. " + ("nightskill learns from your sessions meanwhile." if n >= C.ENOUGH or not claude else
+                          f"nightskill puts tools of Claude Code away after {C.ENOUGH} sessions, there are {n} so far.") + " See it: nightskill copilot", highlight=False, soft_wrap=True)
+            if not jobs and claude:
                 console.print('[dim]One call for a job that comes back needs more: uv tool install "nightskill[lite]", then this again.[/]', highlight=False, soft_wrap=True)
         elif what == "check":
             _copilot_check(json_)
         elif what == "off":
-            console.print("Off. Your settings of Claude Code are as they were before." if C.off() else "It was not on.", highlight=False)
+            console.print("Off. The settings of your agents are as they were before." if C.off() else "It was not on.", highlight=False)
         elif what == "learn":  # the hook starts it
             asyncio.run(C.learn())
         elif what == "forget":
@@ -2657,7 +2662,7 @@ def copilot_cmd(
             if not C.state().get("on"):
                 _fail(Problem("the copilot is off", "nightskill copilot on", code=2))
             C.do({"what": what})
-            console.print("Haiku looks into a request first when a larger model does the work." if what == "ahead" else "The larger model begins at once.", highlight=False)
+            console.print("A small model looks into a request first when a larger one does the work." if what == "ahead" else "The larger model begins at once.", highlight=False)
         elif what == "now":
             if not C.state().get("on"):
                 _fail(Problem("the copilot is off", "nightskill copilot on", code=2))
@@ -2697,7 +2702,7 @@ def _copilot_check(json_: bool) -> None:
     with console.status("Reading your sessions of the last 30 days") if not json_ else contextlib.nullcontext():
         sessions, sizes = C.past(), None
         away = C.unused(sessions, 1)
-        if sessions and any(away.values()):  # two requests that say hi, to Haiku: how much your Claude Code sends with every step
+        if C.of_claude(sessions) and any(away.values()):  # two requests that say hi, to Haiku: how much your Claude Code sends with every step
             with contextlib.suppress(C.CopilotError):
                 sizes = (C.first_request({}), C.first_request(C.settings(away)))
         got = C.check(sessions, sizes)
@@ -2709,8 +2714,8 @@ def _copilot_check(json_: bool) -> None:
         console.print(x, highlight=False, markup=False, soft_wrap=True)
 
     if not sessions:
-        return say("There are no sessions of Claude Code on this computer from the last 30 days.")
-    say(f"Your last 30 days with Claude Code: {got['sessions']} sessions, {got['requests']:,} steps, {got['tokens'] / 1e6:,.1f}M tokens, ${got['usd']:,.2f} at API prices\n")
+        return say("There are no sessions of Claude Code, Codex or Gemini CLI on this computer from the last 30 days.")
+    say(f"Your last 30 days: {got['sessions']} sessions, {got['requests']:,} steps, {got['tokens'] / 1e6:,.1f}M tokens, ${got['usd']:,.2f} at API prices\n")
     say("What of it need not have been:")
     if got["tool_tokens"]:
         say(f"  {got['tool_tokens'] / 1e6:>7,.1f}M tokens   descriptions of {len(got['tools'])} tools and {len(got['skills'])} skills that you never used, sent {got['requests']:,} times (at least ${got['tool_usd']:,.2f})")
@@ -2729,6 +2734,7 @@ def _copilot_status(got: dict[str, Any]) -> None:
 
     if not got["on"]:
         return say("The copilot is off: nightskill copilot on")
+    say("Beside " + ", ".join(x["name"] + ("" if x["heard"] else " (not heard from yet" + (": type /hooks there and trust it)" if x["id"] == "codex" else ")")) for x in got["agents"] if x["on"]))
     if got["before"] and any(got["away"].values()):
         say(f"Sent with every step: {got['after']:,} tokens, {got['before']:,} before. Put away: {len(got['away']['tools'])} tools, the descriptions of {len(got['away']['skills'])} skills")
         say(f"Not sent so far: {got['not_sent']:,} tokens, at least ${got['usd_not_sent']:.4f} at API prices. Learning cost ${got['learning_usd']:.4f}")
@@ -2737,7 +2743,7 @@ def _copilot_status(got: dict[str, Any]) -> None:
     if c := got.get("cache"):
         say(f"The cache is kept for {'5 minutes' if c['holds'] == '5m' else 'an hour'}, which fits your pauses: the input of {c['sessions']} past sessions is {c['less']:.0%} cheaper that way")
     if (a := got["ahead"])["on"]:
-        say(f"Haiku looked into {a['times']} requests before a larger model began: ${a['usd']:.4f}, {a['seconds']:.0f} seconds each" if a["times"] else "Haiku looks into a request before a larger model begins")
+        say(f"The small model looked into {a['times']} requests before a larger one began: ${a['usd']:.4f}, {a['seconds']:.0f} seconds each" if a["times"] else "A small model looks into a request before a larger one begins")
     for p in got["projects"]:
         say(f"\n{p['name']}  {len(p['notes'])} notes from {p['sessions']} sessions")
         for note in p["notes"]:

@@ -37,11 +37,11 @@ assistant such as Claude or Cursor teaches a flow, it sees the pages it works on
 When you choose a table and the app cannot tell which column belongs to a field, it asks that provider, if you saved a key. It sends the name of the flow, the names
 of the open fields and of the columns that are left, and what kind of value they hold, such as "date". No row of the table is sent. Without a key nothing is asked.
 
-When you turn on the [copilot for Claude Code](copilot.md), nightskill reads the sessions that Claude Code keeps on your computer. To write its notes on a project, it
-gives the steps of those sessions to the model of your key, or, without one, to Claude through your own Claude Code login. Lines that look like they hold a password or a
+When you turn on the [copilot](copilot.md), nightskill reads the sessions that Claude Code, Codex and Gemini CLI keep on your computer. To write its notes on a project, it
+gives the steps of those sessions to the model of your key, or, without one, to the small model of Claude Code, Codex or Gemini CLI through your own login. Lines that look like they hold a password or a
 key are left out. It is off until you turn it on.
-While it is on and you work with Sonnet, Opus or Fable, Haiku looks into a request first. It gets your request and reads files of the project, through your own Claude Code
-login, as Claude Code does itself. `nightskill copilot no-ahead` turns that off.
+While it is on and you work with a larger model, the small one of the same agent looks into a request first: Haiku, GPT-6 Luna or Gemini Flash-Lite. It gets your request and
+reads files of the project, through your own login, as the agent does itself. In Cursor no small model is asked. `nightskill copilot no-ahead` turns that off.
 To find the place for a request, it also reads the code and the git history of the project, and remembers what you asked there before. That memory is a file on your computer
 and is not sent anywhere. `nightskill copilot check` reads your sessions on your computer too, and says "hi" to Haiku twice to see how much is sent with a step.
 

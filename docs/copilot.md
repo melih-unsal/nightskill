@@ -1,8 +1,10 @@
 ---
-description: nightskill works beside Claude Code, learns from its sessions and makes the next ones cheaper. What it changes, what it counts, and how it was measured.
+description: nightskill works beside Claude Code, Codex, Gemini CLI and Cursor, learns from your sessions and makes the next ones cheaper. What it changes, what it counts, and how it was measured.
 ---
 
-# A copilot for Claude Code
+# A copilot for your coding agent
+
+For Claude Code, Codex, Gemini CLI and Cursor.
 
 See your own number first. This reads the sessions on your computer and changes nothing:
 
@@ -17,7 +19,7 @@ uv tool install nightskill
 nightskill copilot on
 ```
 
-Use Claude Code as always, in the terminal, in VS Code or in the Claude app. nightskill reads the sessions that Claude Code keeps on your computer, and makes the next ones cheaper.
+Then work as always. nightskill finds the agents on this computer, reads the sessions that they keep there, and makes the next ones cheaper. This page tells it for Claude Code, where everything was measured. [What is different with the others](#with-codex-gemini-cli-and-cursor) is below.
 
 ## What it does
 
@@ -36,6 +38,26 @@ Claude Code sends everything so far again with each step. So the bill has three 
 ![In the background nightskill reads past sessions, the git history and the code. With a request, a finder and two searches by Haiku name the places, and only what both name goes along as code. Afterwards it compares what it named with what was changed](copilot-how.png)
 
 It does not stand between Claude Code and its model, and it does not shorten what commands print. All of it is settings and hooks of Claude Code.
+
+## With Codex, Gemini CLI and Cursor
+
+`nightskill copilot on` also connects the other agents that it finds. They share one memory, so what one agent found out about a project helps the next one.
+
+| | Claude Code | Codex | Gemini CLI | Cursor |
+| --- | --- | --- | --- | --- |
+| Is told the notes of the project when a session begins | yes | yes | yes | yes |
+| Gets the place in the code with a request, found without a model | yes | yes | yes | yes, in its terminal (`cursor-agent`) |
+| A small model searches twice before a larger one begins | Haiku | GPT-6 Luna | Gemini Flash-Lite | no |
+| nightskill learns from its sessions, and shows their tokens and cost | yes | yes | yes | no, its sessions do not hold the steps |
+| Unused tools are put away, the cache time fits your pauses | yes | no | no | no |
+| Jobs that come back become one call | yes | no | no | no |
+
+- **Codex** asks you once whether a new hook may run. Open `codex`, type `/hooks` and trust nightskill. Until then Codex skips it, and `nightskill copilot` says "not heard from yet".
+- **Gemini CLI** is for paid plans and API keys since June 2026.
+- **Cursor** loads the hook from `~/.cursor/hooks.json`. What it does with a request was tried in its terminal program, not in its editor.
+- `nightskill copilot off` takes the hook out of `~/.codex/hooks.json`, `~/.gemini/settings.json` and `~/.cursor/hooks.json` again, and nothing else.
+
+Each was tried with the real program (Codex 0.180, Gemini CLI 0.74, Cursor 2026.12.29), against a stand-in for the model on the same computer: the notes and the code do arrive in the request that the model gets. How much they save there is not measured yet. The numbers on this page are from Claude Code.
 
 ## It gets better with the project
 
@@ -83,13 +105,13 @@ The number is counted, not estimated: the tokens that are no longer in a request
 nightskill copilot off
 ```
 
-This takes back exactly what was added to `~/.claude/settings.json`. What you wrote there yourself is never touched.
+This takes back exactly what was added to `~/.claude/settings.json` and to the files of the other agents. What you wrote there yourself is never touched.
 
 ## Your data
 
-The sessions stay on your computer. For the notes, a small model (Haiku) reads the steps of your sessions through your own Claude login, or the model that you set up with `nightskill init`. The page shows what that cost. By default it is at most $0.25 a day.
+The sessions stay on your computer. For the notes, a small model reads the steps of your sessions through your own login: the one that you set up with `nightskill init`, or else Haiku, GPT-6 Luna or Gemini Flash-Lite, whichever of these agents is on this computer, in this order. The page shows what that cost. By default it is at most $0.25 a day.
 
-When Haiku looks into a request first, that is a call of your own Claude Code too, with your login. It counts toward your usage like any other, and the page shows how often it did so and what it cost.
+When the small model looks into a request first, that is a call of your own agent too, with your login. It counts toward your usage like any other, and the page shows how often it did so and what it cost.
 
 ## What came out
 
