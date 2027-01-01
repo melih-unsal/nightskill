@@ -667,10 +667,38 @@ def _act(action: dict[str, Any], wait: float | None = None) -> dict[str, Any]:
             raise ToolError(f"{action.get('kind')} failed: {told}")
         if time.monotonic() > look:
             look = deadline + 1  # once
-            if _close_news():
+            if _close_news() or _in_another_tab(action["selector"]):
                 deadline = time.monotonic() + patience
                 continue
         time.sleep(0.5)
+
+
+_IN_TABS = ("check box", "radio button", "push button", "toggle button", "combo box", "spin button", "slider", "text", "password text")
+
+
+def _in_another_tab(sel: dict[str, Any], most: int = 12) -> bool:
+    """Opens the tab that holds a control, as a person looks through the tabs of a window: an app opens its settings at the tab
+    that was open last. Only for a control of a form, never a row or something that deletes: a tab may be another document."""
+    if sel.get("role") not in _IN_TABS or not sel.get("name") or _REMOVES.search(sel["name"]):
+        return False
+    try:
+        snap = snapshot()
+        if snap.get("platform") == "web":
+            return False
+        front = snap.get("window_title")
+        tabs = [e for e in snap.get("elements") or [] if e.get("role") == "page tab" and e.get("name") and e.get("window", front) == front]
+        if not 2 <= len(tabs) <= most or len({e["name"] for e in tabs}) < len(tabs):
+            return False
+        was = next((e for e in tabs if {"selected", "focused"} & set(e.get("states") or [])), None)
+        for tab in [e for e in tabs if e is not was] + ([was] if was else []):  # back where it was when none has it
+            with _client() as c:
+                if not c.post("/act", json={"kind": "click", "selector": {"role": "page tab", "name": tab["name"]}}).json().get("ok"):
+                    return False
+            if tab is not was and _find(snapshot(), sel) is not None:
+                return True
+    except Exception:  # noqa: BLE001 - the error of the step says what is wrong
+        pass
+    return False
 
 
 def _others_there(sel: dict[str, Any], most: int = 20) -> str:
@@ -1038,9 +1066,10 @@ def _same_role(snap: dict[str, Any], want: dict[str, Any]) -> list[dict[str, Any
 
 
 def _called(e: dict[str, Any], name: str) -> bool:
-    """Whether a control has this name, which may be cut short after 60 characters as the screens list it."""
-    own = e.get("name") or ""
-    return own == name or len(name) >= 60 and own.startswith(name)
+    """Whether a control has this name, which may be cut short after 60 characters as the screens list it. Or this tooltip, which
+    was the name of a field whose label was not read."""
+    own = [e.get("name") or "", (e.get("attrs") or {}).get("tooltip") or ""]
+    return name in own or len(name) >= 60 and any(x.startswith(name) for x in own)
 
 
 def _find(snap: dict[str, Any], want: dict[str, Any]) -> dict[str, Any] | None:
@@ -1049,9 +1078,16 @@ def _find(snap: dict[str, Any], want: dict[str, Any]) -> dict[str, Any] | None:
         or next((e for e in same if (e.get("name") or "").strip().lower() == want["name"].strip().lower()), None)
 
 
-def _is_on(step: dict[str, Any], params: dict[str, Any]) -> bool | None:
-    """Whether the toggle a step clicks is on now, or None when it is not on the screen yet."""
-    el = _find(snapshot(), _selector(step, params))
+def _is_on(step: dict[str, Any], params: dict[str, Any], wait: bool = False) -> bool | None:
+    """Whether the toggle a step clicks is on now, or None when it is not on the screen yet. `wait`: a page that still opens gets
+    a moment, and the other tabs are looked at: a click on a toggle that nobody had seen turned it back."""
+    sel, end = _selector(step, params), time.monotonic() + 1.2
+    el = _find(snapshot(), sel)
+    while wait and el is None and time.monotonic() < end:
+        time.sleep(0.2)
+        el = _find(snapshot(), sel)
+    if wait and el is None and _in_another_tab(sel):
+        el = _find(snapshot(), sel)
     return None if el is None else "checked" in (el.get("states") or [])
 
 
@@ -1801,7 +1837,7 @@ def _run_steps(steps: list[dict[str, Any]], params: dict[str, Any]) -> str:
             _open_record(step, params)
         elif op == "click" and step.get("any_row"):
             _any_row(step, params)
-        elif op == "click" and step.get("state") in ("on", "off") and _is_on(step, params) == (step["state"] == "on"):
+        elif op == "click" and step.get("state") in ("on", "off") and _is_on(step, params, wait=True) == (step["state"] == "on"):
             # The toggle is already as the tool wants it: a click would turn it back.
             _changes.append(f"{_fill(step.get('name'), params)} was {step['state']} already")
         elif op == "click" and step.get("optional"):
