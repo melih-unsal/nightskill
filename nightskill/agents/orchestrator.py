@@ -1058,9 +1058,10 @@ def app_error_message(app_spec: dict[str, Any], note: str) -> str:
 REACH_RETRY_S = 3.0
 
 
-async def check_readable(run_id: str, app_spec: dict[str, Any]) -> None:
+async def check_readable(run_id: str, app_spec: dict[str, Any], again: bool = False) -> None:
     """Before anything is read or planned: opens a desktop app once. One whose window tells nothing about its controls (an old X
-    toolkit, a game) cannot be learned, and a run found that out after 19 minutes. Any other failure is left to the groups."""
+    toolkit, a game) cannot be learned, and a run found that out after 19 minutes. One that ends with an error twice cannot
+    either, and its plan was paid for. Any other failure is left to the groups."""
     from nightskill.drivers.base import SILENT
 
     try:
@@ -1074,6 +1075,10 @@ async def check_readable(run_id: str, app_spec: dict[str, Any]) -> None:
                                  "and fields. nightskill reads an app through the accessibility interface of the system, and this "
                                  "one does not use it (an old X toolkit, or an app that draws its whole window itself). "
                                  "Nothing was planned or explored.") from exc
+        if "could not be started" in error_text(exc) and "exited with code" in error_text(exc):  # it ended by itself
+            if not again:
+                return await check_readable(run_id, app_spec, again=True)
+            raise AppUnreachable(f"nightskill cannot learn {app_spec['name']}: {error_text(exc)[:500]} Nothing was planned or explored.") from exc
         log.warning("first_launch_failed", run_id=run_id, error=error_text(exc)[:300])
 
 
