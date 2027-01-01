@@ -255,12 +255,21 @@ def test_a_branch_that_the_agent_made_is_part_of_the_job(project):
     old_release(project, "1.2.0")
     sh(project, "checkout", "-qb", "release/1.3.0")
     release(project, "1.3.0")
-    w = asked(project)
+    w = asked(project, commands=("git checkout -b release/1.3.0",))
     ch = P.change(w)
     assert (ch.before, ch.branch) == ("main", "release/1.3.0")
     assert "the branch is" in P.wrong(written(), w, ch)
     made = GOOD.replace("    subprocess.run([\"git\", \"commit\"", "    subprocess.run([\"git\", \"checkout\", \"-qb\", \"release/\" + i[\"version\"]])\n    subprocess.run([\"git\", \"commit\"")
     assert P.wrong(written(made), w, ch) == ""
+
+
+def test_a_branch_that_you_changed_to_just_before_is_not_part_of_the_job(project):
+    old_release(project, "1.2.0")
+    sh(project, "checkout", "-qb", "work")
+    release(project, "1.3.0")
+    ch = P.change(asked(project))
+    assert (ch.before, ch.branch) == ("work", "work")
+    assert P.wrong(written(), asked(project), ch) == ""
 
 
 def test_a_hash_follows_from_the_values_but_has_to_be_right_with_the_same_ones(project):
