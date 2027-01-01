@@ -374,7 +374,7 @@ If you use nightskill in your research or your work, please cite it:
 ```bibtex
 @software{unsal_nightskill_2026,
   author  = {Unsal, Melih},
-  title   = {nightskill: Turn Any App into Tested MCP Tools and Agent Skills},
+  title   = {nightskill: Tested MCP Tools and Agent Skills from What an Agent Did Once},
   year    = {2026},
   url     = {https://github.com/melih-unsal/nightskill},
   license = {Apache-2.0}

@@ -1,0 +1,603 @@
+{
+ "what": "An idea that is not in nightskill: before each request, the first steps that past sessions in the project always began with were run without a model, and Claude Code got what they said. Seven past bug fixes of nightskill (the commit whose tests had to pass), three times per side, against Claude Code alone and with the CLAUDE.md that /init writes.",
+ "date": "2027-01-01",
+ "model": "claude-haiku-5-5",
+ "log": "tokens, cost and turns are from the last line of each Claude Code session; tests is the last line of pytest",
+ "summary": {
+  "mean_tokens": {
+   "plain": 137577,
+   "claude-md": 144442,
+   "first-steps": 115677
+  },
+  "right": {
+   "plain": "21 of 21",
+   "claude-md": "21 of 21",
+   "first-steps": "21 of 21"
+  },
+  "first_steps_against": {
+   "plain": {
+    "change": -0.159,
+    "95 percent": [
+     -0.392,
+     0.173
+    ]
+   },
+   "claude-md": {
+    "change": -0.199,
+    "95 percent": [
+     -0.422,
+     0.124
+    ]
+   }
+  }
+ },
+ "runs": [
+  {
+   "arm": "claude-md",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 120472,
+   "cost": 0.00797952,
+   "turns": 7,
+   "tests": "43 passed in 1.92s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 114236,
+   "cost": 0.0063032800000000005,
+   "turns": 7,
+   "tests": "43 passed in 2.61s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 168652,
+   "cost": 0.007226930000000001,
+   "turns": 10,
+   "tests": "43 passed in 2.65s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 110257,
+   "cost": 0.005286529999999999,
+   "turns": 5,
+   "tests": "31 passed in 1.50s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 110904,
+   "cost": 0.005361460000000001,
+   "turns": 5,
+   "tests": "31 passed in 1.43s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 139366,
+   "cost": 0.006060129999999999,
+   "turns": 6,
+   "tests": "31 passed in 1.45s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 171515,
+   "cost": 0.007369500000000001,
+   "turns": 8,
+   "tests": "12 passed in 0.19s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 98676,
+   "cost": 0.00634967,
+   "turns": 7,
+   "tests": "12 passed in 0.19s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 96409,
+   "cost": 0.00571228,
+   "turns": 7,
+   "tests": "12 passed in 0.19s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 216276,
+   "cost": 0.01105241,
+   "turns": 10,
+   "tests": "41 passed in 9.45s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 218703,
+   "cost": 0.01582363,
+   "turns": 14,
+   "tests": "41 passed in 14.66s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 264006,
+   "cost": 0.015221420000000001,
+   "turns": 10,
+   "tests": "41 passed in 9.28s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 92446,
+   "cost": 0.0061408,
+   "turns": 11,
+   "tests": "6 passed in 0.54s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 62906,
+   "cost": 0.00402932,
+   "turns": 9,
+   "tests": "6 passed in 0.49s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 117315,
+   "cost": 0.005847659999999999,
+   "turns": 13,
+   "tests": "6 passed in 0.51s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 132022,
+   "cost": 0.004885250000000001,
+   "turns": 8,
+   "tests": "38 passed in 8.02s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 317358,
+   "cost": 0.009814620000000001,
+   "turns": 12,
+   "tests": "38 passed in 8.04s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 237896,
+   "cost": 0.00833483,
+   "turns": 12,
+   "tests": "38 passed in 8.04s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 80774,
+   "cost": 0.00415671,
+   "turns": 9,
+   "tests": "1 passed in 0.08s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 80866,
+   "cost": 0.004181240000000001,
+   "turns": 9,
+   "tests": "1 passed in 0.07s"
+  },
+  {
+   "arm": "claude-md",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 82230,
+   "cost": 0.004502870000000001,
+   "turns": 9,
+   "tests": "1 passed in 0.07s"
+  },
+  {
+   "arm": "plain",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 108671,
+   "cost": 0.005979330000000001,
+   "turns": 8,
+   "tests": "43 passed in 1.74s"
+  },
+  {
+   "arm": "plain",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 101242,
+   "cost": 0.005732730000000001,
+   "turns": 7,
+   "tests": "43 passed in 1.79s"
+  },
+  {
+   "arm": "plain",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 72622,
+   "cost": 0.00330851,
+   "turns": 8,
+   "tests": "43 passed in 1.79s"
+  },
+  {
+   "arm": "plain",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 122000,
+   "cost": 0.00282268,
+   "turns": 6,
+   "tests": "31 passed in 1.43s"
+  },
+  {
+   "arm": "plain",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 142864,
+   "cost": 0.0029785200000000006,
+   "turns": 7,
+   "tests": "31 passed in 1.44s"
+  },
+  {
+   "arm": "plain",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 146446,
+   "cost": 0.00555694,
+   "turns": 7,
+   "tests": "31 passed in 1.44s"
+  },
+  {
+   "arm": "plain",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 134086,
+   "cost": 0.00556857,
+   "turns": 7,
+   "tests": "12 passed in 0.18s"
+  },
+  {
+   "arm": "plain",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 90570,
+   "cost": 0.00554812,
+   "turns": 6,
+   "tests": "12 passed in 0.19s"
+  },
+  {
+   "arm": "plain",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 185367,
+   "cost": 0.006121290000000001,
+   "turns": 10,
+   "tests": "12 passed in 0.18s"
+  },
+  {
+   "arm": "plain",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 184877,
+   "cost": 0.008945020000000001,
+   "turns": 13,
+   "tests": "41 passed in 9.25s"
+  },
+  {
+   "arm": "plain",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 184609,
+   "cost": 0.009818460000000001,
+   "turns": 11,
+   "tests": "41 passed in 9.06s"
+  },
+  {
+   "arm": "plain",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 348582,
+   "cost": 0.012610169999999999,
+   "turns": 14,
+   "tests": "41 passed in 9.10s"
+  },
+  {
+   "arm": "plain",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 69028,
+   "cost": 0.0035774200000000004,
+   "turns": 7,
+   "tests": "6 passed in 0.49s"
+  },
+  {
+   "arm": "plain",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 103047,
+   "cost": 0.00549014,
+   "turns": 9,
+   "tests": "6 passed in 0.52s"
+  },
+  {
+   "arm": "plain",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 93518,
+   "cost": 0.00463062,
+   "turns": 8,
+   "tests": "6 passed in 0.49s"
+  },
+  {
+   "arm": "plain",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 313747,
+   "cost": 0.01263593,
+   "turns": 18,
+   "tests": "38 passed in 8.04s"
+  },
+  {
+   "arm": "plain",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 138063,
+   "cost": 0.0056689999999999996,
+   "turns": 9,
+   "tests": "38 passed in 8.04s"
+  },
+  {
+   "arm": "plain",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 176537,
+   "cost": 0.00699962,
+   "turns": 10,
+   "tests": "38 passed in 8.06s"
+  },
+  {
+   "arm": "plain",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 52314,
+   "cost": 0.0031014600000000003,
+   "turns": 7,
+   "tests": "1 passed in 0.07s"
+  },
+  {
+   "arm": "plain",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 51765,
+   "cost": 0.0030896900000000004,
+   "turns": 6,
+   "tests": "1 passed in 0.07s"
+  },
+  {
+   "arm": "plain",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 69171,
+   "cost": 0.0036329400000000003,
+   "turns": 8,
+   "tests": "1 passed in 0.07s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 63402,
+   "cost": 0.00318709,
+   "turns": 8,
+   "tests": "43 passed in 2.47s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 84748,
+   "cost": 0.0039552,
+   "turns": 9,
+   "tests": "43 passed in 2.01s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "0581e04",
+   "ok": true,
+   "tokens": 83264,
+   "cost": 0.00464145,
+   "turns": 9,
+   "tests": "43 passed in 2.15s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 79969,
+   "cost": 0.0042707,
+   "turns": 8,
+   "tests": "31 passed in 1.42s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 49559,
+   "cost": 0.0027314,
+   "turns": 5,
+   "tests": "31 passed in 1.51s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "2b35fde",
+   "ok": true,
+   "tokens": 85047,
+   "cost": 0.0034465,
+   "turns": 6,
+   "tests": "31 passed in 1.46s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 115786,
+   "cost": 0.0045422399999999995,
+   "turns": 8,
+   "tests": "12 passed in 0.18s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 84065,
+   "cost": 0.0062207799999999995,
+   "turns": 5,
+   "tests": "12 passed in 0.20s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "3e53725",
+   "ok": true,
+   "tokens": 115068,
+   "cost": 0.00437825,
+   "turns": 8,
+   "tests": "12 passed in 0.19s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 106710,
+   "cost": 0.00905249,
+   "turns": 8,
+   "tests": "41 passed in 9.36s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 253419,
+   "cost": 0.011610639999999998,
+   "turns": 9,
+   "tests": "41 passed in 24.14s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "690bd2f",
+   "ok": true,
+   "tokens": 495443,
+   "cost": 0.01966541,
+   "turns": 19,
+   "tests": "41 passed in 9.19s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 73875,
+   "cost": 0.00410351,
+   "turns": 8,
+   "tests": "6 passed in 0.71s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 73959,
+   "cost": 0.0038486500000000003,
+   "turns": 7,
+   "tests": "6 passed in 0.64s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "9f00981",
+   "ok": true,
+   "tokens": 40176,
+   "cost": 0.00329095,
+   "turns": 6,
+   "tests": "6 passed in 0.52s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 97970,
+   "cost": 0.005626890000000001,
+   "turns": 9,
+   "tests": "38 passed in 8.06s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 155582,
+   "cost": 0.00715909,
+   "turns": 13,
+   "tests": "38 passed in 8.18s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "d6bf823",
+   "ok": true,
+   "tokens": 222377,
+   "cost": 0.00946321,
+   "turns": 13,
+   "tests": "38 passed in 8.12s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 42163,
+   "cost": 0.0030342900000000003,
+   "turns": 6,
+   "tests": "1 passed in 0.08s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 46623,
+   "cost": 0.00376967,
+   "turns": 8,
+   "tests": "1 passed in 0.09s"
+  },
+  {
+   "arm": "first-steps",
+   "task": "fae702b",
+   "ok": true,
+   "tokens": 60017,
+   "cost": 0.0035494100000000002,
+   "turns": 8,
+   "tests": "1 passed in 0.06s"
+  }
+ ]
+}

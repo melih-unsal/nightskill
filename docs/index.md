@@ -1,7 +1,7 @@
 ---
 title: nightskill
 description: >-
-  Turn any app into tools for your AI agent, with no API and no source code. The docs for developers and their agents, and help for
+  Your AI agent works a job out once. After that, it is one call. The docs for developers and their agents, and help for
   the desktop app that repeats a job you showed it once.
 hide:
   - navigation
@@ -10,10 +10,10 @@ hide:
 
 <div class="ns-hero" markdown>
 
-# Turn any app into tools for your AI agent. No API. No source code.
+# Your AI agent works a job out once. After that, it is one call.
 
-<p class="ns-lead">nightskill explores an app through its screen, writes an MCP server and Agent Skills for it, and tests every tool on the
-real app. For Claude Code, Codex, Cursor and any MCP client.</p>
+<p class="ns-lead">nightskill makes tested tools, MCP servers and skills of what your agent did, and of apps that have no API. The next time, no model has to
+work it out again.</p>
 
 [Start in a terminal](getting-started.md){ .md-button .md-button--primary }
 [What it does](developers.md){ .md-button }
