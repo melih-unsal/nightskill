@@ -1,0 +1,2942 @@
+{
+ "what": "16 bug fixes in eight projects that nobody had looked at, three times on each side",
+ "date": "2027-01-01",
+ "log": "scripts/bench/copilot.py count final",
+ "about": "The fourth measurement. Three runs of each task on each side. The cost of nightskill includes what Haiku cost when it looked first (ahead). \"Same cache\" gives both sides the price of a cache of five minutes.",
+ "model": "claude-sonnet-5-6",
+ "summary": {
+  "plain": {
+   "right": "38 of 48",
+   "mean tokens": 312129.3,
+   "mean cost": 0.22324,
+   "mean cost, same cache": 0.17185,
+   "mean turns": 9.1,
+   "mean outputTokens": 5897.8,
+   "mean cacheReadInputTokens": 271957.7,
+   "mean cacheCreationInputTokens": 34258.5
+  },
+  "nightskill": {
+   "right": "39 of 48",
+   "mean tokens": 256277.9,
+   "mean cost": 0.13117,
+   "mean cost, same cache": 0.13117,
+   "mean turns": 6.9,
+   "mean outputTokens": 5146.9,
+   "mean cacheReadInputTokens": 126723.4,
+   "mean cacheCreationInputTokens": 24241.2,
+   "cost against plain": {
+    "change": -0.412,
+    "95 percent": [
+     -0.458,
+     -0.368
+    ],
+    "tasks cheaper": "16 of 16",
+    "typical": -0.428
+   },
+   "cost, same cache against plain": {
+    "change": -0.237,
+    "95 percent": [
+     -0.292,
+     -0.181
+    ],
+    "tasks cheaper": "16 of 16",
+    "typical": -0.252
+   },
+   "tokens against plain": {
+    "change": -0.179,
+    "95 percent": [
+     -0.25,
+     -0.092
+    ],
+    "tasks cheaper": "13 of 16",
+    "typical": -0.156
+   },
+   "turns against plain": {
+    "change": -0.239,
+    "95 percent": [
+     -0.324,
+     -0.159
+    ],
+    "tasks cheaper": "15 of 16",
+    "typical": -0.252
+   }
+  }
+ },
+ "tasks": [
+  {
+   "repo": "pyparsing/pyparsing",
+   "commit": "850e787",
+   "ask": "Keep a single optional repetition as Opt\n\n* Keep a single optional repetition as Opt.\n\nexpr[0, 1] was a ZeroOrMore, so a results name stored a list even when one value matched and stored an empty list when nothing matched. One optional element is Opt again. Larger bounds still use ZeroOrMore.\n\n* Add CHANGES entry.",
+   "tests": [
+    "tests/test_unit.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pyparsing/pyparsing",
+   "commit": "d979037",
+   "ask": "Handle single-use iterables in make_compressed_re",
+   "tests": [
+    "tests/test_util.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pyparsing/pyparsing",
+   "commit": "1d39f67",
+   "ask": "Fixed exponential backtracking in regexes for quoted strings and QuotedString class",
+   "tests": [
+    "tests/test_unit.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pyparsing/pyparsing",
+   "commit": "f1889c0",
+   "ask": "Fix regressions in nested_expr(): .ignore(); inner parse actions and names retained correctly (issues and, PR and regression test from PR",
+   "tests": [
+    "tests/test_unit.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pyparsing/pyparsing",
+   "commit": "efd56db",
+   "ask": "Fix match_previous_expr to match nested and repeated expressions\n\ncopy_token_to_repeater added a new guard parse action to the repeated\nexpression on every match of the leading expression, and never removed\none. After N matches all N guards ran on each attempt to match, so at\nmost one could succeed. A second pair anywhere in the input failed, and\nonce a parse had failed the expression kept rejecting valid input.\n\nKeep the pending matches on a stack instead, and register the guard once\nat construction, so an inner match pairs with the nearest enclosing\nmatch. Entries recorded at or after the current location are dropped, so\nmatches left behind by a backtracked branch cannot be paired.\n\nIssue",
+   "tests": [
+    "tests/test_unit.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "wntrblm/nox",
+   "commit": "24c920b",
+   "ask": "fix: apply parametrize ids/tags to Param values that don't set their own\n\n* fix: keep explicit empty tags on Param in parametrize\n\nThe decorator's tags replaced an explicit `tags=[]` on a Param, because it looked the same as tags that were not given. Record whether tags were given, and only fill them in when they were not.",
+   "tests": [
+    "tests/test__parametrize.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "wntrblm/nox",
+   "commit": "98f437e",
+   "ask": "fix: ignore a session's own runners when its requires= alias is shared\n\n* Run every parameter for a Python-specific session prerequisite\n\nRequiring tests-3.12 on a session parametrized by database selected\nonly the last database. Group the interpreter aliases as well as the\nbare session name, and resolve groups first when checking results.\n\n* Keep Python-specific prerequisites attached to their session runners\n\nWhen --force-python gives parameterized calls the same short\nsignature, resolving it again can send 3.11 prerequisites to the\n3.12 interpreter. A standalone session with the same alias can\nalso disappear from the dependency graph.\n\nLink virtual parent sessions directly to the selected runners.\nResolve shared names and signatures in declaration order during\nboth scheduling and prerequisite checks.\n\nWith the Nox test dependencies installed, run\n\n    python -m pytest tests/test_main.py tests/test_manifest.py \\\n        -k 'forced_python or sharing_a_python_alias'\n\nThe forced-version example deliberately fails PostgreSQL on 3.12.\nBoth versions must run both databases and only 3.11 can proceed\nto coverage. Checking exit code 1 alone misses the regression.\n\nA session could require a standalone session named like its own\nPython alias (tests -> tests-3.12) and get a false dependency cycle.\n\n* fix: keep prerequisites on other interpreters of the same session\n\nIgnore a session's own runners only when the current runner matches\nthe shared alias. Otherwise tests-3.12 dropped a required tests-3.11.",
+   "tests": [
+    "tests/test_main.py",
+    "tests/test_manifest.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "wntrblm/nox",
+   "commit": "af2f6e9",
+   "ask": "fix: run only the scheduled session in a parallel child\n\nA standalone session can be named like the Python alias of another\nsession, such as tests-3.12. Each --parallel child selected its session\nwith -s, so it ran both sessions and reported the wrong result. Also\npass the session name to the child, so that it runs only one session.",
+   "tests": [
+    "tests/test_parallel.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "wntrblm/nox",
+   "commit": "159497f",
+   "ask": "fix: run all parameterizations required for one interpreter\n\n* fix: match requires names to nox -s signatures\n\nBuild dependency aliases from runner signatures, so requires= accepts\nthe same names as -s. Keep parametrized_sessions_by_name to session\nnames, remove the unused _null_session_func, and move the docs\nparagraph after its example.",
+   "tests": [
+    "tests/test_manifest.py",
+    "tests/test_sessions.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "wntrblm/nox",
+   "commit": "127a979",
+   "ask": "fix: look up session.run programs on the PATH they run with\n\n`session.run` resolves the program with `shutil.which`, searching the\nsession's bin paths and then Nox's own PATH. A PATH set through `env=` or\n`session.env` was passed to the child process but not used for the lookup,\nso a program only on that PATH failed with \"Program ... not found\", and a\nprogram also on Nox's PATH silently ran the wrong copy.\n\nSearch the PATH the command will run with after the bin paths and before\nNox's own PATH, which stays as the last fallback.\n\n* test: pass encoding to write_text in the PATH lookup test\n\n* fix: match the PATH key case-insensitively on Windows\n\nUse the child environment PATH for command lookup when it is spelled Path. Cover lookup with and without a matching executable on Nox\u2019s PATH.\n\n* fix: merge Windows environment keys case-insensitively\n\nA session or call Path override now replaces the inherited PATH, so venv\nbin paths and program lookup both use it.",
+   "tests": [
+    "tests/test_command.py",
+    "tests/test_sessions.py",
+    "tests/test_virtualenv.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "lepture/mistune",
+   "commit": "18af19b",
+   "ask": "Fix indented definition-list markers",
+   "tests": [
+    "tests/test_def_list.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "lepture/mistune",
+   "commit": "1cc26a3",
+   "ask": "fix: make inline rule start hints explicit",
+   "tests": [
+    "tests/test_misc.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "lepture/mistune",
+   "commit": "4a38298",
+   "ask": "fix: share collision-safe toc identifiers",
+   "tests": [
+    "tests/test_security_toc.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "lepture/mistune",
+   "commit": "8baf90b",
+   "ask": "fix: isolate cached markdown parsers",
+   "tests": [
+    "tests/test_misc.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "lepture/mistune",
+   "commit": "1eccac3",
+   "ask": "Preserve literal inline syntax when rendering Markdown",
+   "tests": [
+    "tests/test_renderers.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "executablebooks/markdown-it-py",
+   "commit": "44b9eac",
+   "ask": "\ud83d\udc1b FIX: Bind callable render rules that are not descriptors\n\nadd_render_rule bound every rule with `function.__get__`, so a callable\nobject raised AttributeError, and so did a functools.partial before Python\n3.13. On 3.13, partial has a __get__ that warns and returns it unbound, so\nthe rule failed at render time. Rules with no __get__, and every partial,\nare now bound with MethodType; plain functions and other descriptors are\nbound as before. Tests cover a partial, a callable object and a bound method.",
+   "tests": [
+    "tests/test_api/test_plugin_creation.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "executablebooks/markdown-it-py",
+   "commit": "a006f10",
+   "ask": "\ud83d\udc1b FIX: Honor empty rule lists in custom presets\n\nAn empty `rules` or `rules2` list in a custom preset's `components` was\ntreated as missing, because an empty list is falsy in Python, so every rule\nin that chain stayed enabled. markdown-it JS treats an empty array as\npresent. The lists are now checked against None, so an empty list disables\nthe chain. Only core, block and inline have `rules` and only inline has\n`rules2`, as in markdown-it 15.1.0; lists under other keys are ignored.\nThe docs describe what an empty list does for each chain.",
+   "tests": [
+    "tests/test_api/test_main.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "executablebooks/markdown-it-py",
+   "commit": "92826b9",
+   "ask": "\ud83d\udc1b FIX: Restore active rules when reset_rules exits on an exception\n\nWhen the body of a `with md.reset_rules():` block raised, the rules it had\ndisabled stayed disabled, so a parser reused after a caught error kept the\ntemporary settings. The restore now runs in a `finally` clause. Tests check\nall four rule chains after an exception, and after a KeyboardInterrupt.",
+   "tests": [
+    "tests/test_api/test_main.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "executablebooks/markdown-it-py",
+   "commit": "2ada81e",
+   "ask": "\ud83d\udc1b FIX: Keep task-list content in its original paragraph\n\nThe task-list checkbox was removed from a list item before the item was\nparsed, so the text after it could start a block of its own: `- [x] # heading`\ngave a checkbox and a heading, and a quote, a nested list, a thematic break, a\ntable or a reference definition behaved the same way. The item is now parsed\nwith the marker in place, and the marker is removed from the item's first\nparagraph afterwards, as GitHub and the task-list plugins do. A marker in a\nsetext heading, a table header or a code block stays text. The whitespace\nafter the marker is trimmed as before.",
+   "tests": [
+    "tests/test_port/test_task_block_content.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "executablebooks/markdown-it-py",
+   "commit": "6c68771",
+   "ask": "\ud83d\udc1b FIX: Keep the hard line break after a literal backslash\n\nA backslash before a space is a literal backslash (CommonMark 6.1), but the\nescape rule consumed the space with it, so a backslash followed by two\ntrailing spaces gave a soft break instead of a hard line break (6.7). The\nbackslash is now emitted on its own and the space is left for the newline\nrule, as in markdown-it 14.3.0 (markdown-it/markdown-it. Adds upstream's\ncommonmark_extras fixture for the case.",
+   "tests": [
+    "tests/test_port/test_misc.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "getpelican/pelican",
+   "commit": "d62405e",
+   "ask": "fix: Discover setuptools editable namespace plugins\n\nSetuptools' default (PEP 660) editable install does not add the\nproject's packages to the namespace package's __path__; it exposes\nthem through an import hook instead. pkgutil.iter_modules() only\nscans __path__, so such plugins were neither listed by\npelican-plugins nor auto-registered, and PLUGINS = [\"myplugin\"]\nfailed with \"Cannot load plugin\".\n\nDiscover the plugins recorded in the import hook's MAPPING, and, for\nan explicitly named plugin without a dot, fall back to find_spec()\non pelican.plugins.<name> before treating it as a legacy plugin.\nDiscovery through __path__ keeps precedence, and the fallback covers\nany build backend whose editable mode relies on an import hook.",
+   "tests": [
+    "pelican/tests/test_plugins.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "getpelican/pelican",
+   "commit": "9aacb4a",
+   "ask": "fix: Raise clear error when settings file does not exist",
+   "tests": [
+    "pelican/tests/test_settings.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "getpelican/pelican",
+   "commit": "eadbd7b",
+   "ask": "fix: Validate output path boundary",
+   "tests": [
+    "pelican/tests/test_utils.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "getpelican/pelican",
+   "commit": "f5535a3",
+   "ask": "fix: Clarify errors for missing or empty metadata\n\nReport whether required metadata is missing, or present but empty,\ninstead of the vague \"could not find information about\" message, which\nwas misleading when a field such as `:title:` was present but empty.",
+   "tests": [
+    "pelican/tests/test_contents.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "getpelican/pelican",
+   "commit": "4e8ee91",
+   "ask": "fix: Skip content whose empty slug is used in paths\n\nA title made only of punctuation, such as \"???\", slugifies to an empty\nstring. When URL patterns use `{slug}`, the content was written to\n\".html\", and two such articles crashed the build. Skip content with such\ntitles with an error that suggests setting a slug. Patterns that don't\nuse the slug, such as date-based `ARTICLE_SAVE_AS` patterns, are\nunaffected.",
+   "tests": [
+    "pelican/tests/test_contents.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "scrapy/parsel",
+   "commit": "812222d",
+   "ask": "Fix memory leak from cached XPath evaluators with EXSLT namespaces",
+   "tests": [
+    "tests/test_selector.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "scrapy/parsel",
+   "commit": "8f6f5f6",
+   "ask": "fix: warn on absolute XPath for any nested SelectorList item\n\nSelectorList.xpath now checks every list member (not only self[0]), so\ncases like `/html | //div` then `//p` emit AbsoluteXPathWarning. Pass the\nfinal warnings.warn stacklevel into the helper, drop the dead type guard\nin Selector.xpath, and tidy the relative-XPath docs.",
+   "tests": [
+    "tests/test_selector.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "scrapy/parsel",
+   "commit": "08625d0",
+   "ask": "Keep tail text when dropping an element from an XML selector.",
+   "tests": [
+    "tests/test_selector.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "scrapy/parsel",
+   "commit": "162b269",
+   "ask": "Respect explicit type when the root is a JSON-looking string",
+   "tests": [
+    "tests/test_selector.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "scrapy/parsel",
+   "commit": "4a654d4",
+   "ask": "Raise CannotDropElementWithoutParent when dropping an XML root element\n\nSelector.drop() converts the no-parent case into CannotDropElementWithoutParent\nfor HTML but raised a bare ValueError for XML, because the None check added in\nf73b390 raises a type the surrounding except clause does not list.",
+   "tests": [
+    "tests/test_selector.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "scrapinghub/dateparser",
+   "commit": "3ab473b",
+   "ask": "Stop month-end days from drifting in date_range()\n\ndate_range() added the step to the previous date. When a months or\nyears step clipped the day to fit a shorter month (Jan 31 + 1 month is\nFeb 29 in 2024), the clipped day carried over to every later date: a\nmonthly range from Jan 31 gave Jan 31, Feb 29, Mar 29, Apr 29, and a\nyearly range from Feb 29, 2024 gave Feb 28, 2028.\n\nWhen the step has a months or years part, compute each date as begin\nplus a multiple of the step instead. The multiple is a running sum of\nthe step, because relativedelta * n truncates fractional units such as\nhours=1.5.\n\nSteps without months or years cannot clip a day, so they keep the old\nloop and give exactly the same dates as before. Counting them from\nbegin would round a step that is not a whole number of microseconds\nonce instead of on every addition, which moves dates by a microsecond\nand can change the number of dates near end.\n\nMonths and years steps that never clip a day give the same dates as\nbefore. A step that mixes months or years with smaller units is now\nalso counted from begin, so months=1, days=15 from Jan 20, 2024 gives\nApr 19 as the third date instead of Apr 21. The edge case that yields\nend when the first date past it falls in its month is unchanged and\nstill yields end once; with a month-end begin, end can now take the\nplace of a drifted day (Jan 31 to Mar 30, 2024 gives Jan 31, Feb 29,\nMar 30, not Mar 29). A years step from Feb 29 can yield one date fewer\nwhen end falls between the drifted Feb 28 and the correct Feb 29.",
+   "tests": [
+    "tests/test_date.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "scrapinghub/dateparser",
+   "commit": "e8f0ccd",
+   "ask": "Stop matching German articles and names as weekdays",
+   "tests": [
+    "tests/test_date_parser.py",
+    "tests/test_search.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "scrapinghub/dateparser",
+   "commit": "0760842",
+   "ask": "Reject bool for int settings (CACHE_SIZE_LIMIT, DEFAULT_DAYS_IN_MONTH)",
+   "tests": [
+    "tests/test_settings.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "scrapinghub/dateparser",
+   "commit": "9b85ebe",
+   "ask": "Parse prefixed Hebrew month abbreviations like \"\u05d1\u05d0\u05d5\u05d2\u05f3\"",
+   "tests": [
+    "tests/test_languages.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "scrapinghub/dateparser",
+   "commit": "c01e0cc",
+   "ask": "Fix date range fragments resolving against today's date instead of the range\n\nA bare day fragment like \"12th\" in \"12th - 13th April 2019\" was being\nresolved on its own: a lone number is ambiguous for the parser (it can\nbe read as a month number instead of a day), so it fell back to\ntoday's date rather than the month/year of the full date that closes\nthe range.\n\nWhen such a fragment is immediately followed by a fully resolved date,\napply its day number to that date's month/year instead.\n\n* Fix CI: relocate explicit-date-range tests, broaden regex, add type hints\n\nThe previous commit was pushed before these fixes were staged:\n- Moved the two new tests from inside TestNgramSearch (where they had\n  landed by accident during the master merge) into TestTranslateSearch,\n  where they belong.\n- Broadened _BARE_DAY_REG to allow a connector word (\"the\", \"from\",\n  \"between\", \"on\") before the bare day number, since the current\n  search.py keeps more surrounding context in a substring (e.g. \"from\n  the 28th\" instead of \"the 28th\") than the pre-merge version did.\n- Added the type annotations mypy requires on the new test methods.\n\nPer review feedback on PR:\n- Only fix a bare day fragment when a range connector (-, --, to, until)\n  actually separates it from the full date after it in the original\n  text, not just because the two happen to be adjacent results, e.g.\n  \"Today is the 4th. Deadline: 13 April 2019\" is left alone.\n- When the day lands after the date that closes the range (a range\n  crossing a month boundary, e.g. \"28th to the 2nd of January 2024\"),\n  roll back a month instead of returning a date after the end.\n- When neither the end's month nor the month before it has a valid day\n  that precedes the end (e.g. \"30th - 5th March 2019\"), drop the\n  fragment rather than keep its original, wrong, resolution.\n- Make the fix function private (_fix_date_range_fragments) and drop\n  the redundant 1 <= day <= 31 check now that replace()'s ValueError\n  is the only path that needs it.\n- Extracted _range_fragment_date to keep branch count within the\n  ruff/PLR0912 limit.\n\n* Fix search_first_date returning an unfixed date range fragment\n\nsearch_first_date's limit=1 makes parse_found_objects stop parsing as\nsoon as it has one date, which for a text like \"12th - 13th April\n2019\" meant stopping right after \"12th\", before the full date\n_fix_date_range_fragments needs it to come after is ever parsed.\nsearch_dates, with no limit, parses both and fixes the first one, so\nthe two disagreed on the same text.\n\nThe early-stop condition already keeps going one more chunk when the\nlast one ends in a connector word such as \"and\" (\"yesterday and\"), for\nthe same reason: that word signals a date is still expected to follow.\nExtended it to also keep going when the last chunk is a bare day\nfragment, since that is exactly the case _fix_date_range_fragments\nneeds the next chunk for.",
+   "tests": [
+    "tests/test_search.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "jd/tenacity",
+   "commit": "b6201ec",
+   "ask": "fix: only treat None and 0 as \"no wait\"\n\nBaseRetrying skipped the wait strategy whenever it was falsy, so a\ncallable strategy that is an empty container or defines __bool__ was\nnever called. Match the \"no wait\" values (None, 0, and sum([]) over no\nstrategies) explicitly, and replace them with wait_none() at construction\nso both the sync and async loops just call the strategy. This drops the\ntruthy-bool type: ignore in both _run_wait.\n\nSupersedes.\n\nChange-Id: Ic5b013f36c168a6c387ad912840c4ab944c72f4b",
+   "tests": [
+    "tests/test_tenacity.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "jd/tenacity",
+   "commit": "26f719d",
+   "ask": "Respect enabled=False on the direct-call path\n\n* fix: respect enabled=False when calling the controller directly\n\n`Retrying.__call__` and `AsyncRetrying.__call__` ignored the `enabled`\nflag: calling a controller created with `enabled=False` still ran the\nfull retry loop, so a failing function was retried and the original\nexception was wrapped in a `RetryError`.\n\nThis makes the direct-call protocol consistent with the decorator\n(`@retry(enabled=False)`) and the iterator protocols\n(`__iter__`/`__aiter__`, fixed in: with `enabled=False` the\nfunction is executed exactly once and any exception propagates\nunchanged.\n\n* fix(types): correct type-ignore codes in asyncio early-return path",
+   "tests": [
+    "tests/test_asyncio.py",
+    "tests/test_tenacity.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "jd/tenacity",
+   "commit": "949dcfa",
+   "ask": "fix: read the tornado global live instead of an import-time snapshot replaced `if tornado:` with a `_HAS_TORNADO` bool computed once at\nimport, to stop `truthy-bool` flagging the module object as always true.\nBut only one of the two call sites was converted: the `retry()` decorator\nstill dereferences the live `tornado` global right after testing the\nsnapshot. The two desync as soon as anything reassigns the global.\n\nA/B verified against a2af454: `tenacity.tornado = None` followed by any\n`@tenacity.retry` decoration returned normally before, and now raises\n`AttributeError: 'NoneType' object has no attribute 'gen'`. Nulling the\nmodule global is the standard way a downstream suite exercises the\nnon-tornado path without uninstalling tornado.\n\nReplace the constant with a `_has_tornado()` function so both call sites\nread the live global and cannot drift apart. As a bonus this needs no\n`redundant-expr` suppression: the check reads as a plain return rather than\nthe left operand of an `and`.\n\nChange-Id: I6f0fbb9cad3d4e46599b0cae1b5b60378742fd1f",
+   "tests": [
+    "tests/test_tornado.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "jd/tenacity",
+   "commit": "389aab8",
+   "ask": "fix: restore support for falsy wait values and callable + strategy\n\nThree runtime regressions from the mypy-strictness stack,, all\nA/B verified against a2af454. None were caught by the test suite, and all\nthree only fire once a retry actually happens, so happy-path callers see\nnothing until production.\n\n1. `Retrying(wait=None)`, `wait=0` and `wait=sum([])` now raise\n   `TypeError: 'NoneType' object is not callable` from inside `iter()`. removed the `if self.wait:` guard on the grounds that `truthy-bool`\n   proved it always true -- but that only holds for the *declared* type.\n   Untyped callers pass `None`/`0` to mean \"no wait\", and `sum([])` over an\n   empty strategy list returns the int 0. The `TypeError` is raised outside\n   the attempt's try/except, so it escapes uncaught and destroys the caller's\n   real exception. Restore the guard with a local `truthy-bool` suppression\n   explaining why the \"impossible\" branch is reachable. `before`, `after`,\n   `before_sleep` and `retry_error_callback` all kept their `is not None`\n   guards; `wait` was the only one dropped.\n\n2. `plain_callable + wait_strategy` now raises `TypeError`. `WaitBaseT`\n   admits plain callables, and a function has no `__add__`, so this went\n   through `wait_base.__radd__` -- which narrowed to `int`. Widen it to\n   `WaitBaseT | int` and build the `wait_combine` again. `5 + strategy` is\n   still rejected, now via `NotImplemented` rather than a combination that\n   fails later. The parameter stays `int` rather than `Literal[0]` because\n   typeshed's `sum()` protocol requires `__radd__(x: int)`; narrowing it\n   would make every `sum()` over strategies need a `type: ignore`.\n\n3. `wait_combine.__call__` passed the state as `retry_state=`, which crashes\n   on any `WaitBaseT` callable whose parameter has another name. Pass it\n   positionally, as `BaseRetrying._run_wait` already does.\n\nAdds regression tests for all three plus the async path -- the original\nchange shipped with no test covering any of them.\n\nChange-Id: Ia40c32a22cdac09cbfba4280fb0a7f0c2cb7b7e0",
+   "tests": [
+    "tests/test_asyncio.py",
+    "tests/test_tenacity.py"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "jd/tenacity",
+   "commit": "4213bad",
+   "ask": "Keep statistics visible when @retry is further wrapped (fixes\n\n* Keep statistics visible when @retry is further wrapped\n\nWhen a @retry-decorated function was wrapped by another decorator that\nuses functools.wraps (e.g. a timing decorator), accessing\n``func.statistics`` returned an empty ``{}``.\n\nfunctools.wraps copies the inner wrapper's ``__dict__`` (including the\n``statistics`` reference) into the outer wrapper. On each call the inner\nwrapper rebound ``wrapped_f.statistics`` to a fresh dict, so the outer\nwrapper kept pointing at the original, now-stale, empty dict.\n\nReuse the same statistics dict in place on every call (clearing it and\nsharing it with the per-call copy) instead of rebinding the attribute.\nThe dict identity stays stable, so the stats remain reachable through\nthe outer wrapper's copied ``__dict__``. The same change is applied to\nthe async wrapper.\n\n* Type __wrapped__ on _RetryDecorated so statistics stay type-safe\n\nThe runtime fix keeps func.statistics visible when a @retry-decorated\nfunction is further wrapped by another functools.wraps-based decorator.\nHowever mypy (strict) rejected the tests because the public typing did\nnot expose the attributes the tests rely on:\n\n  * _RetryDecorated had no __wrapped__ member, so accessing\n    my_call.__wrapped__.statistics failed with [attr-defined].\n  * the sync test's outer decorator was annotated\n    Callable[..., Any] -> Callable[..., Any], erasing the\n    _RetryDecorated type so .statistics/.__wrapped__ were unreachable.\n\nDeclare __wrapped__ on the _RetryDecorated protocol (it is always set by\nfunctools.wraps on the retry wrapper) and make the sync test's outer\ndecorator type-preserving via a TypeVar, mirroring the async test. mypy,\nruff, pytest and the docs build are all green.",
+   "tests": [
+    "tests/test_asyncio.py",
+    "tests/test_tenacity.py"
+   ],
+   "role": "history"
+  }
+ ],
+ "runs": [
+  {
+   "arm": "nightskill",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 0,
+   "seconds": 284.9,
+   "turns": 5,
+   "cost": 0.11028467,
+   "tokens": 169438,
+   "inputTokens": 10,
+   "outputTokens": 4201,
+   "cacheReadInputTokens": 71965,
+   "cacheCreationInputTokens": 22688,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843958.9460773,
+     "seconds": 8.4,
+     "usd": 0.004338170000000001,
+     "tokens": 70574,
+     "named": [
+      "dateparser/date.py",
+      "tests/test_date.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.110285
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 1,
+   "seconds": 278.5,
+   "turns": 10,
+   "cost": 0.14221108,
+   "tokens": 196727,
+   "inputTokens": 10,
+   "outputTokens": 5906,
+   "cacheReadInputTokens": 78009,
+   "cacheCreationInputTokens": 28017,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844817.7069724,
+     "seconds": 12.2,
+     "usd": 0.0052876799999999995,
+     "tokens": 84785,
+     "named": [
+      "dateparser/date.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.142211
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 2,
+   "seconds": 278.2,
+   "turns": 4,
+   "cost": 0.12228686500000001,
+   "tokens": 196903,
+   "inputTokens": 8,
+   "outputTokens": 5139,
+   "cacheReadInputTokens": 54016,
+   "cacheCreationInputTokens": 23508,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845592.8537347,
+     "seconds": 21.1,
+     "usd": 0.006709265,
+     "tokens": 114232,
+     "named": [
+      "dateparser/date.py",
+      "tests/test_date.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.122287
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapinghub/dateparser",
+   "task": "e8f0ccd",
+   "n": 0,
+   "seconds": 259.2,
+   "turns": 12,
+   "cost": 0.17745683499999998,
+   "tokens": 471194,
+   "inputTokens": 22,
+   "outputTokens": 6935,
+   "cacheReadInputTokens": 259113,
+   "cacheCreationInputTokens": 28964,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844004.1492186,
+     "seconds": 29.7,
+     "usd": 0.009741535,
+     "tokens": 176160,
+     "named": [
+      "dateparser/date.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.177457
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapinghub/dateparser",
+   "task": "e8f0ccd",
+   "n": 1,
+   "seconds": 218.6,
+   "turns": 10,
+   "cost": 0.173599295,
+   "tokens": 384468,
+   "inputTokens": 20,
+   "outputTokens": 6243,
+   "cacheReadInputTokens": 260794,
+   "cacheCreationInputTokens": 31500,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844830.863102,
+     "seconds": 12.5,
+     "usd": 0.006299895,
+     "tokens": 85911,
+     "named": [
+      "dateparser/date.py",
+      "tests/test_date.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.173599
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapinghub/dateparser",
+   "task": "e8f0ccd",
+   "n": 2,
+   "seconds": 395.8,
+   "turns": 9,
+   "cost": 0.17929935000000002,
+   "tokens": 623498,
+   "inputTokens": 16,
+   "outputTokens": 7137,
+   "cacheReadInputTokens": 184654,
+   "cacheCreationInputTokens": 29596,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845654.9994826,
+     "seconds": 33.6,
+     "usd": 0.015441950000000001,
+     "tokens": 402095,
+     "named": [
+      "dateparser/date.py",
+      "dateparser/data/date_translation_data/de.py",
+      "tests/test_date.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.179299
+  },
+  {
+   "arm": "nightskill",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 0,
+   "seconds": 76.7,
+   "turns": 10,
+   "cost": 0.13586894,
+   "tokens": 245913,
+   "inputTokens": 14,
+   "outputTokens": 5905,
+   "cacheReadInputTokens": 149319,
+   "cacheCreationInputTokens": 22675,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843755.6079779,
+     "seconds": 8.1,
+     "usd": 0.0051715400000000005,
+     "tokens": 68000,
+     "named": [
+      "markdown_it/main.py",
+      "markdown_it/renderer.py",
+      "tests/test_api/test_main.py",
+      "tests/test_api/test_renderer_results.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.135869
+  },
+  {
+   "arm": "nightskill",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 1,
+   "seconds": 98.1,
+   "turns": 9,
+   "cost": 0.15379471,
+   "tokens": 336516,
+   "inputTokens": 18,
+   "outputTokens": 6184,
+   "cacheReadInputTokens": 213186,
+   "cacheCreationInputTokens": 25676,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844601.1127422,
+     "seconds": 12.3,
+     "usd": 0.00641011,
+     "tokens": 91452,
+     "named": [
+      "markdown_it/main.py",
+      "markdown_it/renderer.py",
+      "tests/test_api/test_main.py",
+      "tests/test_api/test_renderer_results.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.153795
+  },
+  {
+   "arm": "nightskill",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 2,
+   "seconds": 61.8,
+   "turns": 7,
+   "cost": 0.131366745,
+   "tokens": 296949,
+   "inputTokens": 14,
+   "outputTokens": 5070,
+   "cacheReadInputTokens": 154973,
+   "cacheCreationInputTokens": 23183,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845387.219168,
+     "seconds": 12.5,
+     "usd": 0.007183945,
+     "tokens": 113709,
+     "named": [
+      "markdown_it/main.py",
+      "markdown_it/renderer.py",
+      "tests/test_api/test_main.py",
+      "tests/test_api/test_renderer_results.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.131367
+  },
+  {
+   "arm": "nightskill",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "a006f10",
+   "n": 0,
+   "seconds": 51.6,
+   "turns": 8,
+   "cost": 0.13886498,
+   "tokens": 255708,
+   "inputTokens": 12,
+   "outputTokens": 4708,
+   "cacheReadInputTokens": 147232,
+   "cacheCreationInputTokens": 28244,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843833.667854,
+     "seconds": 10.2,
+     "usd": 0.006427779999999999,
+     "tokens": 75512,
+     "named": [
+      "markdown_it/main.py",
+      "markdown_it/ruler.py",
+      "tests/test_api/test_main.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.138865
+  },
+  {
+   "arm": "nightskill",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "a006f10",
+   "n": 1,
+   "seconds": 53.1,
+   "turns": 6,
+   "cost": 0.13400104499999999,
+   "tokens": 264452,
+   "inputTokens": 10,
+   "outputTokens": 5009,
+   "cacheReadInputTokens": 112353,
+   "cacheCreationInputTokens": 26107,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844629.952034,
+     "seconds": 10.6,
+     "usd": 0.007388245,
+     "tokens": 120973,
+     "named": [
+      "markdown_it/main.py",
+      "markdown_it/presets/zero.py",
+      "tests/test_api/test_main.py",
+      "docs/using.md"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.134001
+  },
+  {
+   "arm": "nightskill",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "a006f10",
+   "n": 2,
+   "seconds": 76.4,
+   "turns": 10,
+   "cost": 0.16070916500000001,
+   "tokens": 360564,
+   "inputTokens": 14,
+   "outputTokens": 5695,
+   "cacheReadInputTokens": 192186,
+   "cacheCreationInputTokens": 30502,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845449.9820092,
+     "seconds": 21.4,
+     "usd": 0.008257564999999998,
+     "tokens": 132167,
+     "named": [
+      "markdown_it/main.py",
+      "markdown_it/ruler.py",
+      "markdown_it/presets/zero.py",
+      "docs/using.md",
+      "tests/test_api/test_main.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.160709
+  },
+  {
+   "arm": "nightskill",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 0,
+   "seconds": 32.2,
+   "turns": 4,
+   "cost": 0.07021113999999999,
+   "tokens": 131799,
+   "inputTokens": 8,
+   "outputTokens": 2609,
+   "cacheReadInputTokens": 53232,
+   "cacheCreationInputTokens": 13610,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843659.5710597,
+     "seconds": 9.6,
+     "usd": 0.004756939999999999,
+     "tokens": 62340,
+     "named": [
+      "src/mistune/plugins/def_list.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.070211
+  },
+  {
+   "arm": "nightskill",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 1,
+   "seconds": 31.9,
+   "turns": 4,
+   "cost": 0.09033537999999999,
+   "tokens": 164412,
+   "inputTokens": 8,
+   "outputTokens": 2545,
+   "cacheReadInputTokens": 60884,
+   "cacheCreationInputTokens": 21401,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844498.242026,
+     "seconds": 9.5,
+     "usd": 0.00527848,
+     "tokens": 79574,
+     "named": [
+      "src/mistune/plugins/def_list.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.090335
+  },
+  {
+   "arm": "nightskill",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 2,
+   "seconds": 34.5,
+   "turns": 4,
+   "cost": 0.07633371500000001,
+   "tokens": 133625,
+   "inputTokens": 8,
+   "outputTokens": 2754,
+   "cacheReadInputTokens": 53892,
+   "cacheCreationInputTokens": 15425,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845285.7567742,
+     "seconds": 12.4,
+     "usd": 0.0048260149999999995,
+     "tokens": 61546,
+     "named": [
+      "src/mistune/plugins/def_list.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.076334
+  },
+  {
+   "arm": "nightskill",
+   "repo": "lepture/mistune",
+   "task": "1cc26a3",
+   "n": 0,
+   "seconds": 61.7,
+   "turns": 11,
+   "cost": 0.19071214,
+   "tokens": 364566,
+   "inputTokens": 18,
+   "outputTokens": 7129,
+   "cacheReadInputTokens": 246878,
+   "cacheCreationInputTokens": 35923,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843692.3662932,
+     "seconds": 8.5,
+     "usd": 0.0048908400000000005,
+     "tokens": 74618,
+     "named": [
+      "src/mistune/inline_parser.py",
+      "tests/test_misc.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_misc.TestMiscCases::test_inline_plugin_rejects_invalid_start_hints"
+   ],
+   "cost, same cache": 0.190712
+  },
+  {
+   "arm": "nightskill",
+   "repo": "lepture/mistune",
+   "task": "1cc26a3",
+   "n": 1,
+   "seconds": 69.8,
+   "turns": 8,
+   "cost": 0.17774036,
+   "tokens": 253228,
+   "inputTokens": 12,
+   "outputTokens": 6870,
+   "cacheReadInputTokens": 135427,
+   "cacheCreationInputTokens": 35802,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844530.4176106,
+     "seconds": 14.9,
+     "usd": 0.005968660000000001,
+     "tokens": 75117,
+     "named": [
+      "src/mistune/inline_parser.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_misc.TestMiscCases::test_inline_plugin_rejects_invalid_start_hints"
+   ],
+   "cost, same cache": 0.17774
+  },
+  {
+   "arm": "nightskill",
+   "repo": "lepture/mistune",
+   "task": "1cc26a3",
+   "n": 2,
+   "seconds": 65.7,
+   "turns": 6,
+   "cost": 0.17508922,
+   "tokens": 277323,
+   "inputTokens": 12,
+   "outputTokens": 6724,
+   "cacheReadInputTokens": 134588,
+   "cacheCreationInputTokens": 34950,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845320.7871552,
+     "seconds": 15.9,
+     "usd": 0.00699142,
+     "tokens": 101049,
+     "named": [
+      "src/mistune/inline_parser.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_misc.TestMiscCases::test_inline_plugin_rejects_invalid_start_hints"
+   ],
+   "cost, same cache": 0.175089
+  },
+  {
+   "arm": "nightskill",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 0,
+   "seconds": 78.9,
+   "turns": 4,
+   "cost": 0.080651635,
+   "tokens": 156438,
+   "inputTokens": 6,
+   "outputTokens": 2977,
+   "cacheReadInputTokens": 38752,
+   "cacheCreationInputTokens": 16285,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843578.0899673,
+     "seconds": 12.7,
+     "usd": 0.006281935000000001,
+     "tokens": 98418,
+     "named": [
+      "nox/_parametrize.py",
+      "tests/test__parametrize.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.080652
+  },
+  {
+   "arm": "nightskill",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 1,
+   "seconds": 76.9,
+   "turns": 4,
+   "cost": 0.10276931,
+   "tokens": 172664,
+   "inputTokens": 8,
+   "outputTokens": 4164,
+   "cacheReadInputTokens": 63071,
+   "cacheCreationInputTokens": 19590,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844405.3627481,
+     "seconds": 10.8,
+     "usd": 0.00583121,
+     "tokens": 85831,
+     "named": [
+      "nox/_parametrize.py",
+      "nox/manifest.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.102769
+  },
+  {
+   "arm": "nightskill",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 2,
+   "seconds": 62.2,
+   "turns": 3,
+   "cost": 0.09159803000000001,
+   "tokens": 175985,
+   "inputTokens": 6,
+   "outputTokens": 3219,
+   "cacheReadInputTokens": 41591,
+   "cacheCreationInputTokens": 19638,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845221.236206,
+     "seconds": 13.1,
+     "usd": 0.00614193,
+     "tokens": 111531,
+     "named": [
+      "nox/_parametrize.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.091598
+  },
+  {
+   "arm": "nightskill",
+   "repo": "wntrblm/nox",
+   "task": "98f437e",
+   "n": 0,
+   "seconds": 170.4,
+   "turns": 9,
+   "cost": 0.24318424499999997,
+   "tokens": 346365,
+   "inputTokens": 14,
+   "outputTokens": 10259,
+   "cacheReadInputTokens": 179101,
+   "cacheCreationInputTokens": 45882,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843628.8383753,
+     "seconds": 19.9,
+     "usd": 0.007951145,
+     "tokens": 111109,
+     "named": [
+      "nox/manifest.py",
+      "nox/sessions.py",
+      "nox/_parallel.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.243184
+  },
+  {
+   "arm": "nightskill",
+   "repo": "wntrblm/nox",
+   "task": "98f437e",
+   "n": 1,
+   "seconds": 161.4,
+   "turns": 11,
+   "cost": 0.26387715,
+   "tokens": 502771,
+   "inputTokens": 20,
+   "outputTokens": 11214,
+   "cacheReadInputTokens": 293365,
+   "cacheCreationInputTokens": 45845,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844445.6045668,
+     "seconds": 13.0,
+     "usd": 0.00774815,
+     "tokens": 152327,
+     "named": [
+      "nox/manifest.py",
+      "nox/sessions.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.263877
+  },
+  {
+   "arm": "nightskill",
+   "repo": "wntrblm/nox",
+   "task": "98f437e",
+   "n": 2,
+   "seconds": 169.7,
+   "turns": 15,
+   "cost": 0.303796585,
+   "tokens": 789362,
+   "inputTokens": 26,
+   "outputTokens": 10504,
+   "cacheReadInputTokens": 513855,
+   "cacheCreationInputTokens": 55098,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845266.9996092,
+     "seconds": 14.3,
+     "usd": 0.009574085,
+     "tokens": 209879,
+     "named": []
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.303797
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 0,
+   "seconds": 78.3,
+   "turns": 8,
+   "cost": 0.13795497999999998,
+   "tokens": 235848,
+   "inputTokens": 16,
+   "outputTokens": 6814,
+   "cacheReadInputTokens": 133716,
+   "cacheCreationInputTokens": 20329,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843923.9339879,
+     "seconds": 12.2,
+     "usd": 0.005588879999999999,
+     "tokens": 74973,
+     "named": [
+      "parsel/selector.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.137955
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 1,
+   "seconds": 95.2,
+   "turns": 10,
+   "cost": 0.16078537,
+   "tokens": 344854,
+   "inputTokens": 20,
+   "outputTokens": 7892,
+   "cacheReadInputTokens": 202458,
+   "cacheCreationInputTokens": 21837,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844733.6817997,
+     "seconds": 17.1,
+     "usd": 0.00698707,
+     "tokens": 112647,
+     "named": [
+      "parsel/selector.py",
+      "parsel/xpathfuncs.py",
+      "tests/test_selector.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.160785
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 2,
+   "seconds": 109.4,
+   "turns": 10,
+   "cost": 0.19068251,
+   "tokens": 339488,
+   "inputTokens": 20,
+   "outputTokens": 9904,
+   "cacheReadInputTokens": 198423,
+   "cacheCreationInputTokens": 25672,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845543.4146855,
+     "seconds": 18.6,
+     "usd": 0.00758021,
+     "tokens": 105469,
+     "named": [
+      "parsel/selector.py",
+      "parsel/xpathfuncs.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.190683
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapy/parsel",
+   "task": "8f6f5f6",
+   "n": 0,
+   "seconds": 30.4,
+   "turns": 4,
+   "cost": 0.06896774,
+   "tokens": 128687,
+   "inputTokens": 8,
+   "outputTokens": 2534,
+   "cacheReadInputTokens": 55744,
+   "cacheCreationInputTokens": 13559,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843926.145782,
+     "seconds": 10.5,
+     "usd": 0.00413984,
+     "tokens": 56842,
+     "named": [
+      "parsel/selector.py",
+      "tests/test_selector.py",
+      "docs/usage.rst"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.068968
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapy/parsel",
+   "task": "8f6f5f6",
+   "n": 1,
+   "seconds": 34.3,
+   "turns": 4,
+   "cost": 0.07998888000000001,
+   "tokens": 123625,
+   "inputTokens": 8,
+   "outputTokens": 3133,
+   "cacheReadInputTokens": 59119,
+   "cacheCreationInputTokens": 15441,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844781.897936,
+     "seconds": 10.9,
+     "usd": 0.00412848,
+     "tokens": 45924,
+     "named": [
+      "parsel/selector.py",
+      "tests/test_selector.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.079989
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapy/parsel",
+   "task": "8f6f5f6",
+   "n": 2,
+   "seconds": 32.1,
+   "turns": 5,
+   "cost": 0.09462323,
+   "tokens": 141056,
+   "inputTokens": 8,
+   "outputTokens": 2750,
+   "cacheReadInputTokens": 72545,
+   "cacheCreationInputTokens": 22399,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845559.1522348,
+     "seconds": 10.9,
+     "usd": 0.00385523,
+     "tokens": 43354,
+     "named": [
+      "parsel/selector.py",
+      "docs/usage.rst",
+      "tests/test_selector.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.094623
+  },
+  {
+   "arm": "nightskill",
+   "repo": "getpelican/pelican",
+   "task": "9aacb4a",
+   "n": 0,
+   "seconds": 34.3,
+   "turns": 6,
+   "cost": 0.06816187500000001,
+   "tokens": 171355,
+   "inputTokens": 8,
+   "outputTokens": 2040,
+   "cacheReadInputTokens": 49970,
+   "cacheCreationInputTokens": 14542,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843886.4331207,
+     "seconds": 10.2,
+     "usd": 0.006393875,
+     "tokens": 104795,
+     "named": [
+      "pelican/settings.py",
+      "pelican/__init__.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_missing_file_reports_path",
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_unsupported_extension_reports_path"
+   ],
+   "cost, same cache": 0.068162
+  },
+  {
+   "arm": "nightskill",
+   "repo": "getpelican/pelican",
+   "task": "9aacb4a",
+   "n": 1,
+   "seconds": 29.7,
+   "turns": 4,
+   "cost": 0.05932887,
+   "tokens": 164770,
+   "inputTokens": 8,
+   "outputTokens": 1485,
+   "cacheReadInputTokens": 51014,
+   "cacheCreationInputTokens": 13194,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844700.030751,
+     "seconds": 10.2,
+     "usd": 0.00637647,
+     "tokens": 99069,
+     "named": [
+      "pelican/settings.py",
+      "pelican/__init__.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_missing_file_reports_path",
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_unsupported_extension_reports_path"
+   ],
+   "cost, same cache": 0.059329
+  },
+  {
+   "arm": "nightskill",
+   "repo": "getpelican/pelican",
+   "task": "9aacb4a",
+   "n": 2,
+   "seconds": 29.1,
+   "turns": 5,
+   "cost": 0.053941245,
+   "tokens": 139300,
+   "inputTokens": 6,
+   "outputTokens": 1778,
+   "cacheReadInputTokens": 33718,
+   "cacheCreationInputTokens": 10643,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845528.3124278,
+     "seconds": 11.7,
+     "usd": 0.006169945,
+     "tokens": 93155,
+     "named": [
+      "pelican/settings.py",
+      "pelican/__init__.py",
+      "pelican/tests/test_settings.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_missing_file_reports_path",
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_unsupported_extension_reports_path"
+   ],
+   "cost, same cache": 0.053941
+  },
+  {
+   "arm": "nightskill",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 0,
+   "seconds": 88.1,
+   "turns": 10,
+   "cost": 0.18747138000000002,
+   "tokens": 280270,
+   "inputTokens": 14,
+   "outputTokens": 9077,
+   "cacheReadInputTokens": 170957,
+   "cacheCreationInputTokens": 29597,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843835.189895,
+     "seconds": 10.0,
+     "usd": 0.00558518,
+     "tokens": 70625,
+     "named": [
+      "pelican/plugins/_utils.py",
+      "pelican/tests/test_plugins.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.187471
+  },
+  {
+   "arm": "nightskill",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 1,
+   "seconds": 94.8,
+   "turns": 7,
+   "cost": 0.206332495,
+   "tokens": 298506,
+   "inputTokens": 14,
+   "outputTokens": 10208,
+   "cacheReadInputTokens": 178262,
+   "cacheCreationInputTokens": 32560,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844684.3388865,
+     "seconds": 8.7,
+     "usd": 0.004998295,
+     "tokens": 77462,
+     "named": [
+      "pelican/plugins/_utils.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.206332
+  },
+  {
+   "arm": "nightskill",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 2,
+   "seconds": 80.8,
+   "turns": 9,
+   "cost": 0.20992908,
+   "tokens": 313457,
+   "inputTokens": 14,
+   "outputTokens": 8710,
+   "cacheReadInputTokens": 189096,
+   "cacheCreationInputTokens": 39569,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845460.7570832,
+     "seconds": 9.6,
+     "usd": 0.00496898,
+     "tokens": 76068,
+     "named": [
+      "pelican/plugins/_utils.py",
+      "pelican/tests/test_plugins.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.209929
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 0,
+   "seconds": 90.6,
+   "turns": 3,
+   "cost": 0.08165660500000001,
+   "tokens": 149160,
+   "inputTokens": 6,
+   "outputTokens": 3291,
+   "cacheReadInputTokens": 38887,
+   "cacheCreationInputTokens": 15244,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843496.744423,
+     "seconds": 16.6,
+     "usd": 0.006735905,
+     "tokens": 91732,
+     "named": [
+      "pyparsing/core.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.081657
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 1,
+   "seconds": 90.1,
+   "turns": 5,
+   "cost": 0.09486918000000001,
+   "tokens": 195772,
+   "inputTokens": 10,
+   "outputTokens": 3293,
+   "cacheReadInputTokens": 82920,
+   "cacheCreationInputTokens": 18796,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844319.364797,
+     "seconds": 17.0,
+     "usd": 0.00663718,
+     "tokens": 90753,
+     "named": [
+      "pyparsing/core.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.094869
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 2,
+   "seconds": 92.0,
+   "turns": 5,
+   "cost": 0.11013938,
+   "tokens": 205699,
+   "inputTokens": 10,
+   "outputTokens": 4504,
+   "cacheReadInputTokens": 86774,
+   "cacheCreationInputTokens": 19557,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845139.3280537,
+     "seconds": 17.1,
+     "usd": 0.007509480000000001,
+     "tokens": 94854,
+     "named": [
+      "pyparsing/core.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.110139
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pyparsing/pyparsing",
+   "task": "d979037",
+   "n": 0,
+   "seconds": 77.4,
+   "turns": 5,
+   "cost": 0.073446155,
+   "tokens": 103540,
+   "inputTokens": 6,
+   "outputTokens": 1807,
+   "cacheReadInputTokens": 29339,
+   "cacheCreationInputTokens": 19116,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798843496.753976,
+     "seconds": 13.3,
+     "usd": 0.004640254999999999,
+     "tokens": 53272,
+     "named": [
+      "pyparsing/util.py",
+      "tests/test_util.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.073446
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pyparsing/pyparsing",
+   "task": "d979037",
+   "n": 1,
+   "seconds": 67.1,
+   "turns": 3,
+   "cost": 0.04545828000000001,
+   "tokens": 95228,
+   "inputTokens": 6,
+   "outputTokens": 1469,
+   "cacheReadInputTokens": 33744,
+   "cacheCreationInputTokens": 9437,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844332.6037452,
+     "seconds": 7.5,
+     "usd": 0.0037893799999999993,
+     "tokens": 50572,
+     "named": [
+      "pyparsing/util.py",
+      "tests/test_util.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.045458
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pyparsing/pyparsing",
+   "task": "d979037",
+   "n": 2,
+   "seconds": 71.1,
+   "turns": 7,
+   "cost": 0.066394005,
+   "tokens": 153004,
+   "inputTokens": 12,
+   "outputTokens": 2246,
+   "cacheReadInputTokens": 87180,
+   "cacheCreationInputTokens": 12453,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845146.2474048,
+     "seconds": 10.8,
+     "usd": 0.004059505,
+     "tokens": 51113,
+     "named": [
+      "pyparsing/util.py",
+      "tests/test_util.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.066394
+  },
+  {
+   "arm": "nightskill",
+   "repo": "jd/tenacity",
+   "task": "26f719d",
+   "n": 0,
+   "seconds": 37.0,
+   "turns": 5,
+   "cost": 0.10279653000000002,
+   "tokens": 223921,
+   "inputTokens": 10,
+   "outputTokens": 3177,
+   "cacheReadInputTokens": 101469,
+   "cacheCreationInputTokens": 21999,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844277.4574163,
+     "seconds": 11.2,
+     "usd": 0.005862130000000001,
+     "tokens": 97266,
+     "named": [
+      "tenacity/__init__.py",
+      "tenacity/asyncio/__init__.py",
+      "tests/test_tenacity.py",
+      "tests/test_asyncio.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.102797
+  },
+  {
+   "arm": "nightskill",
+   "repo": "jd/tenacity",
+   "task": "26f719d",
+   "n": 1,
+   "seconds": 43.1,
+   "turns": 5,
+   "cost": 0.090987045,
+   "tokens": 224975,
+   "inputTokens": 6,
+   "outputTokens": 2889,
+   "cacheReadInputTokens": 48217,
+   "cacheCreationInputTokens": 19295,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845099.9158232,
+     "seconds": 21.5,
+     "usd": 0.009025845000000001,
+     "tokens": 154568,
+     "named": [
+      "tenacity/__init__.py",
+      "tenacity/asyncio/__init__.py",
+      "tests/test_tenacity.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.090987
+  },
+  {
+   "arm": "nightskill",
+   "repo": "jd/tenacity",
+   "task": "26f719d",
+   "n": 2,
+   "seconds": 44.0,
+   "turns": 6,
+   "cost": 0.09434016,
+   "tokens": 208921,
+   "inputTokens": 10,
+   "outputTokens": 3741,
+   "cacheReadInputTokens": 85585,
+   "cacheCreationInputTokens": 16593,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845931.76812,
+     "seconds": 13.2,
+     "usd": 0.006869159999999999,
+     "tokens": 102992,
+     "named": [
+      "tenacity/__init__.py",
+      "tenacity/asyncio/__init__.py",
+      "tests/test_tenacity.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.09434
+  },
+  {
+   "arm": "nightskill",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 0,
+   "seconds": 81.1,
+   "turns": 8,
+   "cost": 0.148997045,
+   "tokens": 310516,
+   "inputTokens": 16,
+   "outputTokens": 5843,
+   "cacheReadInputTokens": 170152,
+   "cacheCreationInputTokens": 26106,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798844248.163028,
+     "seconds": 21.3,
+     "usd": 0.008254845,
+     "tokens": 108399,
+     "named": []
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.148997
+  },
+  {
+   "arm": "nightskill",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 1,
+   "seconds": 68.2,
+   "turns": 8,
+   "cost": 0.128281325,
+   "tokens": 238463,
+   "inputTokens": 12,
+   "outputTokens": 5163,
+   "cacheReadInputTokens": 120194,
+   "cacheCreationInputTokens": 23540,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845068.390332,
+     "seconds": 17.0,
+     "usd": 0.005757925,
+     "tokens": 89554,
+     "named": [
+      "tenacity/__init__.py",
+      "tenacity/asyncio/__init__.py",
+      "tenacity/wait.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.128281
+  },
+  {
+   "arm": "nightskill",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 2,
+   "seconds": 54.2,
+   "turns": 6,
+   "cost": 0.11463819,
+   "tokens": 240058,
+   "inputTokens": 12,
+   "outputTokens": 4203,
+   "cacheReadInputTokens": 110803,
+   "cacheCreationInputTokens": 21991,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798845874.938237,
+     "seconds": 16.4,
+     "usd": 0.00652639,
+     "tokens": 103049,
+     "named": []
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.114638
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 0,
+   "seconds": 151.7,
+   "turns": 6,
+   "cost": 0.15269809999999998,
+   "tokens": 186764,
+   "inputTokens": 12,
+   "outputTokens": 5010,
+   "cacheReadInputTokens": 160101,
+   "cacheCreationInputTokens": 21641,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.120237,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 1,
+   "seconds": 144.6,
+   "turns": 7,
+   "cost": 0.1595287,
+   "tokens": 217313,
+   "inputTokens": 14,
+   "outputTokens": 5482,
+   "cacheReadInputTokens": 190407,
+   "cacheCreationInputTokens": 21410,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.127414,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 2,
+   "seconds": 145.0,
+   "turns": 8,
+   "cost": 0.1975864,
+   "tokens": 278247,
+   "inputTokens": 16,
+   "outputTokens": 6717,
+   "cacheReadInputTokens": 245044,
+   "cacheCreationInputTokens": 26470,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.157881,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapinghub/dateparser",
+   "task": "e8f0ccd",
+   "n": 0,
+   "seconds": 324.0,
+   "turns": 12,
+   "cost": 0.26101719999999995,
+   "tokens": 449503,
+   "inputTokens": 24,
+   "outputTokens": 8140,
+   "cacheReadInputTokens": 406612,
+   "cacheCreationInputTokens": 34727,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.208927,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapinghub/dateparser",
+   "task": "e8f0ccd",
+   "n": 1,
+   "seconds": 238.1,
+   "turns": 13,
+   "cost": 0.2970271,
+   "tokens": 540827,
+   "inputTokens": 26,
+   "outputTokens": 8756,
+   "cacheReadInputTokens": 491991,
+   "cacheCreationInputTokens": 40054,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.236946,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapinghub/dateparser",
+   "task": "e8f0ccd",
+   "n": 2,
+   "seconds": 283.8,
+   "turns": 10,
+   "cost": 0.2336731,
+   "tokens": 378695,
+   "inputTokens": 20,
+   "outputTokens": 6443,
+   "cacheReadInputTokens": 338391,
+   "cacheCreationInputTokens": 33841,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.182912,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 0,
+   "seconds": 86.5,
+   "turns": 9,
+   "cost": 0.24095090000000002,
+   "tokens": 363986,
+   "inputTokens": 18,
+   "outputTokens": 7567,
+   "cacheReadInputTokens": 323169,
+   "cacheCreationInputTokens": 33232,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.191103,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 1,
+   "seconds": 73.3,
+   "turns": 8,
+   "cost": 0.24994170000000002,
+   "tokens": 332066,
+   "inputTokens": 16,
+   "outputTokens": 7964,
+   "cacheReadInputTokens": 288737,
+   "cacheCreationInputTokens": 35349,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.196918,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 2,
+   "seconds": 108.4,
+   "turns": 10,
+   "cost": 0.2840071,
+   "tokens": 431039,
+   "inputTokens": 20,
+   "outputTokens": 9030,
+   "cacheReadInputTokens": 383151,
+   "cacheCreationInputTokens": 38838,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_api.test_plugin_creation::test_add_render_rule_bound_method"
+   ],
+   "cost, same cache": 0.22575,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "a006f10",
+   "n": 0,
+   "seconds": 51.8,
+   "turns": 12,
+   "cost": 0.2929301,
+   "tokens": 529887,
+   "inputTokens": 20,
+   "outputTokens": 5010,
+   "cacheReadInputTokens": 476061,
+   "cacheCreationInputTokens": 48796,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.219736,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "a006f10",
+   "n": 1,
+   "seconds": 70.6,
+   "turns": 13,
+   "cost": 0.2773763,
+   "tokens": 401224,
+   "inputTokens": 16,
+   "outputTokens": 6371,
+   "cacheReadInputTokens": 350183,
+   "cacheCreationInputTokens": 44654,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.210395,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "a006f10",
+   "n": 2,
+   "seconds": 60.0,
+   "turns": 9,
+   "cost": 0.26743279999999997,
+   "tokens": 335742,
+   "inputTokens": 14,
+   "outputTokens": 6316,
+   "cacheReadInputTokens": 285488,
+   "cacheCreationInputTokens": 43924,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.201547,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 0,
+   "seconds": 25.7,
+   "turns": 3,
+   "cost": 0.1026995,
+   "tokens": 82838,
+   "inputTokens": 6,
+   "outputTokens": 3048,
+   "cacheReadInputTokens": 63315,
+   "cacheCreationInputTokens": 16469,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.077996,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 1,
+   "seconds": 39.5,
+   "turns": 11,
+   "cost": 0.2134667,
+   "tokens": 298612,
+   "inputTokens": 16,
+   "outputTokens": 4629,
+   "cacheReadInputTokens": 258647,
+   "cacheCreationInputTokens": 35320,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.160487,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 2,
+   "seconds": 25.2,
+   "turns": 4,
+   "cost": 0.1452273,
+   "tokens": 130828,
+   "inputTokens": 8,
+   "outputTokens": 3024,
+   "cacheReadInputTokens": 101593,
+   "cacheCreationInputTokens": 26203,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.105923,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "lepture/mistune",
+   "task": "1cc26a3",
+   "n": 0,
+   "seconds": 48.2,
+   "turns": 8,
+   "cost": 0.26203109999999996,
+   "tokens": 331597,
+   "inputTokens": 14,
+   "outputTokens": 6452,
+   "cacheReadInputTokens": 282831,
+   "cacheCreationInputTokens": 42300,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_misc.TestMiscCases::test_inline_plugin_rejects_invalid_start_hints"
+   ],
+   "cost, same cache": 0.198581,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "lepture/mistune",
+   "task": "1cc26a3",
+   "n": 1,
+   "seconds": 45.6,
+   "turns": 7,
+   "cost": 0.23717499999999997,
+   "tokens": 215415,
+   "inputTokens": 10,
+   "outputTokens": 6143,
+   "cacheReadInputTokens": 169570,
+   "cacheCreationInputTokens": 39692,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_misc.TestMiscCases::test_inline_plugin_rejects_invalid_start_hints"
+   ],
+   "cost, same cache": 0.177637,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "lepture/mistune",
+   "task": "1cc26a3",
+   "n": 2,
+   "seconds": 49.9,
+   "turns": 10,
+   "cost": 0.2505504,
+   "tokens": 273952,
+   "inputTokens": 14,
+   "outputTokens": 6759,
+   "cacheReadInputTokens": 227124,
+   "cacheCreationInputTokens": 40055,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_misc.TestMiscCases::test_inline_plugin_rejects_invalid_start_hints"
+   ],
+   "cost, same cache": 0.190468,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 0,
+   "seconds": 81.4,
+   "turns": 4,
+   "cost": 0.1339538,
+   "tokens": 127401,
+   "inputTokens": 8,
+   "outputTokens": 3225,
+   "cacheReadInputTokens": 101278,
+   "cacheCreationInputTokens": 22890,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.099619,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 1,
+   "seconds": 51.8,
+   "turns": 4,
+   "cost": 0.1363387,
+   "tokens": 126497,
+   "inputTokens": 8,
+   "outputTokens": 3217,
+   "cacheReadInputTokens": 99727,
+   "cacheCreationInputTokens": 23545,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.101021,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 2,
+   "seconds": 72.8,
+   "turns": 4,
+   "cost": 0.123861,
+   "tokens": 120730,
+   "inputTokens": 8,
+   "outputTokens": 2956,
+   "cacheReadInputTokens": 96610,
+   "cacheCreationInputTokens": 21156,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.092127,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "wntrblm/nox",
+   "task": "98f437e",
+   "n": 0,
+   "seconds": 214.8,
+   "turns": 14,
+   "cost": 0.39388409999999996,
+   "tokens": 697212,
+   "inputTokens": 24,
+   "outputTokens": 9581,
+   "cacheReadInputTokens": 628821,
+   "cacheCreationInputTokens": 58786,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.305705,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "wntrblm/nox",
+   "task": "98f437e",
+   "n": 1,
+   "seconds": 460.5,
+   "turns": 19,
+   "cost": 0.49378819999999995,
+   "tokens": 1025219,
+   "inputTokens": 30,
+   "outputTokens": 13067,
+   "cacheReadInputTokens": 944982,
+   "cacheCreationInputTokens": 67140,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.393078,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "wntrblm/nox",
+   "task": "98f437e",
+   "n": 2,
+   "seconds": 82.3,
+   "turns": 9,
+   "cost": 0.3180135,
+   "tokens": 341911,
+   "inputTokens": 14,
+   "outputTokens": 8662,
+   "cacheReadInputTokens": 282455,
+   "cacheCreationInputTokens": 50780,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.241843,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 0,
+   "seconds": 65.1,
+   "turns": 11,
+   "cost": 0.24571910000000002,
+   "tokens": 400704,
+   "inputTokens": 20,
+   "outputTokens": 6986,
+   "cacheReadInputTokens": 358711,
+   "cacheCreationInputTokens": 34987,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.193239,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 1,
+   "seconds": 128.3,
+   "turns": 14,
+   "cost": 0.33951239999999994,
+   "tokens": 563158,
+   "inputTokens": 26,
+   "outputTokens": 11371,
+   "cacheReadInputTokens": 508024,
+   "cacheCreationInputTokens": 43737,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.273907,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 2,
+   "seconds": 112.4,
+   "turns": 13,
+   "cost": 0.3112833,
+   "tokens": 523080,
+   "inputTokens": 24,
+   "outputTokens": 9769,
+   "cacheReadInputTokens": 471693,
+   "cacheCreationInputTokens": 41594,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.248892,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapy/parsel",
+   "task": "8f6f5f6",
+   "n": 0,
+   "seconds": 34.6,
+   "turns": 7,
+   "cost": 0.1686666,
+   "tokens": 199239,
+   "inputTokens": 12,
+   "outputTokens": 3479,
+   "cacheReadInputTokens": 166446,
+   "cacheCreationInputTokens": 29302,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.124714,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapy/parsel",
+   "task": "8f6f5f6",
+   "n": 1,
+   "seconds": 36.8,
+   "turns": 7,
+   "cost": 0.1790306,
+   "tokens": 217220,
+   "inputTokens": 12,
+   "outputTokens": 3749,
+   "cacheReadInputTokens": 182646,
+   "cacheCreationInputTokens": 30813,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.132811,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapy/parsel",
+   "task": "8f6f5f6",
+   "n": 2,
+   "seconds": 25.0,
+   "turns": 7,
+   "cost": 0.16585960000000002,
+   "tokens": 211000,
+   "inputTokens": 12,
+   "outputTokens": 3133,
+   "cacheReadInputTokens": 178696,
+   "cacheCreationInputTokens": 29159,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.122121,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "getpelican/pelican",
+   "task": "9aacb4a",
+   "n": 0,
+   "seconds": 23.9,
+   "turns": 14,
+   "cost": 0.1639601,
+   "tokens": 245166,
+   "inputTokens": 14,
+   "outputTokens": 3001,
+   "cacheReadInputTokens": 214021,
+   "cacheCreationInputTokens": 28130,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_missing_file_reports_path",
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_unsupported_extension_reports_path"
+   ],
+   "cost, same cache": 0.121765,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "getpelican/pelican",
+   "task": "9aacb4a",
+   "n": 1,
+   "seconds": 19.4,
+   "turns": 11,
+   "cost": 0.1397225,
+   "tokens": 161221,
+   "inputTokens": 10,
+   "outputTokens": 2588,
+   "cacheReadInputTokens": 133505,
+   "cacheCreationInputTokens": 25118,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_missing_file_reports_path",
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_unsupported_extension_reports_path"
+   ],
+   "cost, same cache": 0.102045,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "getpelican/pelican",
+   "task": "9aacb4a",
+   "n": 2,
+   "seconds": 25.1,
+   "turns": 12,
+   "cost": 0.1459742,
+   "tokens": 193709,
+   "inputTokens": 12,
+   "outputTokens": 2887,
+   "cacheReadInputTokens": 165682,
+   "cacheCreationInputTokens": 25128,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_missing_file_reports_path",
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_unsupported_extension_reports_path"
+   ],
+   "cost, same cache": 0.108282,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 0,
+   "seconds": 92.8,
+   "turns": 9,
+   "cost": 0.32743239999999996,
+   "tokens": 426676,
+   "inputTokens": 18,
+   "outputTokens": 10084,
+   "cacheReadInputTokens": 369164,
+   "cacheCreationInputTokens": 47410,
+   "end": "success",
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.256317,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 1,
+   "seconds": 92.7,
+   "turns": 9,
+   "cost": 0.3064189,
+   "tokens": 372133,
+   "inputTokens": 18,
+   "outputTokens": 9550,
+   "cacheReadInputTokens": 317789,
+   "cacheCreationInputTokens": 44776,
+   "end": "success",
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.239255,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 2,
+   "seconds": 90.6,
+   "turns": 9,
+   "cost": 0.3090005,
+   "tokens": 387896,
+   "inputTokens": 18,
+   "outputTokens": 11156,
+   "cacheReadInputTokens": 335765,
+   "cacheCreationInputTokens": 40957,
+   "end": "success",
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.247565,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 0,
+   "seconds": 194.4,
+   "turns": 8,
+   "cost": 0.2799685,
+   "tokens": 322101,
+   "inputTokens": 16,
+   "outputTokens": 5837,
+   "cacheReadInputTokens": 267545,
+   "cacheCreationInputTokens": 48703,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.206914,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 1,
+   "seconds": 183.6,
+   "turns": 5,
+   "cost": 0.1846884,
+   "tokens": 177788,
+   "inputTokens": 10,
+   "outputTokens": 5004,
+   "cacheReadInputTokens": 142684,
+   "cacheCreationInputTokens": 30090,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.139553,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 2,
+   "seconds": 126.4,
+   "turns": 6,
+   "cost": 0.1735885,
+   "tokens": 201982,
+   "inputTokens": 12,
+   "outputTokens": 5200,
+   "cacheReadInputTokens": 170645,
+   "cacheCreationInputTokens": 26125,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.134401,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pyparsing/pyparsing",
+   "task": "d979037",
+   "n": 0,
+   "seconds": 71.8,
+   "turns": 10,
+   "cost": 0.1598721,
+   "tokens": 135980,
+   "inputTokens": 10,
+   "outputTokens": 2816,
+   "cacheReadInputTokens": 102801,
+   "cacheCreationInputTokens": 30353,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.114343,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pyparsing/pyparsing",
+   "task": "d979037",
+   "n": 1,
+   "seconds": 69.3,
+   "turns": 7,
+   "cost": 0.1049925,
+   "tokens": 137444,
+   "inputTokens": 10,
+   "outputTokens": 2511,
+   "cacheReadInputTokens": 117905,
+   "cacheCreationInputTokens": 17018,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.079465,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pyparsing/pyparsing",
+   "task": "d979037",
+   "n": 2,
+   "seconds": 17.3,
+   "turns": 8,
+   "cost": 0.0887791,
+   "tokens": 103646,
+   "inputTokens": 8,
+   "outputTokens": 2012,
+   "cacheReadInputTokens": 86631,
+   "cacheCreationInputTokens": 14995,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.066287,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "jd/tenacity",
+   "task": "26f719d",
+   "n": 0,
+   "seconds": 35.5,
+   "turns": 8,
+   "cost": 0.1839473,
+   "tokens": 256284,
+   "inputTokens": 14,
+   "outputTokens": 3998,
+   "cacheReadInputTokens": 221833,
+   "cacheCreationInputTokens": 30439,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.138289,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "jd/tenacity",
+   "task": "26f719d",
+   "n": 1,
+   "seconds": 36.3,
+   "turns": 8,
+   "cost": 0.1558821,
+   "tokens": 225742,
+   "inputTokens": 14,
+   "outputTokens": 4048,
+   "cacheReadInputTokens": 197781,
+   "cacheCreationInputTokens": 23899,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.120034,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "jd/tenacity",
+   "task": "26f719d",
+   "n": 2,
+   "seconds": 34.7,
+   "turns": 9,
+   "cost": 0.18851259999999997,
+   "tokens": 261131,
+   "inputTokens": 14,
+   "outputTokens": 3941,
+   "cacheReadInputTokens": 225546,
+   "cacheCreationInputTokens": 31630,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.141068,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 0,
+   "seconds": 54.4,
+   "turns": 10,
+   "cost": 0.22942670000000004,
+   "tokens": 371684,
+   "inputTokens": 18,
+   "outputTokens": 5115,
+   "cacheReadInputTokens": 330247,
+   "cacheCreationInputTokens": 36304,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.174971,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 1,
+   "seconds": 58.5,
+   "turns": 10,
+   "cost": 0.2421462,
+   "tokens": 406699,
+   "inputTokens": 20,
+   "outputTokens": 6405,
+   "cacheReadInputTokens": 364882,
+   "cacheCreationInputTokens": 35392,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.189058,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 2,
+   "seconds": 45.7,
+   "turns": 9,
+   "cost": 0.19591010000000003,
+   "tokens": 263019,
+   "inputTokens": 14,
+   "outputTokens": 4887,
+   "cacheReadInputTokens": 227041,
+   "cacheCreationInputTokens": 31077,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.149295,
+   "ahead": []
+  }
+ ]
+}

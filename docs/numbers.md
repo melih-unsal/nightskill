@@ -49,8 +49,10 @@ Most of these are single runs on one computer. Yours will differ.
 
 | Number | What it is | File |
 | --- | --- | --- |
-| 42% less, $0.272 and $0.159, 33% fewer tokens, 27% fewer steps, 12 and 10 of 18 solved | [18 bug fixes in nine projects](copilot.md#what-came-out) with Sonnet 5.6, Claude Code alone and with nightskill, once each | [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) |
-| 25% less | the same runs, as if both sides had paid the price of a cache of five minutes, as with an API key | [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) |
+| 41% less, $0.223 and $0.131, 18% fewer tokens, 24% fewer steps, 38 and 39 of 48 solved | [16 bug fixes in eight projects](copilot.md#what-came-out) with Sonnet 5.6, Claude Code alone and with nightskill, three times each. The fourth measurement | [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) |
+| 24% less | the same runs, as if both sides had paid the price of a cache of five minutes, as with an API key | [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) |
+| 14% less, 9 and 10 of 15 solved | the third measurement, ended after 15 of its 24 tasks | [copilot-third.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-third.json) |
+| 42% less, 12 and 10 of 18 solved | the second measurement, 18 bug fixes in nine projects, once each | [copilot-second.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-second.json) |
 | 24% and 14% less | the first measurement, 20 tasks with Haiku: nightskill with two of its parts, and RTK, each against Claude Code alone | [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json) |
 | 1.5M tokens not sent, 28% | the page in the picture of the README: the 18 sessions with nightskill of the second measurement | the page itself |
 
