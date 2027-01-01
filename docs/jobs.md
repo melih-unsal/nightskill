@@ -134,7 +134,7 @@ a login form is taken out before that. It is kept with your other [logins](accou
 `<<login.password>>`.
 
 `nightskill watch` without `--connect` looks once at what was done in the last 24 hours. `--budget` is the most it may spend in a day, $0.25 by default.
-It reads sessions of Claude Code with Playwright MCP; other agents and other browser tools are not read yet. It repeats steps and does not decide: a job in which
+It reads sessions of Claude Code, and in a browser those with Playwright MCP; other agents and other browser tools are not read yet. It repeats steps and does not decide: a job in which
 your agent had to choose by what it saw is not one for this.
 
 **Measured.** Claude Code (Haiku 5.5) did each of these once, with no word about nightskill. Then the job ran six times with three sets of inputs it had
@@ -167,6 +167,70 @@ memory.
 **A whole table.** The 30 orders above took 23 s in one browser window that is used again for each row; what the site kept of the row before
 is taken out first. An agent that gets a whole table is faster than one order at a time, too: given 25 leads for a CRM at once, Claude Code took 66 s and $0.029 in one
 run, and 59 s and $0.015 in another, in which it wrote a small script for most of them. The command took 12.7 s, with no model. All 25 were right each time.
+
+## Jobs that come back in a git project
+
+`nightskill watch --connect claude` also looks at what Claude Code does in your projects: a release, a version bump, one more example, a new text. When a
+request ended in a commit like an earlier one, nightskill writes a script of it in the background. The next time, Claude makes one call:
+
+```text
+click: this came back, like "Release 8.5.1 (#3908)": Release version 9.0.0: set it in pyproject.toml ...
+learned release-version  tried on copies of the project, also with other inputs
+  nightskill run release-version version=9.0.0 date=2027-01-11
+```
+
+It works in the terminal, in the VS Code extension and in local sessions of the desktop app, since they share their settings. You ask as always. You can also run it
+yourself with `nightskill run`, read the script with `nightskill job show release-version`, and remove it with `nightskill job delete release-version`.
+
+**How it learns.**
+
+- **The first time costs nothing.** git alone says whether there was a commit like this one before: the same words but for the values, in the same places.
+  Only then is a small model asked, once. It reads the request, the steps and the change, and writes a Python script.
+- **The script has to prove itself on copies** of the project as it was before. With the same values it has to make the same commit as the agent: every file to
+  the letter, the message, the tags and the branch. Then with **other values**, and the result has to be the same commit with those in it. And once more
+  on top of what the agent did, because that is where it runs the next time.
+- **A sentence that only fits this one is asked for again.** When the agent wrote "prints how many planets there are", the next agent words that line for its own example.
+- **What the agent checked, the script checks**, with the same command, before it commits. What it left out, it says.
+- When the model says that the job needs thought each time, or no script passes in four tries, nothing is kept and Claude goes on as before.
+
+**What a run does to your project.** It starts only when everything is committed. When it fails, the project is put back as it was: files, commits, tags and
+branches. It never pushes, publishes or deploys. Before its first try, a script is read and refused when it uses the network, a shell, a path outside of the
+project, or a program that the agent did not run. That guards against slips. It is no sandbox: the tries run on your computer, like the steps of your agent
+did. Keys in the environment are not passed on.
+
+**What it saves.** We wrote the code with eight jobs from six projects. Then we tried it on eight other jobs, in eight projects it had never seen, with their real history. Claude Code
+(Haiku 5.5) did each job, and nightskill learned seven of them, for $0.003 to $0.016 each. Then each job was asked for six times with other values: of Claude Code alone, with the
+`CLAUDE.md` that its own `/init` writes, and with nightskill. A program checked each result to the letter.
+
+| Tokens per request | Claude Code | with `CLAUDE.md` | with nightskill |
+| --- | ---: | ---: | ---: |
+| A release of [pre-commit](https://github.com/pre-commit/pre-commit) | 43,672 | 57,665 | 58,090 |
+| A release of [fd](https://github.com/sharkdp/fd) | 44,260 | 75,918 | 38,570 |
+| A release of [Datasette](https://github.com/simonw/datasette) | 54,031 | 67,119 | 67,113 |
+| One more entry in the list of [disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains) | 74,057 | 63,022 | 27,696 |
+| A release of [Typer](https://github.com/fastapi/typer) | 56,760 | 69,254 | 38,430 |
+| A release of [globals](https://github.com/sindresorhus/globals) | 40,867 | 60,888 | 25,298 |
+| A release of [Rich](https://github.com/Textualize/rich) | 62,662 | 76,704 | 37,939 |
+| One more misspelling in the dictionary of [codespell](https://github.com/codespell-project/codespell) | 57,485 | 73,599 | 64,636 |
+| **All eight** | **54,224** | **68,021** | **44,722** |
+| Right | 48 of 48 | 48 of 48 | 48 of 48 |
+
+With nightskill that is 18% fewer tokens than Claude Code alone and 34% fewer than with `CLAUDE.md`. In dollars it is 16% and 34% less, since most of the
+tokens of an agent come from its cache and are cheap. Claude called the tool in 42 of 48 requests and did the others by hand.
+
+We did this in two rounds of four jobs. In the first round it was only 11% fewer tokens than Claude Code alone: a mistake in nightskill refused two of the four scripts on every call. We
+fixed it and did the second round with four other projects: 24%. The table has both rounds. Two jobs of the second round were run again on all three sides, because our measuring script had made mistakes; the first tries are in the
+file too.
+
+It is a small sample: eight jobs that come back, picked by us, with one model. The range that fits these runs is 8% more to 40% fewer tokens than Claude Code alone. They say nothing
+about other work.
+
+**How often does a job come back?** We took the last 1,300 commits of ten public projects, left out bots and merges, and used the rule that nightskill has before it asks a
+model. 1% to 28% of them are like an earlier one. Next.js and Excalidraw are at the low end, Home Assistant and Requests at the high end. Not all of those can become a script, so take
+it as the most there is.
+
+New work is not like that: for a bug or a new feature there is nothing to repeat, and nightskill does not help there. It works with Claude Code only, and it
+learns only from requests that end in a commit.
 
 ## In your own words
 

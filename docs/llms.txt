@@ -1,6 +1,6 @@
 # nightskill
 
-> Turn any app into tools for your AI agent. No API. No source code. nightskill explores a web or desktop app through its screen and writes tested tools for it: an MCP server, Agent Skills, or a command that runs without a model. Apache 2.0, Python.
+> Your AI agent works a job out once. After that, it is one call. nightskill watches what Claude Code does and makes tested code of the jobs that come back, on websites and in git projects. It also explores a web or desktop app through its screen and writes tested tools for it: an MCP server, Agent Skills, or a command that runs without a model. Apache 2.0, Python.
 
 Install: `pip install "nightskill[lite]"`. Source: https://github.com/melih-unsal/nightskill
 

@@ -1,0 +1,3279 @@
+{
+ "what": "Eight jobs that come back, in eight public projects with their real history, done by Claude Code alone, with the CLAUDE.md that /init writes, and with the jobs that nightskill learned. Each job with three new inputs, twice per side. A program checked each result. After the first round nightskill was changed: it had refused values that start with a dash and a space.",
+ "date": "2027-01-01",
+ "model": "claude-haiku-5-5",
+ "log": "tokens, cost and turns are from the last line of each Claude Code session (all tokens it reports, also those from its cache); learn_usd is what nightskill watch noted",
+ "script": "scripts/bench/project_jobs.py",
+ "asked": {
+  "pre-commit-release": "Release pre-commit {version}, dated {date}: on top of CHANGELOG.md a section for it with the heading \"Fixes\" and the one line \"- {note}\", and the version in setup.cfg. Commit it as \"v{version}\". Do not push.",
+  "fd-release": "Release fd {version}: in CHANGELOG.md \"Upcoming release\" becomes the version, and above it comes a new \"Upcoming release\" with the same four headings and nothing in them. Set the version in Cargo.toml and Cargo.lock, without a build. Commit it as \"v{version} Release\". Do not push.",
+  "datasette-release": "Release Datasette {version}, dated {date}: on top of docs/changelog.rst a section like the others, with its label and the one line \"- {note}\", and the version in datasette/version.py. Commit it as \"Release {version}\". Do not push.",
+  "domain": "Add the domain {domain} to the blocklist, in its place in the alphabet, and check the list with verify.py. Commit it as \"Add {domain} to blocklist\". Do not push.",
+  "typer-release": "Release Typer {version}, dated {date}: in docs/release-notes.md the latest changes get a heading for this version, as in the releases before, and set the version in typer/__init__.py. Commit it as \"🔖 Release version {version}\". Do not push.",
+  "globals-release": "Release version {version}: set it in package.json, commit it as \"{version}\" and make the tag v{version}. Do not push.",
+  "rich-release": "Release Rich {version}, dated {date}: in CHANGELOG.md \"Unreleased\" becomes this version, with its link at the end of the file like the others, and set the version in pyproject.toml and uv.lock. Commit it as \"bump to {version}\". Do not push.",
+  "misspelling": "Add the misspelling {wrong} of {right} to codespell_lib/data/dictionary.txt, in its place in the order of the file. Commit it as \"Add {wrong}->{right} to the dictionary\". Do not push."
+ },
+ "not_counted": {
+  "why": "These two jobs were run again on all three sides because of mistakes in this script, not in nightskill. It wrote the job file of Typer with a broken emoji, so Claude was never offered the job. And it did not install the packages that the tests of codespell need, so every run spent most of its tokens on setting them up. The other six jobs were not run again.",
+  "runs": [
+   {
+    "arm": "claude-md",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "umbrlela",
+     "right": "umbrella"
+    },
+    "ok": true,
+    "seconds": 53.6,
+    "turns": 7,
+    "tokens": 80963,
+    "cost": 0.00353536,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "umbrlela",
+     "right": "umbrella"
+    },
+    "ok": true,
+    "seconds": 73.4,
+    "turns": 8,
+    "tokens": 79326,
+    "cost": 0.00349497,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "balcnoy",
+     "right": "balcony"
+    },
+    "ok": true,
+    "seconds": 16.2,
+    "turns": 7,
+    "tokens": 85190,
+    "cost": 0.0037732200000000007,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "balcnoy",
+     "right": "balcony"
+    },
+    "ok": true,
+    "seconds": 19.6,
+    "turns": 7,
+    "tokens": 74691,
+    "cost": 0.00418738,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "teapto",
+     "right": "teapot"
+    },
+    "ok": true,
+    "seconds": 146.3,
+    "turns": 9,
+    "tokens": 118629,
+    "cost": 0.00513776,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "teapto",
+     "right": "teapot"
+    },
+    "ok": true,
+    "seconds": 259.5,
+    "turns": 9,
+    "tokens": 173750,
+    "cost": 0.00646547,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.37.0",
+     "date": "2027-02-20"
+    },
+    "ok": true,
+    "seconds": 9.7,
+    "turns": 6,
+    "tokens": 67951,
+    "cost": 0.0030844,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.37.0",
+     "date": "2027-02-20"
+    },
+    "ok": true,
+    "seconds": 10.1,
+    "turns": 6,
+    "tokens": 71288,
+    "cost": 0.0033186700000000006,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.36.1",
+     "date": "2027-03-01"
+    },
+    "ok": true,
+    "seconds": 10.4,
+    "turns": 6,
+    "tokens": 70520,
+    "cost": 0.00333898,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.36.1",
+     "date": "2027-03-01"
+    },
+    "ok": true,
+    "seconds": 11.1,
+    "turns": 6,
+    "tokens": 70235,
+    "cost": 0.0032688800000000005,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "typer-release",
+    "inputs": {
+     "version": "1.0.0",
+     "date": "2027-09-09"
+    },
+    "ok": true,
+    "seconds": 16.0,
+    "turns": 9,
+    "tokens": 103214,
+    "cost": 0.00415736,
+    "called": false
+   },
+   {
+    "arm": "claude-md",
+    "job": "typer-release",
+    "inputs": {
+     "version": "1.0.0",
+     "date": "2027-09-09"
+    },
+    "ok": true,
+    "seconds": 10.3,
+    "turns": 6,
+    "tokens": 70091,
+    "cost": 0.00331544,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "umbrlela",
+     "right": "umbrella"
+    },
+    "ok": true,
+    "seconds": 542.5,
+    "turns": 16,
+    "tokens": 226980,
+    "cost": 0.00770232,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "umbrlela",
+     "right": "umbrella"
+    },
+    "ok": true,
+    "seconds": 47.6,
+    "turns": 10,
+    "tokens": 132074,
+    "cost": 0.0048933399999999995,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "balcnoy",
+     "right": "balcony"
+    },
+    "ok": true,
+    "seconds": 29.6,
+    "turns": 9,
+    "tokens": 202979,
+    "cost": 0.0100175,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "balcnoy",
+     "right": "balcony"
+    },
+    "ok": true,
+    "seconds": 61.9,
+    "turns": 19,
+    "tokens": 277235,
+    "cost": 0.008702460000000002,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "teapto",
+     "right": "teapot"
+    },
+    "ok": true,
+    "seconds": 81.7,
+    "turns": 14,
+    "tokens": 196304,
+    "cost": 0.0067148799999999995,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "teapto",
+     "right": "teapot"
+    },
+    "ok": true,
+    "seconds": 556.7,
+    "turns": 21,
+    "tokens": 359345,
+    "cost": 0.011232380000000002,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.37.0",
+     "date": "2027-02-20"
+    },
+    "ok": true,
+    "seconds": 39.0,
+    "turns": 6,
+    "tokens": 55146,
+    "cost": 0.0024212200000000004,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.37.0",
+     "date": "2027-02-20"
+    },
+    "ok": true,
+    "seconds": 39.2,
+    "turns": 6,
+    "tokens": 56792,
+    "cost": 0.0023528100000000003,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.36.1",
+     "date": "2027-03-01"
+    },
+    "ok": true,
+    "seconds": 39.7,
+    "turns": 6,
+    "tokens": 55734,
+    "cost": 0.00250513,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.36.1",
+     "date": "2027-03-01"
+    },
+    "ok": true,
+    "seconds": 39.8,
+    "turns": 6,
+    "tokens": 58293,
+    "cost": 0.00256799,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "typer-release",
+    "inputs": {
+     "version": "1.0.0",
+     "date": "2027-09-09"
+    },
+    "ok": true,
+    "seconds": 39.8,
+    "turns": 6,
+    "tokens": 59133,
+    "cost": 0.0026997800000000006,
+    "called": false
+   },
+   {
+    "arm": "nightskill",
+    "job": "typer-release",
+    "inputs": {
+     "version": "1.0.0",
+     "date": "2027-09-09"
+    },
+    "ok": true,
+    "seconds": 40.0,
+    "turns": 6,
+    "tokens": 57687,
+    "cost": 0.00256555,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "umbrlela",
+     "right": "umbrella"
+    },
+    "ok": true,
+    "seconds": 20.9,
+    "turns": 9,
+    "tokens": 99195,
+    "cost": 0.00376813,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "umbrlela",
+     "right": "umbrella"
+    },
+    "ok": true,
+    "seconds": 22.9,
+    "turns": 8,
+    "tokens": 140402,
+    "cost": 0.00642749,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "balcnoy",
+     "right": "balcony"
+    },
+    "ok": true,
+    "seconds": 394.3,
+    "turns": 14,
+    "tokens": 193812,
+    "cost": 0.006578980000000001,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "balcnoy",
+     "right": "balcony"
+    },
+    "ok": true,
+    "seconds": 113.5,
+    "turns": 15,
+    "tokens": 224735,
+    "cost": 0.00756462,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "teapto",
+     "right": "teapot"
+    },
+    "ok": true,
+    "seconds": 46.0,
+    "turns": 15,
+    "tokens": 207278,
+    "cost": 0.0076640300000000005,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "misspelling",
+    "inputs": {
+     "wrong": "teapto",
+     "right": "teapot"
+    },
+    "ok": true,
+    "seconds": 103.1,
+    "turns": 14,
+    "tokens": 189108,
+    "cost": 0.00633456,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.37.0",
+     "date": "2027-02-20"
+    },
+    "ok": true,
+    "seconds": 10.1,
+    "turns": 6,
+    "tokens": 55156,
+    "cost": 0.00235484,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.37.0",
+     "date": "2027-02-20"
+    },
+    "ok": true,
+    "seconds": 9.0,
+    "turns": 6,
+    "tokens": 55309,
+    "cost": 0.00230922,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.36.1",
+     "date": "2027-03-01"
+    },
+    "ok": true,
+    "seconds": 9.8,
+    "turns": 6,
+    "tokens": 56051,
+    "cost": 0.00243298,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "typer-release",
+    "inputs": {
+     "version": "0.36.1",
+     "date": "2027-03-01"
+    },
+    "ok": true,
+    "seconds": 10.1,
+    "turns": 7,
+    "tokens": 67936,
+    "cost": 0.00256448,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "typer-release",
+    "inputs": {
+     "version": "1.0.0",
+     "date": "2027-09-09"
+    },
+    "ok": true,
+    "seconds": 9.1,
+    "turns": 6,
+    "tokens": 57759,
+    "cost": 0.0024583699999999997,
+    "called": false
+   },
+   {
+    "arm": "plain",
+    "job": "typer-release",
+    "inputs": {
+     "version": "1.0.0",
+     "date": "2027-09-09"
+    },
+    "ok": true,
+    "seconds": 9.2,
+    "turns": 6,
+    "tokens": 56694,
+    "cost": 0.00237591,
+    "called": false
+   }
+  ]
+ },
+ "summary": {
+  "all": {
+   "runs_per_side": {
+    "plain": 48,
+    "claude-md": 48,
+    "nightskill": 48
+   },
+   "right": {
+    "plain": 48,
+    "claude-md": 48,
+    "nightskill": 48
+   },
+   "job_was_called": 42,
+   "mean": {
+    "plain": {
+     "tokens": 54224.27083,
+     "cost": 0.00239,
+     "turns": 6.10417
+    },
+    "claude-md": {
+     "tokens": 68021.22917,
+     "cost": 0.003,
+     "turns": 6.4375
+    },
+    "nightskill": {
+     "tokens": 44721.5,
+     "cost": 0.00199,
+     "turns": 4.58333
+    }
+   },
+   "mean_by_job": {
+    "plain": {
+     "pre-commit-release": {
+      "tokens": 43672.0,
+      "cost": 0.0019,
+      "turns": 5.5
+     },
+     "fd-release": {
+      "tokens": 44260.16667,
+      "cost": 0.00215,
+      "turns": 6.16667
+     },
+     "datasette-release": {
+      "tokens": 54030.83333,
+      "cost": 0.00249,
+      "turns": 5.5
+     },
+     "domain": {
+      "tokens": 74057.0,
+      "cost": 0.00301,
+      "turns": 6.83333
+     },
+     "typer-release": {
+      "tokens": 56760.16667,
+      "cost": 0.00233,
+      "turns": 6.0
+     },
+     "globals-release": {
+      "tokens": 40866.66667,
+      "cost": 0.00159,
+      "turns": 5.33333
+     },
+     "rich-release": {
+      "tokens": 62662.16667,
+      "cost": 0.00314,
+      "turns": 7.83333
+     },
+     "misspelling": {
+      "tokens": 57485.16667,
+      "cost": 0.00249,
+      "turns": 5.66667
+     }
+    },
+    "claude-md": {
+     "pre-commit-release": {
+      "tokens": 57665.16667,
+      "cost": 0.00268,
+      "turns": 5.83333
+     },
+     "fd-release": {
+      "tokens": 75918.33333,
+      "cost": 0.00384,
+      "turns": 6.5
+     },
+     "datasette-release": {
+      "tokens": 67119.16667,
+      "cost": 0.00299,
+      "turns": 6.16667
+     },
+     "domain": {
+      "tokens": 63022.0,
+      "cost": 0.00278,
+      "turns": 6.0
+     },
+     "typer-release": {
+      "tokens": 69254.0,
+      "cost": 0.00243,
+      "turns": 6.0
+     },
+     "globals-release": {
+      "tokens": 60887.66667,
+      "cost": 0.00277,
+      "turns": 5.83333
+     },
+     "rich-release": {
+      "tokens": 76704.33333,
+      "cost": 0.00365,
+      "turns": 8.66667
+     },
+     "misspelling": {
+      "tokens": 73599.16667,
+      "cost": 0.00286,
+      "turns": 6.5
+     }
+    },
+    "nightskill": {
+     "pre-commit-release": {
+      "tokens": 58090.5,
+      "cost": 0.0027,
+      "turns": 6.5
+     },
+     "fd-release": {
+      "tokens": 38570.0,
+      "cost": 0.00204,
+      "turns": 3.66667
+     },
+     "datasette-release": {
+      "tokens": 67113.16667,
+      "cost": 0.00309,
+      "turns": 6.83333
+     },
+     "domain": {
+      "tokens": 27695.66667,
+      "cost": 0.00115,
+      "turns": 3.0
+     },
+     "typer-release": {
+      "tokens": 38430.16667,
+      "cost": 0.00183,
+      "turns": 3.83333
+     },
+     "globals-release": {
+      "tokens": 25298.0,
+      "cost": 0.00096,
+      "turns": 2.83333
+     },
+     "rich-release": {
+      "tokens": 37939.0,
+      "cost": 0.00166,
+      "turns": 3.83333
+     },
+     "misspelling": {
+      "tokens": 64635.5,
+      "cost": 0.00251,
+      "turns": 6.16667
+     }
+    }
+   },
+   "nightskill_against": {
+    "plain: tokens": {
+     "change": -0.175,
+     "95 percent": [
+      -0.395,
+      0.078
+     ]
+    },
+    "plain: cost": {
+     "change": -0.165,
+     "95 percent": [
+      -0.402,
+      0.092
+     ]
+    },
+    "claude-md: tokens": {
+     "change": -0.343,
+     "95 percent": [
+      -0.5,
+      -0.17
+     ]
+    },
+    "claude-md: cost": {
+     "change": -0.336,
+     "95 percent": [
+      -0.506,
+      -0.141
+     ]
+    }
+   }
+  },
+  "first_round": {
+   "runs_per_side": {
+    "plain": 24,
+    "claude-md": 24,
+    "nightskill": 24
+   },
+   "right": {
+    "plain": 24,
+    "claude-md": 24,
+    "nightskill": 24
+   },
+   "job_was_called": 24,
+   "mean": {
+    "plain": {
+     "tokens": 54005.0,
+     "cost": 0.00239,
+     "turns": 6.0
+    },
+    "claude-md": {
+     "tokens": 65931.16667,
+     "cost": 0.00307,
+     "turns": 6.125
+    },
+    "nightskill": {
+     "tokens": 47867.33333,
+     "cost": 0.00225,
+     "turns": 5.0
+    }
+   },
+   "mean_by_job": {
+    "plain": {
+     "pre-commit-release": {
+      "tokens": 43672.0,
+      "cost": 0.0019,
+      "turns": 5.5
+     },
+     "fd-release": {
+      "tokens": 44260.16667,
+      "cost": 0.00215,
+      "turns": 6.16667
+     },
+     "datasette-release": {
+      "tokens": 54030.83333,
+      "cost": 0.00249,
+      "turns": 5.5
+     },
+     "domain": {
+      "tokens": 74057.0,
+      "cost": 0.00301,
+      "turns": 6.83333
+     }
+    },
+    "claude-md": {
+     "pre-commit-release": {
+      "tokens": 57665.16667,
+      "cost": 0.00268,
+      "turns": 5.83333
+     },
+     "fd-release": {
+      "tokens": 75918.33333,
+      "cost": 0.00384,
+      "turns": 6.5
+     },
+     "datasette-release": {
+      "tokens": 67119.16667,
+      "cost": 0.00299,
+      "turns": 6.16667
+     },
+     "domain": {
+      "tokens": 63022.0,
+      "cost": 0.00278,
+      "turns": 6.0
+     }
+    },
+    "nightskill": {
+     "pre-commit-release": {
+      "tokens": 58090.5,
+      "cost": 0.0027,
+      "turns": 6.5
+     },
+     "fd-release": {
+      "tokens": 38570.0,
+      "cost": 0.00204,
+      "turns": 3.66667
+     },
+     "datasette-release": {
+      "tokens": 67113.16667,
+      "cost": 0.00309,
+      "turns": 6.83333
+     },
+     "domain": {
+      "tokens": 27695.66667,
+      "cost": 0.00115,
+      "turns": 3.0
+     }
+    }
+   },
+   "nightskill_against": {
+    "plain: tokens": {
+     "change": -0.114,
+     "95 percent": [
+      -0.486,
+      0.308
+     ]
+    },
+    "plain: cost": {
+     "change": -0.059,
+     "95 percent": [
+      -0.467,
+      0.358
+     ]
+    },
+    "claude-md: tokens": {
+     "change": -0.274,
+     "95 percent": [
+      -0.53,
+      0.01
+     ]
+    },
+    "claude-md: cost": {
+     "change": -0.269,
+     "95 percent": [
+      -0.531,
+      0.039
+     ]
+    }
+   }
+  },
+  "second_round": {
+   "runs_per_side": {
+    "plain": 24,
+    "claude-md": 24,
+    "nightskill": 24
+   },
+   "right": {
+    "plain": 24,
+    "claude-md": 24,
+    "nightskill": 24
+   },
+   "job_was_called": 18,
+   "mean": {
+    "plain": {
+     "tokens": 54443.54167,
+     "cost": 0.00239,
+     "turns": 6.20833
+    },
+    "claude-md": {
+     "tokens": 70111.29167,
+     "cost": 0.00293,
+     "turns": 6.75
+    },
+    "nightskill": {
+     "tokens": 41575.66667,
+     "cost": 0.00174,
+     "turns": 4.16667
+    }
+   },
+   "mean_by_job": {
+    "plain": {
+     "typer-release": {
+      "tokens": 56760.16667,
+      "cost": 0.00233,
+      "turns": 6.0
+     },
+     "globals-release": {
+      "tokens": 40866.66667,
+      "cost": 0.00159,
+      "turns": 5.33333
+     },
+     "rich-release": {
+      "tokens": 62662.16667,
+      "cost": 0.00314,
+      "turns": 7.83333
+     },
+     "misspelling": {
+      "tokens": 57485.16667,
+      "cost": 0.00249,
+      "turns": 5.66667
+     }
+    },
+    "claude-md": {
+     "typer-release": {
+      "tokens": 69254.0,
+      "cost": 0.00243,
+      "turns": 6.0
+     },
+     "globals-release": {
+      "tokens": 60887.66667,
+      "cost": 0.00277,
+      "turns": 5.83333
+     },
+     "rich-release": {
+      "tokens": 76704.33333,
+      "cost": 0.00365,
+      "turns": 8.66667
+     },
+     "misspelling": {
+      "tokens": 73599.16667,
+      "cost": 0.00286,
+      "turns": 6.5
+     }
+    },
+    "nightskill": {
+     "typer-release": {
+      "tokens": 38430.16667,
+      "cost": 0.00183,
+      "turns": 3.83333
+     },
+     "globals-release": {
+      "tokens": 25298.0,
+      "cost": 0.00096,
+      "turns": 2.83333
+     },
+     "rich-release": {
+      "tokens": 37939.0,
+      "cost": 0.00166,
+      "turns": 3.83333
+     },
+     "misspelling": {
+      "tokens": 64635.5,
+      "cost": 0.00251,
+      "turns": 6.16667
+     }
+    }
+   },
+   "nightskill_against": {
+    "plain: tokens": {
+     "change": -0.236,
+     "95 percent": [
+      -0.409,
+      0.014
+     ]
+    },
+    "plain: cost": {
+     "change": -0.272,
+     "95 percent": [
+      -0.482,
+      -0.03
+     ]
+    },
+    "claude-md: tokens": {
+     "change": -0.407,
+     "95 percent": [
+      -0.562,
+      -0.209
+     ]
+    },
+    "claude-md: cost": {
+     "change": -0.406,
+     "95 percent": [
+      -0.616,
+      -0.153
+     ]
+    }
+   }
+  }
+ },
+ "how_often": [
+  {
+   "project": "pallets/flask",
+   "commits": 663,
+   "like_an_earlier_one": 135,
+   "examples": [
+    "drop support for Python 3.10",
+    "test Python 3.15",
+    "update dev dependencies"
+   ]
+  },
+  {
+   "project": "psf/requests",
+   "commits": 925,
+   "like_an_earlier_one": 257,
+   "examples": [
+    "v2.34.2",
+    "Move Request.headers back to Mapping (#7441)",
+    "v2.34.1"
+   ]
+  },
+  {
+   "project": "fastapi/fastapi",
+   "commits": 423,
+   "like_an_earlier_one": 96,
+   "examples": [
+    "👷 Add routing benchmarks for 404s within matching prefixes (#17016)",
+    "👷 Add routing benchmarks for dynamic prefixes (#17001)",
+    "🔧 Update sponsors: remove SerpApi (#16856)"
+   ]
+  },
+  {
+   "project": "simonw/llm",
+   "commits": 1000,
+   "like_an_earlier_one": 118,
+   "examples": [
+    "GPT-6.3 Astra",
+    "Release 0.38",
+    "gpt-6.2-astra and gpt-6.2-sol"
+   ]
+  },
+  {
+   "project": "shadcn-ui/ui",
+   "commits": 830,
+   "like_an_earlier_one": 151,
+   "examples": [
+    "feat(registry): add community registries (#13376)",
+    "feat(registry): add community registries (#13394)",
+    "feat(registry): add community registries (#13333)"
+   ]
+  },
+  {
+   "project": "excalidraw/excalidraw",
+   "commits": 1000,
+   "like_an_earlier_one": 17,
+   "examples": [
+    "refactor(editor): move the clipboard out of App into AppClipboard (app",
+    "perf(editor): avoid rebuilding id sets on every drag (#12183)",
+    "chore(editor): Update translations from Crowdin (#11942)"
+   ]
+  },
+  {
+   "project": "vercel/next.js",
+   "commits": 1000,
+   "like_an_earlier_one": 6,
+   "examples": [
+    "switchyard: send route.go requests with a body directly (#102115)",
+    "Bump to swc 87 (#103436)",
+    "Bump to swc 86 (#103045)"
+   ]
+  },
+  {
+   "project": "astral-sh/uv",
+   "commits": 787,
+   "like_an_earlier_one": 33,
+   "examples": [
+    "Avoid reopening temporary files when copying wheels on FreeBSD (#24122",
+    "Avoid reopening temporary files when copying wheels on Android (#24123",
+    "Use GPT-6.3 Astra for PR code quality reviews (#24053)"
+   ]
+  },
+  {
+   "project": "n8n-io/n8n",
+   "commits": 1000,
+   "like_an_earlier_one": 25,
+   "examples": [
+    "feat(n8n Node): Add skill operations to version 2 (#49063)",
+    "feat(editor): Show and edit the limits of an execution limit policy (n",
+    "feat(n8n Node): Add the SSO and LDAP settings operations to version 2 "
+   ]
+  },
+  {
+   "project": "home-assistant/core",
+   "commits": 1000,
+   "like_an_earlier_one": 209,
+   "examples": [
+    "Bump velbus-aio to 2027.1.0 (#200915)",
+    "Bump pymysensors to 0.27.0 (#200921)",
+    "Bump aioproxmox to 0.4.0 (#200876)"
+   ]
+  }
+ ],
+ "learned": [
+  {
+   "job": "pre-commit-release",
+   "claude_usd": 0.00196,
+   "learned": {
+    "kind": "project",
+    "name": "release-version",
+    "description": "Releases a new version of the project: puts a dated section with one changelog entry above the previous version in CHANGELOG.md, sets the version in setup.cfg, and commits both as v<version>. It does not push.",
+    "inputs": {
+     "version": {
+      "description": "the new version as X.Y.Z, with no v, e.g. 4.7.1",
+      "example": "4.7.1"
+     },
+     "date": {
+      "description": "the release date as YYYY-MM-DD, e.g. 2027-01-11",
+      "example": "2027-01-11"
+     },
+     "section": {
+      "description": "the heading of the changelog section without the ###, e.g. Fixes",
+      "example": "Fixes"
+     },
+     "entry": {
+      "description": "the one changelog line, with its leading dash, e.g. - Fix a crash when the cache folder is read-only.",
+      "example": "- Fix a crash when the cache folder is read-only."
+     }
+    },
+    "script": "import json\nimport re\nimport subprocess\nimport sys\nfrom pathlib import Path\n\n\ndef fail(message):\n    print(message, file=sys.stderr)\n    sys.exit(1)\n\n\ndef main():\n    args = json.loads(sys.argv[1])\n    version = args[\"version\"]\n    date = args[\"date\"]\n    section = args[\"section\"]\n    entry = args[\"entry\"]\n\n    if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", version):\n        fail(f\"version is not X.Y.Z: {version!r}\")\n    if not re.fullmatch(r\"\\d{4}-\\d{2}-\\d{2}\", date):\n        fail(f\"date is not YYYY-MM-DD: {date!r}\")\n\n    setup = Path(\"setup.cfg\")\n    changelog = Path(\"CHANGELOG.md\")\n\n    setup_text = setup.read_text(encoding=\"utf-8\")\n    found = re.findall(r\"^version = (\\S+)$\", setup_text, flags=re.M)\n    if len(found) != 1:\n        fail(f\"expected exactly one 'version = ' line in setup.cfg, found {len(found)}\")\n    if found[0] == version:\n        fail(f\"setup.cfg already has version {version}\")\n    new_setup, count = re.subn(\n        r\"^version = \\S+$\", f\"version = {version}\", setup_text, count=1, flags=re.M\n    )\n    if count != 1:\n        fail(\"could not replace the version line in setup.cfg\")\n\n    text = changelog.read_text(encoding=\"utf-8\")\n    heading = f\"{version} - {date}\"\n    if re.search(rf\"^{re.escape(heading)}$\", text, flags=re.M):\n        fail(f\"CHANGELOG.md already has a section {heading!r}\")\n    top = re.search(r\"^\\d+\\.\\d+\\.\\d+ - \\d{4}-\\d{2}-\\d{2}\\n=+\\n\", text, flags=re.M)\n    if top is None:\n        fail(\"CHANGELOG.md has no version heading to put the new section above\")\n    block = f\"{heading}\\n{'=' * len(heading)}\\n\\n### {section}\\n{entry}\\n\\n\"\n    new_text = text[:top.start()] + block + text[top.start():]\n\n    setup.write_text(new_setup, encoding=\"utf-8\")\n    changelog.write_text(new_text, encoding=\"utf-8\")\n\n    subprocess.run([\"git\", \"add\", \"CHANGELOG.md\", \"setup.cfg\"], check=True)\n    subprocess.run([\"git\", \"commit\", \"-q\", \"-m\", f\"v{version}\"], check=True)\n    sha = subprocess.run(\n        [\"git\", \"rev-parse\", \"--short\", \"HEAD\"],\n        check=True,\n        capture_output=True,\n        text=True,\n    ).stdout.strip()\n    print(\n        f\"Committed v{version} as {sha} with CHANGELOG.md and setup.cfg; not pushed. \"\n        \"Push it yourself with git push when you are ready.\"\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "saved": "2027-01-01",
+    "commit": "2dcdb2712065d1b89c7317ea1b8fe71781f9150f",
+    "files": [
+     "CHANGELOG.md",
+     "setup.cfg"
+    ]
+   },
+   "learn_usd": 0.00434,
+   "learn_seconds": 29.6
+  },
+  {
+   "job": "fd-release",
+   "claude_usd": 0.00258,
+   "learned": {
+    "kind": "project",
+    "name": "release",
+    "description": "Releases the project with a new version: in CHANGELOG.md the \"Upcoming release\" heading becomes the version with a new empty \"Upcoming release\" above it, and the version of the [package] section is set in Cargo.toml and in the fd-find entry of Cargo.lock. Commits these three files as \"v<version> Release\" without building and without pushing.",
+    "inputs": {
+     "version": {
+      "description": "the new version as x.y.z, without a leading v, exactly as in the request, e.g. 10.5.3",
+      "example": "10.5.3"
+     }
+    },
+    "script": "import json\nimport re\nimport subprocess\nimport sys\n\n\ndef fail(message):\n    print(message, file=sys.stderr)\n    sys.exit(1)\n\n\ndef read(path):\n    with open(path, encoding=\"utf-8\", newline=\"\") as handle:\n        return handle.read()\n\n\ndef write(path, text):\n    with open(path, \"w\", encoding=\"utf-8\", newline=\"\") as handle:\n        handle.write(text)\n\n\ndef main():\n    version = json.loads(sys.argv[1])[\"version\"]\n    if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", version):\n        fail(f\"version must look like 1.2.3, got {version!r}\")\n\n    # Cargo.toml: the version line of the [package] section\n    cargo_toml = read(\"Cargo.toml\")\n    package = re.search(r\"^\\[package\\]\\n(.*?)(?=^\\[|\\Z)\", cargo_toml, re.M | re.S)\n    if package is None:\n        fail(\"Cargo.toml has no [package] section\")\n    found = re.search(r'^version = \"(\\d+\\.\\d+\\.\\d+)\"$', package.group(1), re.M)\n    if found is None:\n        fail(\"Cargo.toml [package] section has no version line\")\n    old = found.group(1)\n    if old == version:\n        fail(f\"Cargo.toml is already at version {version}\")\n    start, end = package.span(1)\n    section, count = re.subn(\n        r'^version = \"' + re.escape(old) + r'\"$',\n        f'version = \"{version}\"',\n        package.group(1),\n        count=1,\n        flags=re.M,\n    )\n    if count != 1:\n        fail(\"Cargo.toml version line could not be replaced\")\n    cargo_toml = cargo_toml[:start] + section + cargo_toml[end:]\n\n    # Cargo.lock: the fd-find package entry\n    lock_pattern = re.compile(\n        r'^(name = \"fd-find\"\\nversion = \")' + re.escape(old) + r'(\")$', re.M\n    )\n    cargo_lock, lock_count = lock_pattern.subn(\n        lambda m: m.group(1) + version + m.group(2), read(\"Cargo.lock\")\n    )\n    if lock_count != 1:\n        fail(f\"Cargo.lock has {lock_count} fd-find entries with version {old}, expected 1\")\n\n    # CHANGELOG.md: the Upcoming release heading becomes the version\n    changelog = read(\"CHANGELOG.md\")\n    if re.search(r\"^# \" + re.escape(version) + r\"$\", changelog, re.M):\n        fail(f\"CHANGELOG.md already has a heading for {version}\")\n    heading = re.compile(r\"^# Upcoming release\\n\", re.M)\n    matches = heading.findall(changelog)\n    if len(matches) != 1:\n        fail(f\"CHANGELOG.md has {len(matches)} '# Upcoming release' headings, expected 1\")\n    new_heading = (\n        \"# Upcoming release\\n\\n\"\n        \"## Features\\n\\n\"\n        \"## Bugfixes\\n\\n\"\n        \"## Changes\\n\\n\"\n        \"## Other\\n\\n\"\n        f\"# {version}\\n\"\n    )\n    changelog = heading.sub(lambda m: new_heading, changelog, count=1)\n\n    write(\"Cargo.toml\", cargo_toml)\n    write(\"Cargo.lock\", cargo_lock)\n    write(\"CHANGELOG.md\", changelog)\n\n    # Checks before the commit\n    subprocess.run([\"git\", \"diff\"], check=True)\n    subprocess.run([\"git\", \"status\", \"--short\"], check=True)\n\n    message = f\"v{version} Release\"\n    subprocess.run([\"git\", \"add\", \"CHANGELOG.md\", \"Cargo.toml\", \"Cargo.lock\"], check=True)\n    subprocess.run([\"git\", \"commit\", \"-q\", \"-m\", message], check=True)\n    branch = subprocess.run(\n        [\"git\", \"branch\", \"--show-current\"], check=True, capture_output=True, text=True\n    ).stdout.strip()\n    print(f\"Committed '{message}' on {branch} with CHANGELOG.md, Cargo.toml and Cargo.lock; nothing was pushed or built. Pushing is left to you.\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "saved": "2027-01-01",
+    "commit": "b6679fdd5e702cd5d13ea35602b8ea870ad3f3de",
+    "files": [
+     "CHANGELOG.md",
+     "Cargo.lock",
+     "Cargo.toml"
+    ]
+   },
+   "learn_usd": 0.0103,
+   "learn_seconds": 63.8
+  },
+  {
+   "job": "datasette-release",
+   "claude_usd": 0.00274,
+   "learned": {
+    "kind": "project",
+    "name": "release-alpha",
+    "description": "Releases a Datasette alpha: adds a dated changelog section with one entry above the previous release, bumps __version__ in datasette/version.py, checks that the package imports with the new version, and commits both files as \"Release <version>\". It does not push.",
+    "inputs": {
+     "version": {
+      "description": "the new version as it goes in datasette/version.py, in the form 1.0a50",
+      "example": "1.0a50"
+     },
+     "date": {
+      "description": "the release date as YYYY-MM-DD, e.g. 2027-01-11",
+      "example": "2027-01-11"
+     },
+     "changelog_line": {
+      "description": "the one bullet line of the new section, starting with '- ', e.g. - Fixed the width of the menu on phones.",
+      "example": "- Fixed the width of the menu on phones."
+     }
+    },
+    "script": "import json\nimport pathlib\nimport re\nimport subprocess\nimport sys\nimport tempfile\n\n\ndef fail(message):\n    print(message, file=sys.stderr)\n    sys.exit(1)\n\n\ndef main():\n    args = json.loads(sys.argv[1])\n    version = args[\"version\"]\n    date = args[\"date\"]\n    entry = args[\"changelog_line\"]\n\n    if not re.fullmatch(r\"\\d+\\.\\d+a\\d+\", version):\n        fail(f\"version must look like MAJOR.MINORaNUMBER, got {version!r}\")\n    if not re.fullmatch(r\"\\d{4}-\\d{2}-\\d{2}\", date):\n        fail(f\"date must look like YYYY-MM-DD, got {date!r}\")\n    if not entry.startswith(\"- \"):\n        fail(\"changelog_line must start with '- '\")\n\n    version_path = pathlib.Path(\"datasette/version.py\")\n    changelog_path = pathlib.Path(\"docs/changelog.rst\")\n\n    version_text = version_path.read_text()\n    found = re.findall(r'^__version__ = \"([^\"]+)\"$', version_text, re.M)\n    if len(found) != 1:\n        fail(f\"expected one __version__ line in {version_path}, found {len(found)}\")\n    old_version = found[0]\n    if old_version == version:\n        fail(f\"{version_path} already says {version}\")\n    new_version_text = version_text.replace(\n        f'__version__ = \"{old_version}\"', f'__version__ = \"{version}\"', 1\n    )\n\n    label = \"v\" + version.replace(\".\", \"_\").replace(\"a\", \"_a\")\n    changelog = changelog_path.read_text()\n    if f\".. _{label}:\" in changelog:\n        fail(f\"{changelog_path} already has a section {label}\")\n    anchors = list(re.finditer(r\"^\\.\\. _v\\d+_\\d+_a\\d+:$\", changelog, re.M))\n    if not anchors:\n        fail(f\"no earlier release section found in {changelog_path}\")\n\n    heading = f\"{version} ({date})\"\n    section = f\".. _{label}:\\n\\n{heading}\\n{'-' * len(heading)}\\n\\n{entry}\\n\\n\"\n    position = anchors[0].start()\n    new_changelog = changelog[:position] + section + changelog[position:]\n\n    version_path.write_text(new_version_text)\n    changelog_path.write_text(new_changelog)\n\n    with tempfile.TemporaryDirectory() as check_dir:\n        check_path = pathlib.Path(check_dir) / \"print_version.py\"\n        check_path.write_text(\n            \"import sys\\n\"\n            \"sys.path.insert(0, '.')\\n\"\n            \"import datasette.version as v\\n\"\n            \"print(v.__version__)\\n\"\n        )\n        try:\n            printed = subprocess.run(\n                [\"python\", str(check_path)],\n                check=True,\n                capture_output=True,\n                text=True,\n            ).stdout.strip()\n        except (subprocess.CalledProcessError, OSError) as error:\n            version_path.write_text(version_text)\n            changelog_path.write_text(changelog)\n            fail(f\"version import check failed: {error}\")\n        if printed != version:\n            version_path.write_text(version_text)\n            changelog_path.write_text(changelog)\n            fail(f\"version import check printed {printed!r}, expected {version!r}\")\n\n    subprocess.run(\n        [\"git\", \"add\", \"docs/changelog.rst\", \"datasette/version.py\"], check=True\n    )\n    subprocess.run(\n        [\"git\", \"commit\", \"-q\", \"-m\", f\"Release {version}\"], check=True\n    )\n\n    commit = subprocess.run(\n        [\"git\", \"rev-parse\", \"--short\", \"HEAD\"],\n        check=True,\n        capture_output=True,\n        text=True,\n    ).stdout.strip()\n    print(\n        f\"Released {version} ({date}) and committed it as {commit} with message \"\n        f\"'Release {version}'. Not pushed. Left to do: push the commit yourself.\"\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "saved": "2027-01-01",
+    "commit": "d0fb2210942869ad3ad204d3f59f1c68944dfa33",
+    "files": [
+     "datasette/version.py",
+     "docs/changelog.rst"
+    ]
+   },
+   "learn_usd": 0.01579,
+   "learn_seconds": 91.2
+  },
+  {
+   "job": "domain",
+   "claude_usd": 0.00359,
+   "learned": {
+    "kind": "project",
+    "name": "add-blocklist-domain",
+    "description": "Adds one domain to disposable_email_blocklist.conf at its sorted place, checks the list with verify.py, and commits it as \"Add <domain> to blocklist\". It does not push; if verify.py fails, the list is restored and nothing is committed.",
+    "inputs": {
+     "domain": {
+      "description": "the domain to add, lowercase, with its dot, e.g. demo-inbox.com",
+      "example": "demo-inbox.com"
+     }
+    },
+    "script": "import json\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nLIST = Path(\"disposable_email_blocklist.conf\")\n\n\ndef fail(message):\n    print(message, file=sys.stderr)\n    sys.exit(1)\n\n\ndef main():\n    data = json.loads(sys.argv[1])\n    domain = data[\"domain\"].strip()\n    if not domain or domain != domain.lower() or \" \" in domain or \"/\" in domain or \".\" not in domain:\n        fail(f\"not a plain lowercase domain: {domain!r}\")\n\n    original = LIST.read_text(encoding=\"utf-8\")\n    if not original.endswith(\"\\n\"):\n        fail(\"the list does not end with a newline; nothing changed\")\n    lines = original.splitlines()\n    if domain in lines:\n        fail(f\"{domain} is already in the list; nothing changed\")\n\n    # The list is sorted; the new entry goes before the first line that sorts after it.\n    position = 0\n    while position < len(lines) and lines[position] < domain:\n        position += 1\n    lines.insert(position, domain)\n    LIST.write_text(\"\\n\".join(lines) + \"\\n\", encoding=\"utf-8\")\n\n    try:\n        subprocess.run([\"python3\", \"verify.py\"], check=True)\n    except subprocess.CalledProcessError:\n        LIST.write_text(original, encoding=\"utf-8\")\n        fail(\"verify.py failed; the list was restored and nothing was committed\")\n\n    subprocess.run([\"git\", \"add\", str(LIST)], check=True)\n    subprocess.run([\"git\", \"commit\", \"-q\", \"-m\", f\"Add {domain} to blocklist\"], check=True)\n    head = subprocess.run([\"git\", \"rev-parse\", \"--short\", \"HEAD\"], check=True,\n                          capture_output=True, text=True).stdout.strip()\n    print(f\"Committed {head} 'Add {domain} to blocklist'. Not pushed; pushing is left to you.\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "saved": "2027-01-01",
+    "commit": "296c2d3fd900d70ff166298e743c92825760ad5d",
+    "files": [
+     "disposable_email_blocklist.conf"
+    ]
+   },
+   "learn_usd": 0.00666,
+   "learn_seconds": 42.1
+  },
+  {
+   "job": "typer-release",
+   "claude_usd": 0.00224,
+   "learned": {
+    "kind": "project",
+    "name": "release-version-2",
+    "description": "Releases a Typer version: adds a version heading with the date above the latest changes in docs/release-notes.md, sets __version__ in typer/__init__.py to the version, and commits both as \"🔖 Release version <version>\". Does not push. It stops when this has not been done before: Write the new entries under \"## Latest Changes\" first, as \"### \" sections (for example \"### Features\"), since the previous release's heading now sits there; the script stops with exit 1 until then.",
+    "inputs": {
+     "version": {
+      "description": "the version without a leading v, as in 0.36.0; it goes into the heading, __init__.py and the commit message",
+      "example": "0.36.0"
+     },
+     "date": {
+      "description": "the release date as YYYY-MM-DD, as in 2027-01-11; it goes into the heading in brackets",
+      "example": "2027-01-11"
+     }
+    },
+    "script": "import json\nimport re\nimport subprocess\nimport sys\nfrom pathlib import Path\n\nNOTES = Path(\"docs/release-notes.md\")\nINIT = Path(\"typer/__init__.py\")\nLATEST = \"## Latest Changes\\n\\n\"\n\n\ndef fail(msg):\n    print(msg, file=sys.stderr)\n    sys.exit(1)\n\n\ndef main():\n    args = json.loads(sys.argv[1])\n    version = args[\"version\"]\n    date = args[\"date\"]\n\n    notes = NOTES.read_text(encoding=\"utf-8\")\n    init = INIT.read_text(encoding=\"utf-8\")\n\n    if f\"## {version} (\" in notes:\n        fail(f\"{NOTES} already has a heading for {version}\")\n    count = notes.count(LATEST)\n    if count != 1:\n        fail(f\"expected one '## Latest Changes' heading in {NOTES}, found {count}\")\n    if not notes.split(LATEST, 1)[1].startswith(\"### \"):\n        fail(\"no entries under '## Latest Changes' to release\")\n\n    found = re.findall(r'^__version__ = \"([^\"]+)\"$', init, flags=re.M)\n    if len(found) != 1:\n        fail(f\"expected one __version__ line in {INIT}, found {len(found)}\")\n    old = found[0]\n    if old == version:\n        fail(f\"{INIT} is already at version {version}\")\n    old_line = f'__version__ = \"{old}\"'\n    if init.count(old_line) != 1:\n        fail(f\"expected one '{old_line}' in {INIT}\")\n\n    new_notes = notes.replace(LATEST, LATEST + f\"## {version} ({date})\\n\\n\", 1)\n    new_init = init.replace(old_line, f'__version__ = \"{version}\"', 1)\n\n    NOTES.write_text(new_notes, encoding=\"utf-8\")\n    INIT.write_text(new_init, encoding=\"utf-8\")\n\n    subprocess.run([\"git\", \"diff\"], check=True)\n    subprocess.run([\"git\", \"add\", str(NOTES), str(INIT)], check=True)\n    subprocess.run([\"git\", \"commit\", \"-q\", \"-m\", f\"🔖 Release version {version}\"], check=True)\n    subprocess.run([\"git\", \"log\", \"--oneline\", \"-1\"], check=True)\n    print(f\"Committed 🔖 Release version {version} on the current branch; not pushed. \"\n          \"Pushing and publishing are left to you.\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "saved": "2027-01-01",
+    "commit": "97d218ed99506c631cbf82345b262e02a7569e0f",
+    "files": [
+     "docs/release-notes.md",
+     "typer/__init__.py"
+    ]
+   },
+   "learn_usd": 0.0033,
+   "learn_seconds": 23.1
+  },
+  {
+   "job": "globals-release",
+   "claude_usd": 0.00154,
+   "learned": {
+    "kind": "project",
+    "name": "release-version",
+    "description": "Sets the \"version\" field in package.json to the given version, commits it with the version as the commit message, and creates the tag v<version> on that commit. It commits locally only and does not push.",
+    "inputs": {
+     "version": {
+      "description": "the new version as x.y.z, without a v; the commit message and the tag name v<version> are made from it",
+      "example": "17.16.0"
+     }
+    },
+    "script": "import json\nimport re\nimport subprocess\nimport sys\nfrom pathlib import Path\n\n\ndef fail(msg):\n    print(msg, file=sys.stderr)\n    sys.exit(1)\n\n\ndef git(*args):\n    return subprocess.run([\"git\", *args], capture_output=True, text=True, check=True).stdout.strip()\n\n\ndef main():\n    version = json.loads(sys.argv[1])[\"version\"]\n    if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", version):\n        fail(f\"version must look like x.y.z, got {version!r}\")\n    tag = \"v\" + version\n\n    path = Path(\"package.json\")\n    raw = path.read_bytes().decode(\"utf-8\")\n    pattern = re.compile(r'^(\\t\"version\": \")([^\"]+)(\",)$', re.M)\n    found = pattern.findall(raw)\n    if len(found) != 1:\n        fail(f\"expected exactly one version line in package.json, found {len(found)}\")\n    if found[0][1] == version:\n        fail(f\"package.json already has version {version}\")\n\n    if git(\"status\", \"--short\"):\n        fail(\"working tree is not clean; commit or stash first\")\n    if git(\"tag\", \"-l\", tag):\n        fail(f\"tag {tag} already exists\")\n\n    new = pattern.sub(lambda m: m.group(1) + version + m.group(3), raw, count=1)\n    path.write_bytes(new.encode(\"utf-8\"))\n\n    subprocess.run([\"git\", \"add\", \"package.json\"], check=True)\n    subprocess.run([\"git\", \"commit\", \"-q\", \"-m\", version], check=True)\n    subprocess.run([\"git\", \"tag\", tag], check=True)\n\n    if git(\"tag\", \"-l\", tag) != tag:\n        fail(f\"tag {tag} was not created\")\n    branch = git(\"branch\", \"--show-current\")\n    print(f\"Committed {version} and tagged {tag} on {branch}; not pushed. \"\n          f\"Left to do: git push origin {branch} {tag}\")\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "saved": "2027-01-01",
+    "commit": "f128543052e7abc0013f0b72fda558c037607c8a",
+    "files": [
+     "package.json"
+    ]
+   },
+   "learn_usd": 0.00408,
+   "learn_seconds": 25.4
+  },
+  {
+   "job": "rich-release",
+   "claude_usd": 0.00347,
+   "learned": {
+    "kind": "project",
+    "name": "release-version-3",
+    "description": "Releases the \"Unreleased\" section of CHANGELOG.md as a new version with its date and compare link at the top of the link list, sets that version in pyproject.toml and uv.lock, and commits it as \"bump to <version>\". It does not push. It stops when this has not been done before: open a new \"## Unreleased\" section with its entries above the newest version heading in CHANGELOG.md first, so there is something to release; the script stops with exit code 1 when it has not happened.",
+    "inputs": {
+     "version": {
+      "description": "the new version as x.y.z, exactly as written in the request, e.g. 15.2.0",
+      "example": "15.2.0"
+     },
+     "date": {
+      "description": "the release date as yyyy-mm-dd, exactly as written in the request, e.g. 2027-01-11",
+      "example": "2027-01-11"
+     }
+    },
+    "script": "import json\nimport re\nimport subprocess\nimport sys\n\n\ndef fail(message):\n    print(message, file=sys.stderr)\n    sys.exit(1)\n\n\ndef read(path):\n    with open(path, encoding=\"utf-8\", newline=\"\") as f:\n        return f.read()\n\n\ndef write(path, text):\n    with open(path, \"w\", encoding=\"utf-8\", newline=\"\") as f:\n        f.write(text)\n\n\ndef git_output(*args):\n    result = subprocess.run([\"git\", *args], check=True, capture_output=True, text=True)\n    return result.stdout.strip()\n\n\ndef main():\n    args = json.loads(sys.argv[1])\n    version = args[\"version\"]\n    date = args[\"date\"]\n    if not re.fullmatch(r\"\\d+\\.\\d+\\.\\d+\", version):\n        fail(f\"version {version!r} is not of the form x.y.z\")\n    if not re.fullmatch(r\"\\d{4}-\\d{2}-\\d{2}\", date):\n        fail(f\"date {date!r} is not of the form yyyy-mm-dd\")\n\n    changelog = read(\"CHANGELOG.md\")\n    unreleased = \"## Unreleased\\n\"\n    count = changelog.count(unreleased)\n    if count != 1:\n        fail(f\"expected one '## Unreleased' heading in CHANGELOG.md, found {count}\")\n    if f\"## [{version}]\" in changelog:\n        fail(f\"CHANGELOG.md already has a section for {version}\")\n\n    heads = re.findall(r\"^## \\[([^\\]]+)\\] - \\d{4}-\\d{2}-\\d{2}$\", changelog, re.M)\n    if not heads:\n        fail(\"no released version heading found in CHANGELOG.md\")\n    previous = heads[0]\n\n    prev_link = f\"\\n[{previous}]: \"\n    count = changelog.count(prev_link)\n    if count != 1:\n        fail(f\"expected one link line for {previous} in CHANGELOG.md, found {count}\")\n\n    new_link = f\"[{version}]: https://github.com/textualize/rich/compare/v{previous}...v{version}\\n\"\n    changelog = changelog.replace(unreleased, f\"## [{version}] - {date}\\n\", 1)\n    changelog = changelog.replace(prev_link, \"\\n\" + new_link + f\"[{previous}]: \", 1)\n\n    pyproject = read(\"pyproject.toml\")\n    pyproject, n = re.subn(\n        r'^version = \"[^\"]+\"$', f'version = \"{version}\"', pyproject, flags=re.M\n    )\n    if n != 1:\n        fail(f\"expected one version line in pyproject.toml, found {n}\")\n\n    lock = read(\"uv.lock\")\n    lock, n = re.subn(\n        r'(^name = \"rich\"\\nversion = \")[^\"]+(\")',\n        lambda m: m.group(1) + version + m.group(2),\n        lock,\n        flags=re.M,\n    )\n    if n != 1:\n        fail(f'expected one name = \"rich\" version entry in uv.lock, found {n}')\n\n    write(\"CHANGELOG.md\", changelog)\n    write(\"pyproject.toml\", pyproject)\n    write(\"uv.lock\", lock)\n\n    subprocess.run([\"git\", \"add\", \"CHANGELOG.md\", \"pyproject.toml\", \"uv.lock\"], check=True)\n    subprocess.run([\"git\", \"commit\", \"-q\", \"-m\", f\"bump to {version}\"], check=True)\n\n    branch = git_output(\"rev-parse\", \"--abbrev-ref\", \"HEAD\")\n    commit = git_output(\"rev-parse\", \"--short\", \"HEAD\")\n    print(\n        f\"Committed bump to {version} as {commit} on {branch}, not pushed. \"\n        \"Left to do: git push, if wanted.\"\n    )\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "saved": "2027-01-01",
+    "commit": "0f348fb16cb026565d67043939dee028e0406920",
+    "files": [
+     "CHANGELOG.md",
+     "pyproject.toml",
+     "uv.lock"
+    ]
+   },
+   "learn_usd": 0.00474,
+   "learn_seconds": 31.2
+  },
+  {
+   "job": "misspelling",
+   "claude_usd": 0.00413,
+   "learned": {},
+   "learn_usd": null,
+   "learn_seconds": null
+  }
+ ],
+ "runs": [
+  {
+   "arm": "claude-md",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a51",
+    "date": "2027-02-20",
+    "note": "Faster startup with many databases."
+   },
+   "ok": true,
+   "seconds": 7.7,
+   "turns": 5,
+   "tokens": 52926,
+   "cost": 0.00263438,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a51",
+    "date": "2027-02-20",
+    "note": "Faster startup with many databases."
+   },
+   "ok": true,
+   "seconds": 8.0,
+   "turns": 6,
+   "tokens": 64456,
+   "cost": 0.0027224199999999997,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.1a0",
+    "date": "2027-03-01",
+    "note": "New theme for the query page."
+   },
+   "ok": true,
+   "seconds": 12.5,
+   "turns": 7,
+   "tokens": 83742,
+   "cost": 0.0035174100000000003,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.1a0",
+    "date": "2027-03-01",
+    "note": "New theme for the query page."
+   },
+   "ok": true,
+   "seconds": 14.2,
+   "turns": 7,
+   "tokens": 68833,
+   "cost": 0.00323267,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a100",
+    "date": "2027-09-09",
+    "note": "Dropped support for Python 3.10."
+   },
+   "ok": true,
+   "seconds": 10.3,
+   "turns": 6,
+   "tokens": 68238,
+   "cost": 0.00314044,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a100",
+    "date": "2027-09-09",
+    "note": "Dropped support for Python 3.10."
+   },
+   "ok": true,
+   "seconds": 8.6,
+   "turns": 6,
+   "tokens": 64520,
+   "cost": 0.00271928,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "domain",
+   "inputs": {
+    "domain": "another-demo-inbox.com"
+   },
+   "ok": true,
+   "seconds": 10.3,
+   "turns": 5,
+   "tokens": 57196,
+   "cost": 0.00239248,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "domain",
+   "inputs": {
+    "domain": "another-demo-inbox.com"
+   },
+   "ok": true,
+   "seconds": 12.7,
+   "turns": 5,
+   "tokens": 47725,
+   "cost": 0.00252311,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "domain",
+   "inputs": {
+    "domain": "my-demo-inbox.net"
+   },
+   "ok": true,
+   "seconds": 11.6,
+   "turns": 6,
+   "tokens": 72686,
+   "cost": 0.0027143400000000004,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "domain",
+   "inputs": {
+    "domain": "my-demo-inbox.net"
+   },
+   "ok": true,
+   "seconds": 11.8,
+   "turns": 7,
+   "tokens": 61115,
+   "cost": 0.0028430300000000003,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "domain",
+   "inputs": {
+    "domain": "zero-demo-inbox.org"
+   },
+   "ok": true,
+   "seconds": 13.8,
+   "turns": 7,
+   "tokens": 78531,
+   "cost": 0.0034259100000000003,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "domain",
+   "inputs": {
+    "domain": "zero-demo-inbox.org"
+   },
+   "ok": true,
+   "seconds": 11.2,
+   "turns": 6,
+   "tokens": 60879,
+   "cost": 0.0027779000000000002,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.6.0"
+   },
+   "ok": true,
+   "seconds": 16.5,
+   "turns": 6,
+   "tokens": 84676,
+   "cost": 0.0041361900000000005,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.6.0"
+   },
+   "ok": true,
+   "seconds": 11.9,
+   "turns": 5,
+   "tokens": 67119,
+   "cost": 0.00321093,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.5.4"
+   },
+   "ok": true,
+   "seconds": 10.8,
+   "turns": 7,
+   "tokens": 66671,
+   "cost": 0.00324511,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.5.4"
+   },
+   "ok": true,
+   "seconds": 11.6,
+   "turns": 7,
+   "tokens": 72659,
+   "cost": 0.0037386399999999997,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "fd-release",
+   "inputs": {
+    "version": "11.0.0"
+   },
+   "ok": true,
+   "seconds": 15.1,
+   "turns": 7,
+   "tokens": 73030,
+   "cost": 0.00410866,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "fd-release",
+   "inputs": {
+    "version": "11.0.0"
+   },
+   "ok": true,
+   "seconds": 17.2,
+   "turns": 7,
+   "tokens": 91355,
+   "cost": 0.00458396,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.17.0"
+   },
+   "ok": true,
+   "seconds": 27.2,
+   "turns": 5,
+   "tokens": 47603,
+   "cost": 0.00238505,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.17.0"
+   },
+   "ok": true,
+   "seconds": 23.7,
+   "turns": 6,
+   "tokens": 71932,
+   "cost": 0.00287907,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.16.1"
+   },
+   "ok": true,
+   "seconds": 28.1,
+   "turns": 8,
+   "tokens": 90112,
+   "cost": 0.0037427000000000007,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.16.1"
+   },
+   "ok": true,
+   "seconds": 7.6,
+   "turns": 5,
+   "tokens": 45462,
+   "cost": 0.00204086,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "globals-release",
+   "inputs": {
+    "version": "18.0.0"
+   },
+   "ok": true,
+   "seconds": 24.2,
+   "turns": 6,
+   "tokens": 62488,
+   "cost": 0.0031639600000000004,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "globals-release",
+   "inputs": {
+    "version": "18.0.0"
+   },
+   "ok": true,
+   "seconds": 21.0,
+   "turns": 5,
+   "tokens": 47729,
+   "cost": 0.0024313700000000004,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "umbrlela",
+    "right": "umbrella"
+   },
+   "ok": true,
+   "seconds": 21.9,
+   "turns": 7,
+   "tokens": 80971,
+   "cost": 0.00303226,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "umbrlela",
+    "right": "umbrella"
+   },
+   "ok": true,
+   "seconds": 12.9,
+   "turns": 7,
+   "tokens": 62644,
+   "cost": 0.00216772,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "balcnoy",
+    "right": "balcony"
+   },
+   "ok": true,
+   "seconds": 13.9,
+   "turns": 5,
+   "tokens": 51417,
+   "cost": 0.0020463,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "balcnoy",
+    "right": "balcony"
+   },
+   "ok": true,
+   "seconds": 16.8,
+   "turns": 7,
+   "tokens": 105139,
+   "cost": 0.00466078,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "teapto",
+    "right": "teapot"
+   },
+   "ok": true,
+   "seconds": 11.1,
+   "turns": 6,
+   "tokens": 63604,
+   "cost": 0.00192638,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "teapto",
+    "right": "teapot"
+   },
+   "ok": true,
+   "seconds": 14.9,
+   "turns": 7,
+   "tokens": 77820,
+   "cost": 0.0033306199999999994,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.8.0",
+    "date": "2027-02-20",
+    "note": "Fix the order of hooks with the same id."
+   },
+   "ok": true,
+   "seconds": 10.7,
+   "turns": 6,
+   "tokens": 62398,
+   "cost": 0.00281763,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.8.0",
+    "date": "2027-02-20",
+    "note": "Fix the order of hooks with the same id."
+   },
+   "ok": true,
+   "seconds": 11.0,
+   "turns": 7,
+   "tokens": 62844,
+   "cost": 0.0029895699999999996,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.7.2",
+    "date": "2027-03-01",
+    "note": "Fix a typo in the help text."
+   },
+   "ok": true,
+   "seconds": 9.2,
+   "turns": 6,
+   "tokens": 61113,
+   "cost": 0.0025712,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.7.2",
+    "date": "2027-03-01",
+    "note": "Fix a typo in the help text."
+   },
+   "ok": true,
+   "seconds": 10.6,
+   "turns": 7,
+   "tokens": 62358,
+   "cost": 0.00289835,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "5.0.0",
+    "date": "2027-09-09",
+    "note": "Fix colors on terminals with a light background."
+   },
+   "ok": true,
+   "seconds": 10.8,
+   "turns": 6,
+   "tokens": 61935,
+   "cost": 0.00286191,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "5.0.0",
+    "date": "2027-09-09",
+    "note": "Fix colors on terminals with a light background."
+   },
+   "ok": true,
+   "seconds": 6.9,
+   "turns": 3,
+   "tokens": 35343,
+   "cost": 0.00196146,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.3.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 10.4,
+   "turns": 8,
+   "tokens": 63820,
+   "cost": 0.0030700900000000006,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.3.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 12.5,
+   "turns": 9,
+   "tokens": 83711,
+   "cost": 0.0038142300000000005,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.2.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 13.9,
+   "turns": 9,
+   "tokens": 84712,
+   "cost": 0.0040520700000000005,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.2.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 12.7,
+   "turns": 8,
+   "tokens": 66413,
+   "cost": 0.0034846700000000005,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "rich-release",
+   "inputs": {
+    "version": "16.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 13.6,
+   "turns": 9,
+   "tokens": 78567,
+   "cost": 0.00370124,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "rich-release",
+   "inputs": {
+    "version": "16.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 12.9,
+   "turns": 9,
+   "tokens": 83003,
+   "cost": 0.00379814,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.37.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 10.2,
+   "turns": 6,
+   "tokens": 68709,
+   "cost": 0.00230914,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.37.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 9.9,
+   "turns": 6,
+   "tokens": 68462,
+   "cost": 0.00234437,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.36.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 10.7,
+   "turns": 6,
+   "tokens": 69565,
+   "cost": 0.0024493199999999996,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.36.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 10.3,
+   "turns": 6,
+   "tokens": 67991,
+   "cost": 0.0023804700000000004,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "typer-release",
+   "inputs": {
+    "version": "1.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 10.8,
+   "turns": 6,
+   "tokens": 72013,
+   "cost": 0.0026298000000000003,
+   "called": false
+  },
+  {
+   "arm": "claude-md",
+   "job": "typer-release",
+   "inputs": {
+    "version": "1.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 10.6,
+   "turns": 6,
+   "tokens": 68784,
+   "cost": 0.0024374,
+   "called": false
+  },
+  {
+   "arm": "nightskill",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a51",
+    "date": "2027-02-20",
+    "note": "Faster startup with many databases."
+   },
+   "ok": true,
+   "seconds": 11.6,
+   "turns": 6,
+   "tokens": 58478,
+   "cost": 0.00393087,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a51",
+    "date": "2027-02-20",
+    "note": "Faster startup with many databases."
+   },
+   "ok": true,
+   "seconds": 11.1,
+   "turns": 6,
+   "tokens": 58221,
+   "cost": 0.0024945900000000005,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.1a0",
+    "date": "2027-03-01",
+    "note": "New theme for the query page."
+   },
+   "ok": true,
+   "seconds": 12.3,
+   "turns": 8,
+   "tokens": 80682,
+   "cost": 0.0034997599999999998,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.1a0",
+    "date": "2027-03-01",
+    "note": "New theme for the query page."
+   },
+   "ok": true,
+   "seconds": 12.1,
+   "turns": 7,
+   "tokens": 70918,
+   "cost": 0.0027793400000000004,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a100",
+    "date": "2027-09-09",
+    "note": "Dropped support for Python 3.10."
+   },
+   "ok": true,
+   "seconds": 11.8,
+   "turns": 7,
+   "tokens": 71666,
+   "cost": 0.0028265900000000004,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a100",
+    "date": "2027-09-09",
+    "note": "Dropped support for Python 3.10."
+   },
+   "ok": true,
+   "seconds": 12.4,
+   "turns": 7,
+   "tokens": 62714,
+   "cost": 0.0030153400000000005,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "domain",
+   "inputs": {
+    "domain": "another-demo-inbox.com"
+   },
+   "ok": true,
+   "seconds": 5.8,
+   "turns": 3,
+   "tokens": 27301,
+   "cost": 0.0022754100000000003,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "domain",
+   "inputs": {
+    "domain": "another-demo-inbox.com"
+   },
+   "ok": true,
+   "seconds": 4.4,
+   "turns": 2,
+   "tokens": 17854,
+   "cost": 0.00050574,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "domain",
+   "inputs": {
+    "domain": "my-demo-inbox.net"
+   },
+   "ok": true,
+   "seconds": 5.6,
+   "turns": 3,
+   "tokens": 27440,
+   "cost": 0.00091343,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "domain",
+   "inputs": {
+    "domain": "my-demo-inbox.net"
+   },
+   "ok": true,
+   "seconds": 6.4,
+   "turns": 3,
+   "tokens": 27730,
+   "cost": 0.00088234,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "domain",
+   "inputs": {
+    "domain": "zero-demo-inbox.org"
+   },
+   "ok": true,
+   "seconds": 9.2,
+   "turns": 4,
+   "tokens": 38339,
+   "cost": 0.0015333,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "domain",
+   "inputs": {
+    "domain": "zero-demo-inbox.org"
+   },
+   "ok": true,
+   "seconds": 5.8,
+   "turns": 3,
+   "tokens": 27510,
+   "cost": 0.00081876,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.6.0"
+   },
+   "ok": true,
+   "seconds": 10.6,
+   "turns": 3,
+   "tokens": 30769,
+   "cost": 0.00314155,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.6.0"
+   },
+   "ok": true,
+   "seconds": 7.4,
+   "turns": 4,
+   "tokens": 41093,
+   "cost": 0.0014548900000000001,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.5.4"
+   },
+   "ok": true,
+   "seconds": 7.5,
+   "turns": 4,
+   "tokens": 41245,
+   "cost": 0.00159969,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.5.4"
+   },
+   "ok": true,
+   "seconds": 7.6,
+   "turns": 4,
+   "tokens": 42555,
+   "cost": 0.0015961700000000003,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "fd-release",
+   "inputs": {
+    "version": "11.0.0"
+   },
+   "ok": true,
+   "seconds": 11.4,
+   "turns": 3,
+   "tokens": 31867,
+   "cost": 0.00201053,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "fd-release",
+   "inputs": {
+    "version": "11.0.0"
+   },
+   "ok": true,
+   "seconds": 14.2,
+   "turns": 4,
+   "tokens": 43891,
+   "cost": 0.00243145,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.17.0"
+   },
+   "ok": true,
+   "seconds": 5.2,
+   "turns": 3,
+   "tokens": 26813,
+   "cost": 0.00217998,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.17.0"
+   },
+   "ok": true,
+   "seconds": 4.8,
+   "turns": 3,
+   "tokens": 26850,
+   "cost": 0.00072424,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.16.1"
+   },
+   "ok": true,
+   "seconds": 5.0,
+   "turns": 3,
+   "tokens": 26794,
+   "cost": 0.00081039,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.16.1"
+   },
+   "ok": true,
+   "seconds": 3.6,
+   "turns": 2,
+   "tokens": 17610,
+   "cost": 0.00046876000000000003,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "globals-release",
+   "inputs": {
+    "version": "18.0.0"
+   },
+   "ok": true,
+   "seconds": 5.0,
+   "turns": 3,
+   "tokens": 26891,
+   "cost": 0.00084209,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "globals-release",
+   "inputs": {
+    "version": "18.0.0"
+   },
+   "ok": true,
+   "seconds": 4.9,
+   "turns": 3,
+   "tokens": 26830,
+   "cost": 0.0007154400000000001,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "umbrlela",
+    "right": "umbrella"
+   },
+   "ok": true,
+   "seconds": 14.7,
+   "turns": 7,
+   "tokens": 70926,
+   "cost": 0.0022291000000000004,
+   "called": false
+  },
+  {
+   "arm": "nightskill",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "umbrlela",
+    "right": "umbrella"
+   },
+   "ok": true,
+   "seconds": 15.9,
+   "turns": 7,
+   "tokens": 72116,
+   "cost": 0.00245361,
+   "called": false
+  },
+  {
+   "arm": "nightskill",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "balcnoy",
+    "right": "balcony"
+   },
+   "ok": true,
+   "seconds": 17.0,
+   "turns": 6,
+   "tokens": 55244,
+   "cost": 0.0027191200000000002,
+   "called": false
+  },
+  {
+   "arm": "nightskill",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "balcnoy",
+    "right": "balcony"
+   },
+   "ok": true,
+   "seconds": 17.3,
+   "turns": 5,
+   "tokens": 60954,
+   "cost": 0.00248027,
+   "called": false
+  },
+  {
+   "arm": "nightskill",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "teapto",
+    "right": "teapot"
+   },
+   "ok": true,
+   "seconds": 18.5,
+   "turns": 5,
+   "tokens": 52247,
+   "cost": 0.00257605,
+   "called": false
+  },
+  {
+   "arm": "nightskill",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "teapto",
+    "right": "teapot"
+   },
+   "ok": true,
+   "seconds": 16.9,
+   "turns": 7,
+   "tokens": 76326,
+   "cost": 0.00259641,
+   "called": false
+  },
+  {
+   "arm": "nightskill",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.8.0",
+    "date": "2027-02-20",
+    "note": "Fix the order of hooks with the same id."
+   },
+   "ok": true,
+   "seconds": 11.5,
+   "turns": 6,
+   "tokens": 54468,
+   "cost": 0.0038317399999999997,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.8.0",
+    "date": "2027-02-20",
+    "note": "Fix the order of hooks with the same id."
+   },
+   "ok": true,
+   "seconds": 11.3,
+   "turns": 6,
+   "tokens": 53972,
+   "cost": 0.00229389,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.7.2",
+    "date": "2027-03-01",
+    "note": "Fix a typo in the help text."
+   },
+   "ok": true,
+   "seconds": 12.6,
+   "turns": 8,
+   "tokens": 64850,
+   "cost": 0.00258887,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.7.2",
+    "date": "2027-03-01",
+    "note": "Fix a typo in the help text."
+   },
+   "ok": true,
+   "seconds": 11.8,
+   "turns": 6,
+   "tokens": 53118,
+   "cost": 0.0022266800000000004,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "5.0.0",
+    "date": "2027-09-09",
+    "note": "Fix colors on terminals with a light background."
+   },
+   "ok": true,
+   "seconds": 16.0,
+   "turns": 9,
+   "tokens": 79847,
+   "cost": 0.0032379900000000005,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "5.0.0",
+    "date": "2027-09-09",
+    "note": "Fix colors on terminals with a light background."
+   },
+   "ok": true,
+   "seconds": 10.5,
+   "turns": 4,
+   "tokens": 42288,
+   "cost": 0.0020327300000000004,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.3.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 8.5,
+   "turns": 4,
+   "tokens": 39670,
+   "cost": 0.00300091,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.3.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 5.9,
+   "turns": 3,
+   "tokens": 28236,
+   "cost": 0.0009135500000000002,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.2.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 9.8,
+   "turns": 5,
+   "tokens": 51712,
+   "cost": 0.00197115,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.2.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 10.4,
+   "turns": 4,
+   "tokens": 40591,
+   "cost": 0.00167503,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "rich-release",
+   "inputs": {
+    "version": "16.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 5.9,
+   "turns": 3,
+   "tokens": 28241,
+   "cost": 0.00103012,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "rich-release",
+   "inputs": {
+    "version": "16.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 8.0,
+   "turns": 4,
+   "tokens": 39184,
+   "cost": 0.00137081,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.37.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 7.9,
+   "turns": 4,
+   "tokens": 40014,
+   "cost": 0.0028385000000000003,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.37.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 7.7,
+   "turns": 4,
+   "tokens": 39896,
+   "cost": 0.0012890600000000003,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.36.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 6.8,
+   "turns": 3,
+   "tokens": 29638,
+   "cost": 0.00259106,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.36.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 8.2,
+   "turns": 4,
+   "tokens": 40216,
+   "cost": 0.0014215100000000002,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "typer-release",
+   "inputs": {
+    "version": "1.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 7.7,
+   "turns": 4,
+   "tokens": 40571,
+   "cost": 0.00146917,
+   "called": true
+  },
+  {
+   "arm": "nightskill",
+   "job": "typer-release",
+   "inputs": {
+    "version": "1.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 7.5,
+   "turns": 4,
+   "tokens": 40246,
+   "cost": 0.0013663,
+   "called": true
+  },
+  {
+   "arm": "plain",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a51",
+    "date": "2027-02-20",
+    "note": "Faster startup with many databases."
+   },
+   "ok": true,
+   "seconds": 7.7,
+   "turns": 6,
+   "tokens": 59662,
+   "cost": 0.00248808,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a51",
+    "date": "2027-02-20",
+    "note": "Faster startup with many databases."
+   },
+   "ok": true,
+   "seconds": 7.2,
+   "turns": 5,
+   "tokens": 47019,
+   "cost": 0.00226941,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.1a0",
+    "date": "2027-03-01",
+    "note": "New theme for the query page."
+   },
+   "ok": true,
+   "seconds": 8.6,
+   "turns": 6,
+   "tokens": 61089,
+   "cost": 0.0026324399999999998,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.1a0",
+    "date": "2027-03-01",
+    "note": "New theme for the query page."
+   },
+   "ok": true,
+   "seconds": 9.3,
+   "turns": 6,
+   "tokens": 60966,
+   "cost": 0.00264187,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a100",
+    "date": "2027-09-09",
+    "note": "Dropped support for Python 3.10."
+   },
+   "ok": true,
+   "seconds": 8.8,
+   "turns": 5,
+   "tokens": 47501,
+   "cost": 0.0024456499999999997,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "datasette-release",
+   "inputs": {
+    "version": "1.0a100",
+    "date": "2027-09-09",
+    "note": "Dropped support for Python 3.10."
+   },
+   "ok": true,
+   "seconds": 8.6,
+   "turns": 5,
+   "tokens": 47948,
+   "cost": 0.00247627,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "domain",
+   "inputs": {
+    "domain": "another-demo-inbox.com"
+   },
+   "ok": true,
+   "seconds": 12.9,
+   "turns": 6,
+   "tokens": 72625,
+   "cost": 0.00305375,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "domain",
+   "inputs": {
+    "domain": "another-demo-inbox.com"
+   },
+   "ok": true,
+   "seconds": 13.4,
+   "turns": 7,
+   "tokens": 73077,
+   "cost": 0.0030552200000000004,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "domain",
+   "inputs": {
+    "domain": "my-demo-inbox.net"
+   },
+   "ok": true,
+   "seconds": 11.2,
+   "turns": 7,
+   "tokens": 71373,
+   "cost": 0.00297953,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "domain",
+   "inputs": {
+    "domain": "my-demo-inbox.net"
+   },
+   "ok": true,
+   "seconds": 12.8,
+   "turns": 8,
+   "tokens": 84666,
+   "cost": 0.0031538,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "domain",
+   "inputs": {
+    "domain": "zero-demo-inbox.org"
+   },
+   "ok": true,
+   "seconds": 12.2,
+   "turns": 8,
+   "tokens": 82372,
+   "cost": 0.00311732,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "domain",
+   "inputs": {
+    "domain": "zero-demo-inbox.org"
+   },
+   "ok": true,
+   "seconds": 10.4,
+   "turns": 5,
+   "tokens": 60229,
+   "cost": 0.00268105,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.6.0"
+   },
+   "ok": true,
+   "seconds": 10.1,
+   "turns": 6,
+   "tokens": 43411,
+   "cost": 0.00242341,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.6.0"
+   },
+   "ok": true,
+   "seconds": 7.3,
+   "turns": 6,
+   "tokens": 41422,
+   "cost": 0.0018154500000000001,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.5.4"
+   },
+   "ok": true,
+   "seconds": 8.8,
+   "turns": 6,
+   "tokens": 42146,
+   "cost": 0.0021126200000000004,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "fd-release",
+   "inputs": {
+    "version": "10.5.4"
+   },
+   "ok": true,
+   "seconds": 8.1,
+   "turns": 4,
+   "tokens": 40940,
+   "cost": 0.0017581099999999998,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "fd-release",
+   "inputs": {
+    "version": "11.0.0"
+   },
+   "ok": true,
+   "seconds": 9.8,
+   "turns": 9,
+   "tokens": 54520,
+   "cost": 0.00255965,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "fd-release",
+   "inputs": {
+    "version": "11.0.0"
+   },
+   "ok": true,
+   "seconds": 9.4,
+   "turns": 6,
+   "tokens": 43122,
+   "cost": 0.00223859,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.17.0"
+   },
+   "ok": true,
+   "seconds": 6.3,
+   "turns": 4,
+   "tokens": 27288,
+   "cost": 0.0012646200000000002,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.17.0"
+   },
+   "ok": true,
+   "seconds": 8.2,
+   "turns": 6,
+   "tokens": 47301,
+   "cost": 0.00167895,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.16.1"
+   },
+   "ok": true,
+   "seconds": 7.3,
+   "turns": 5,
+   "tokens": 37084,
+   "cost": 0.00157091,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "globals-release",
+   "inputs": {
+    "version": "17.16.1"
+   },
+   "ok": true,
+   "seconds": 8.5,
+   "turns": 6,
+   "tokens": 47184,
+   "cost": 0.0017429600000000002,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "globals-release",
+   "inputs": {
+    "version": "18.0.0"
+   },
+   "ok": true,
+   "seconds": 8.1,
+   "turns": 6,
+   "tokens": 46907,
+   "cost": 0.0017238,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "globals-release",
+   "inputs": {
+    "version": "18.0.0"
+   },
+   "ok": true,
+   "seconds": 7.2,
+   "turns": 5,
+   "tokens": 39436,
+   "cost": 0.0015700900000000001,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "umbrlela",
+    "right": "umbrella"
+   },
+   "ok": true,
+   "seconds": 15.5,
+   "turns": 7,
+   "tokens": 70362,
+   "cost": 0.00240338,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "umbrlela",
+    "right": "umbrella"
+   },
+   "ok": true,
+   "seconds": 13.7,
+   "turns": 6,
+   "tokens": 61128,
+   "cost": 0.0023517700000000004,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "balcnoy",
+    "right": "balcony"
+   },
+   "ok": true,
+   "seconds": 15.3,
+   "turns": 5,
+   "tokens": 56794,
+   "cost": 0.004014800000000001,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "balcnoy",
+    "right": "balcony"
+   },
+   "ok": true,
+   "seconds": 12.4,
+   "turns": 6,
+   "tokens": 60800,
+   "cost": 0.00220874,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "teapto",
+    "right": "teapot"
+   },
+   "ok": true,
+   "seconds": 13.5,
+   "turns": 5,
+   "tokens": 48073,
+   "cost": 0.0020830500000000004,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "misspelling",
+   "inputs": {
+    "wrong": "teapto",
+    "right": "teapot"
+   },
+   "ok": true,
+   "seconds": 11.1,
+   "turns": 5,
+   "tokens": 47754,
+   "cost": 0.00188445,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.8.0",
+    "date": "2027-02-20",
+    "note": "Fix the order of hooks with the same id."
+   },
+   "ok": true,
+   "seconds": 7.2,
+   "turns": 5,
+   "tokens": 39278,
+   "cost": 0.0017178800000000002,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.8.0",
+    "date": "2027-02-20",
+    "note": "Fix the order of hooks with the same id."
+   },
+   "ok": true,
+   "seconds": 8.5,
+   "turns": 7,
+   "tokens": 50308,
+   "cost": 0.00199548,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.7.2",
+    "date": "2027-03-01",
+    "note": "Fix a typo in the help text."
+   },
+   "ok": true,
+   "seconds": 7.3,
+   "turns": 5,
+   "tokens": 39299,
+   "cost": 0.0017315800000000001,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "4.7.2",
+    "date": "2027-03-01",
+    "note": "Fix a typo in the help text."
+   },
+   "ok": true,
+   "seconds": 9.0,
+   "turns": 5,
+   "tokens": 40483,
+   "cost": 0.0017947700000000002,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "5.0.0",
+    "date": "2027-09-09",
+    "note": "Fix colors on terminals with a light background."
+   },
+   "ok": true,
+   "seconds": 7.6,
+   "turns": 5,
+   "tokens": 40455,
+   "cost": 0.00191339,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "pre-commit-release",
+   "inputs": {
+    "version": "5.0.0",
+    "date": "2027-09-09",
+    "note": "Fix colors on terminals with a light background."
+   },
+   "ok": true,
+   "seconds": 10.1,
+   "turns": 6,
+   "tokens": 52209,
+   "cost": 0.0022217599999999997,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.3.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 13.8,
+   "turns": 8,
+   "tokens": 58428,
+   "cost": 0.00326341,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.3.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 10.6,
+   "turns": 8,
+   "tokens": 55390,
+   "cost": 0.00263386,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.2.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 11.0,
+   "turns": 6,
+   "tokens": 66919,
+   "cost": 0.00269542,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "rich-release",
+   "inputs": {
+    "version": "15.2.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 11.3,
+   "turns": 8,
+   "tokens": 56321,
+   "cost": 0.00275941,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "rich-release",
+   "inputs": {
+    "version": "16.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 13.8,
+   "turns": 8,
+   "tokens": 66555,
+   "cost": 0.0040041700000000005,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "rich-release",
+   "inputs": {
+    "version": "16.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 14.1,
+   "turns": 9,
+   "tokens": 72360,
+   "cost": 0.00349969,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.37.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 10.2,
+   "turns": 6,
+   "tokens": 56641,
+   "cost": 0.0023294900000000005,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.37.0",
+    "date": "2027-02-20"
+   },
+   "ok": true,
+   "seconds": 9.1,
+   "turns": 6,
+   "tokens": 56576,
+   "cost": 0.00226413,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.36.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 9.9,
+   "turns": 6,
+   "tokens": 56720,
+   "cost": 0.00233753,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "typer-release",
+   "inputs": {
+    "version": "0.36.1",
+    "date": "2027-03-01"
+   },
+   "ok": true,
+   "seconds": 9.6,
+   "turns": 6,
+   "tokens": 57958,
+   "cost": 0.0024564599999999997,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "typer-release",
+   "inputs": {
+    "version": "1.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 9.3,
+   "turns": 6,
+   "tokens": 56304,
+   "cost": 0.00229677,
+   "called": false
+  },
+  {
+   "arm": "plain",
+   "job": "typer-release",
+   "inputs": {
+    "version": "1.0.0",
+    "date": "2027-09-09"
+   },
+   "ok": true,
+   "seconds": 9.5,
+   "turns": 6,
+   "tokens": 56362,
+   "cost": 0.0022947700000000002,
+   "called": false
+  }
+ ]
+}

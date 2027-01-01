@@ -51,6 +51,8 @@ Most of these are single runs on one computer. Yours will differ.
 | --- | --- | --- |
 | 22 s and $0.011, then 30 orders in 23 s | [a demo web shop](examples.md#once-with-claude-then-a-command) | [watch.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/watch.json) |
 | 23.7 s and $0.0085, 6.8 s and $0.0004, 2.2 s and $0 | [the same request in three ways](jobs.md#in-your-own-words), three runs each | [words.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/words.json) |
+| 18% and 34% fewer tokens | [eight jobs that come back in git projects](jobs.md#jobs-that-come-back-in-a-git-project): with nightskill, against Claude Code alone and with a `CLAUDE.md` | [project-jobs.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/project-jobs.json), [script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/project_jobs.py) |
+| 16% fewer tokens, with a range from 39% less to 17% more | an idea that did not hold and is not in nightskill: the first steps of past sessions, run before each request | [first-steps.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/first-steps.json) |
 | 2,133,242 tokens in ten sessions, then 0 tokens in 8.9 s | [the same job, ten times](examples.md#the-same-job-ten-times) | [ten-sessions.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/ten-sessions.json) |
 | 15 s and $0.009, then 5 s and $0 | [a forecast as a link](share.md) | [share.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/share.json) |
 | 3.5x to 10.8x faster, 42 of 42 answers right | [seven jobs](jobs.md#without-a-lesson-what-your-agent-does-in-its-browser), six runs each | [jobs-measured.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/jobs-measured.json) |
@@ -63,7 +65,7 @@ Most of these are single runs on one computer. Yours will differ.
 
 | Number | What it is | File |
 | --- | --- | --- |
-| 19 s and 342 MB | the [two commands of the quickstart](https://github.com/melih-unsal/nightskill#quickstart-no-api-key-no-account) on GitHub's Ubuntu, from nothing to the first answer of a tool. A bare Ubuntu 24.04 container took 35 s and 477 MB, a bare Python 3.12 container 33 s and 439 MB: there the demo first stops and prints one command that installs what is missing | [the run](https://github.com/melih-unsal/nightskill/actions/runs/52870656096), [workflow](https://github.com/melih-unsal/nightskill/blob/main/.github/workflows/quickstart.yml) |
+| 19 s and 342 MB | the [two commands that start the demo](https://github.com/melih-unsal/nightskill#apps-with-no-api) on GitHub's Ubuntu, from nothing to the first answer of a tool. A bare Ubuntu 24.04 container took 35 s and 477 MB, a bare Python 3.12 container 33 s and 439 MB: there the demo first stops and prints one command that installs what is missing | [the run](https://github.com/melih-unsal/nightskill/actions/runs/52870656096), [workflow](https://github.com/melih-unsal/nightskill/blob/main/.github/workflows/quickstart.yml) |
 | 40 receipts in 12 s, 29 deals in 73 s, 28 deals in 2 minutes, 36 payments in 109 s, 27 prices in 110 s | [tables in the desktop app](app.md) | [app.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/app.json) |
 | 19 of 20 pictures, $0.0014 together | [text CAPTCHAs of our own test page](faq.md#does-it-get-past-captchas-and-bot-checks) | [captcha.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/captcha.json) |
 

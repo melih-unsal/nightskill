@@ -102,6 +102,20 @@ claude mcp add nightskill-teach -- nightskill teach --mcp
 - **Codex does not give up on the tests.** It waits 60 seconds for a tool; `save_tool` now answers after 40 at the
   latest, and the new `test_result` brings the rest.
 
+## 0.9.52: a job that comes back in your project becomes one call
+
+`nightskill watch` learned from what an agent did in the browser. Now it also looks at git projects: a release, a version bump, one more example. When Claude Code has done such a job
+and the project had a commit like it before, nightskill writes a script of it in the background, and the next time Claude makes one call. The script first has to make the same commit
+on a copy of the project, and then the right one for other values. [How it works, and what it does not do](../jobs.md#jobs-that-come-back-in-a-git-project).
+
+We tried it on eight jobs in projects it had never seen. Claude Code used 18% fewer tokens with it, and 34% fewer than with the `CLAUDE.md` of its own `/init`. It
+helps only with jobs that come back: in ten public projects, 1% to 28% of the commits were like an earlier one.
+
+- **A wider idea did not work, so it is not in nightskill.** Past sessions in a project often begin with the same steps. We ran those before each request and handed over the result.
+  Over seven old bug fixes, three times each, that saved 16% of the tokens, with a range from 39% less to 17% more. That is [no proof](../numbers.md#once-with-an-agent-then-a-command).
+- **A very long session no longer fills the memory.** One of 858 MB took 7 GB, and now 43 MB.
+- **A project cannot put its own files in the place of nightskill's.** With a `json.py` or an old copy of nightskill in the folder, Python took that one.
+
 ## 0.9.51: learning an app from its name alone
 
 `nightskill learn` was given the names of apps it had never seen and nothing else. Most of what went wrong was not in the tools, but in how they were tested. What was fixed is

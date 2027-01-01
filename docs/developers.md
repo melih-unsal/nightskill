@@ -1,8 +1,8 @@
 ---
 title: For developers
 description: >-
-  Turn any app into tools for your AI agent, with no API and no source code. nightskill explores a web or desktop app through its
-  screen and writes a tested MCP server and Agent Skills for it.
+  Your AI agent works a job out once. After that, it is one call: nightskill makes tested tools, MCP servers and skills of what your
+  agent did, and of apps that have no API.
 hide:
   - navigation
   - toc
@@ -10,11 +10,11 @@ hide:
 
 <div class="ns-hero" markdown>
 
-# Turn any app into tools for your AI agent. No API. No source code.
+# Your AI agent works a job out once. After that, it is one call.
 
-<p class="ns-lead">Point nightskill at a web app or a Linux desktop app. Agents explore it once through its screen and write an <b>MCP server</b> and <b>Agent Skills</b> for it, and every
-tool is <b>tested on the real app</b> before it ships. Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw or any MCP client
-then uses the app with one tool call per task.</p>
+<p class="ns-lead">nightskill watches what Claude Code does. A job that comes back, on a website or in your git project, becomes <b>plain code</b> that is <b>tested</b>
+before it is kept. And an app with no API becomes an <b>MCP server</b> and <b>Agent Skills</b>, learned from its screen, for Claude Code, Codex, Cursor, Gemini CLI,
+Copilot CLI, OpenClaw or any MCP client.</p>
 
 [Get started :material-rocket-launch:](getting-started.md){ .md-button .md-button--primary }
 [See real runs](examples.md){ .md-button }
@@ -25,7 +25,7 @@ then uses the app with one tool call per task.</p>
 <div class="ns-install" markdown>
 
 ```bash
-uv tool install "nightskill[lite]" && nightskill learn https://your.app --lite --connect claude
+uv tool install "nightskill[lite]" && nightskill watch --connect claude
 ```
 
 </div>
@@ -152,11 +152,11 @@ Every video is a real run, sped up where the agents work.
 
 ## Why
 
-Computer use agents are slow and expensive because they rediscover the same app every time: take a
-screenshot, think, click, take another screenshot, for every step of every task, forever.
+An agent starts from nothing every time. It reads the same files to make the same kind of release, and a computer use agent takes a
+screenshot, thinks, clicks and takes another screenshot, for every step of every task, forever.
 
-nightskill does the discovery **once** and writes the result down as code that is tested
-against the real app. After that your agent does not look at the screen at all. It calls a tool:
+nightskill keeps the first time as code that is tested: on copies of your project, or against the real app. After that your agent does not
+work it out and does not look at the screen. It calls a tool. Here in an app without an API:
 
 ```text
 > Which of our customers are still leads? Mark Barbara Liskov as active.

@@ -1,12 +1,22 @@
 # nightskill
 
-**Turn any app into tools for your AI agent. No API. No source code.**
+**Your AI agent works a job out once. After that, it is one call.**
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/melih-unsal/nightskill/main/docs/videos/learn-then-use.gif" alt="Two real runs, sped up and cut: nightskill learns Sweet Home 3D from its window, then Claude Code furnishes an empty flat with the tools" width="100%">
 </p>
 
-Point nightskill at a web app or a Linux desktop app. Agents explore it through its screen, write an **MCP server** and
+nightskill makes tested tools, MCP servers and skills of what your agent did, and of apps that have no API.
+
+```bash
+uv tool install "nightskill[lite]"
+nightskill watch --connect claude
+```
+
+Then use Claude Code as always. A job that comes back, on a website or in your git project, becomes plain code that is tested before it is kept, and the next
+time Claude makes one call. [How that works](https://nightskill.web.app/docs/jobs/).
+
+For an app with no API, point nightskill at a web app or a Linux desktop app. Agents explore it through its screen, write an **MCP server** and
 **Agent Skills** for it, and test every tool on the real app. The tools work in Claude Code, Codex, Cursor, Gemini CLI, Copilot CLI, OpenClaw and any MCP client.
 Windows and macOS have drivers too, which are experimental.
 
