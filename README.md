@@ -77,16 +77,6 @@ such as GIMP, LibreOffice and HomeBank: `nightskill install homebank --agent cod
 [How jobs are learned](https://nightskill.web.app/docs/jobs/), and a learned app: [server](outputs/admin-panel/mcp_server/server.py),
 [tests](outputs/admin-panel/mcp_server/tests/test_admin_panel_tools.py), [report](outputs/admin-panel/report.md).
 
-## When to use something else
-
-| You want | Better |
-| --- | --- |
-| shorter command output | [RTK](https://github.com/rtk-ai/rtk) |
-| an agent that remembers facts between sessions | a memory tool such as [claude-mem](https://github.com/thedotmack/claude-mem) |
-| tools for an app whose source code you have | [CLI-Anything](https://github.com/HKUDS/CLI-Anything) |
-| live control of an app for a job you do once | computer use, or [agent-desktop](https://github.com/vercel-labs/agent-desktop) |
-
-
 ## Limitations
 
 - **Watching works with Claude Code only.** Learned apps work with any MCP client.
