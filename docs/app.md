@@ -40,20 +40,20 @@ A real run on a demo expense page with made-up receipts. The waiting is cut out,
 
 | Your computer | Download |
 | --- | --- |
-| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.25/nightskill-1.0.25-win-x64.exe) |
-| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.25/nightskill-1.0.25-mac-arm64.dmg) |
-| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.25/nightskill-1.0.25-mac-x64.dmg) |
-| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.25/nightskill-1.0.25-linux-amd64.deb) |
-| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.25/nightskill-1.0.25-linux-x86_64.AppImage) |
+| Windows | [nightskill for Windows](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.26/nightskill-1.0.26-win-x64.exe) |
+| Mac with an Apple chip (M1 or newer) | [nightskill for Apple chips](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.26/nightskill-1.0.26-mac-arm64.dmg) |
+| Mac with an Intel chip | [nightskill for Intel](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.26/nightskill-1.0.26-mac-x64.dmg) |
+| Ubuntu | [nightskill for Ubuntu](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.26/nightskill-1.0.26-linux-amd64.deb) |
+| Another Linux | [nightskill as an AppImage](https://github.com/melih-unsal/nightskill/releases/download/app-v1.0.26/nightskill-1.0.26-linux-x86_64.AppImage) |
 
 It needs Chrome or Edge, which most computers have. This first version is not signed by Microsoft or Apple yet, so the computer asks once if you trust it:
 
 - **Windows:** choose "More info", then "Run anyway".
 - **Mac:** open it once and close the message. Then go to System Settings, Privacy & Security, scroll down and choose "Open Anyway".
 - **Ubuntu:** open the file and choose "Install". If nothing opens, type this in a terminal:
-  `cp ~/Downloads/nightskill-1.0.25-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.25-linux-amd64.deb`
+  `cp ~/Downloads/nightskill-1.0.26-linux-amd64.deb /tmp && sudo apt install /tmp/nightskill-1.0.26-linux-amd64.deb`
 
-[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.25)
+[All files and their checksums](https://github.com/melih-unsal/nightskill/releases/tag/app-v1.0.26)
 
 ## New versions
 
