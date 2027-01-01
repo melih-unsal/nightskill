@@ -607,6 +607,7 @@ class Written(BaseModel):
     description: str = ""
     inputs: list[Input] = []
     computed: list[Computed] = Field([], description="numbers, codes and dates that the script computes from the inputs, in another form than theirs")
+    between: str = Field("", description="what someone has to do in the project before this can be asked again, in a few words: open a new section 'Unreleased'. Empty for most jobs")
     script: str = ""
 
     @field_validator("script")
@@ -668,7 +669,7 @@ def wrong(w: Written, work: Work, ch: Change) -> str:
         ran = _execute(w.script, d, new)
         said = f"The next time it runs on top of this change. Tried there, with {json.dumps(new, ensure_ascii=False)},"
         if ran.returncode:
-            return f"{said} it ended with {ran.returncode}: {_said(ran)}"
+            return "" if w.between.strip() else f"{said} it ended with {ran.returncode}: {_said(ran)}"
         if why := misses(ch, d, old | forms[0], new | forms[1]):
             return f"{said} {why}"
     finally:
@@ -706,7 +707,8 @@ async def learn(work: Work, reader: Any, tell: Callable[[str], None]) -> Project
         why = await asyncio.to_thread(wrong, w, work, ch)
         if not why:
             name = re.sub(r"[^a-z0-9]+", "-", w.name.lower()).strip("-")[:48] or "project-job"
-            return ProjectJob(name, w.description, str(ch.root), {i.name: {"description": i.description, "example": i.value} for i in w.inputs}, w.script,
+            needs = f" It stops when this has not been done before: {w.between.strip().rstrip('.')}." if w.between.strip() else ""
+            return ProjectJob(name, w.description + needs, str(ch.root), {i.name: {"description": i.description, "example": i.value} for i in w.inputs}, w.script,
                               time.strftime("%Y-%m-%d"), ch.tip, sorted(files(ch.root, ch.base, ch.tip)))
         note = (f"\n\nYOUR LAST ANSWER\n{w.model_dump_json()}\n\nWHAT HAPPENED WHEN IT WAS TRIED ON A COPY OF THE PROJECT\n{why}\n\n"
                 "Correct it and give the whole answer again.")
