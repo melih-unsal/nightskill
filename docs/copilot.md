@@ -33,6 +33,8 @@ Claude Code sends everything so far again with each step. So the bill has three 
   would have cost less. With a Claude subscription Claude Code starts with an hour, with an API key with five minutes.
 - **It makes one call of a job that comes back.** A release, one more example, a form on a website: [one command, no model](jobs.md).
 
+![In the background nightskill reads past sessions, the git history and the code. With a request, a finder and two searches by Haiku name the places, and only what both name goes along as code. Afterwards it compares what it named with what was changed](copilot-how.png)
+
 It does not stand between Claude Code and its model, and it does not shorten what commands print. All of it is settings and hooks of Claude Code.
 
 ## It gets better with the project
