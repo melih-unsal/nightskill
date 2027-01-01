@@ -105,7 +105,7 @@ def test_a_session_is_told_what_is_known_of_its_project(home, tmp_path):
     (p / ".git").mkdir(parents=True)
     (p / "src").mkdir()
     C.on()
-    C._save(C.state() | {"projects": {str(p.resolve()): {"told": "Tests: pytest -q"}}, "told": ""})
+    C._save(C.state() | {"projects": {str(p.resolve()): {"told": "Tests: pytest -q"}}})
     said = json.loads(event(home, hook_event_name="SessionStart", source="startup", cwd=str(p / "src")))
     assert said["hookSpecificOutput"] == {"hookEventName": "SessionStart", "additionalContext": "Tests: pytest -q"}
     assert event(home, hook_event_name="SessionStart", source="resume", cwd=str(p)) == ""
@@ -179,10 +179,11 @@ def test_the_hook_of_the_app(home, monkeypatch, capsys):
     assert command == f'"/opt/night skill/engine" copilot-hook {C.state_file()}'
     C.on()
     assert len(C._settings()["hooks"]["SessionStart"]) == 1
+    C._save(C.state() | {"projects": {str(home.resolve()): {"told": "Tests: pytest -q"}}})
     monkeypatch.setattr(sys, "argv", ["engine", "copilot-hook", str(C.state_file())])
     monkeypatch.setattr(sys, "stdin", type("In", (), {"buffer": io.BytesIO(json.dumps({"hook_event_name": "SessionStart", "source": "startup", "cwd": str(home)}).encode())})())
     main()
-    assert "few steps" in capsys.readouterr().out
+    assert "pytest -q" in capsys.readouterr().out
     assert C.off() and C._settings() == {}
 
 
@@ -260,3 +261,41 @@ def test_lines_with_a_key_are_not_given_to_the_model(tmp_path):
     session(tmp_path, "k", [("Bash", {"command": "cat .env"}, "NAME=shop\nAPI_KEY=abc123\nPORT=1", False), ("Bash", {"command": "curl -H 'Authorization: Bearer abcdefgh123' x"}, "ok", False)])
     text = C.digest([C.read(next(tmp_path.glob("*.jsonl")))])
     assert "PORT=1" in text and "abc123" not in text and "abcdefgh123" not in text and "left out" in text
+
+
+def talk(tmp_path: Path, name: str, start: str, pause: int, requests: int = 10) -> Path:
+    """A session with a pause of so many seconds between its requests, written to the cache for an hour."""
+    began, rows, size = C.at(start), [{"type": "user", "cwd": "/p", "timestamp": start, "message": {"role": "user", "content": "Fix it"}}], 20000
+    for n in range(requests):
+        when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(began + n * pause))
+        rows.append({"type": "assistant", "timestamp": when, "message": {"id": f"m{n}", "model": "claude-haiku-5-5", "content": [], "usage": {
+            "input_tokens": 0, "output_tokens": 5, "cache_read_input_tokens": size if n else 0, "cache_creation_input_tokens": 1000 if n else size, "cache_creation": {"ephemeral_1h_input_tokens": 1000 if n else size}}}})
+        size += 1000 if n else 0
+    f = tmp_path / f"{name}.jsonl"
+    f.write_text("\n".join(json.dumps(r) for r in rows))
+    return f
+
+
+def test_the_cache_is_kept_for_as_long_as_it_pays_off(home):
+    C.on()
+    fast = [C.read(talk(home, f"fast{n}", f"2027-01-{n + 1:02}T10:00:00Z", 20)) for n in range(10)]
+    slow = [C.read(talk(home, f"slow{n}", f"2027-01-{n + 1:02}T10:00:00Z", 900)) for n in range(10)]
+    # 20,000 and nine times 1,000 written, and the rest read
+    read = sum(20000 + 1000 * n for n in range(9)) * 0.01
+    assert C.cached(fast[:1], "1h") == pytest.approx((29000 * 0.2 + read) / 1e6) and C.cached(fast[:1], "5m") == pytest.approx((29000 * 0.125 + read) / 1e6)
+    C.set_cache(fast[:9])
+    assert "promptCacheTtl" not in C._settings()
+    C.set_cache(slow)  # an hour is what they have, and it is right
+    assert "promptCacheTtl" not in C._settings()
+    C.set_cache(fast)
+    assert C._settings()["promptCacheTtl"] == "5m" and C.state()["cache_less"] > 0.2
+    C.set_cache(slow)  # the days changed
+    assert C._settings()["promptCacheTtl"] == "1h"
+    C.off()
+    assert C._settings() == {}
+    C.settings_file().write_text('{"promptCacheTtl": "1h"}')
+    C.on()
+    C.set_cache(fast)
+    assert C._settings()["promptCacheTtl"] == "1h"
+    C.off()
+    assert C._settings() == {"promptCacheTtl": "1h"}

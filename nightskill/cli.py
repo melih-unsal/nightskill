@@ -2695,6 +2695,8 @@ def _copilot_status(got: dict[str, Any]) -> None:
         say(f"Not sent so far: {got['not_sent']:,} tokens, at least ${got['usd_not_sent']:.4f} at API prices. Learning cost ${got['learning_usd']:.4f}")
     elif got["waiting"]:
         say(f"Learning. Tools are put away after {got['waiting']} more sessions")
+    if c := got.get("cache"):
+        say(f"The cache is kept for {'5 minutes' if c['holds'] == '5m' else 'an hour'}, which fits your pauses: the input of {c['sessions']} past sessions is {c['less']:.0%} cheaper that way")
     for p in got["projects"]:
         say(f"\n{p['name']}  {len(p['notes'])} notes from {p['sessions']} sessions")
         for note in p["notes"]:

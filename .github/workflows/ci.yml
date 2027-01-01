@@ -156,6 +156,7 @@ jobs:
           "$BIN/nightskill" copilot on
           command=$("$BIN/python" -c "import json, os; print(json.load(open(os.environ['CLAUDE_CONFIG_DIR'] + '/settings.json'))['hooks']['SessionStart'][0]['hooks'][0]['command'])")
           echo "$command"
-          echo '{"hook_event_name": "SessionStart", "source": "startup", "cwd": "."}' | bash -c "$command" | grep "few steps"
+          "$BIN/python" -c "import json, os; from nightskill import copilot as C, copilot_hook as H; C._save(C.state() | {'projects': {H.root_of(os.getcwd()): {'told': 'Tests: pytest -q'}}})"
+          "$BIN/python" -c "import json, os; print(json.dumps({'hook_event_name': 'SessionStart', 'source': 'startup', 'cwd': os.getcwd()}))" | bash -c "$command" | grep "pytest -q"
           "$BIN/nightskill" copilot off
           "$BIN/python" -c "import json, os; assert json.load(open(os.environ['CLAUDE_CONFIG_DIR'] + '/settings.json')) == {}"

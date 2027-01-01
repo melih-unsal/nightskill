@@ -78,7 +78,7 @@ export class Problem extends Error {
 /** What the copilot of Claude Code saved (nightskill/copilot.py). */
 export interface Saved {
   on: boolean; there: boolean; before: number | null; after: number | null; away: { tools: string[]; skills: string[] }; waiting: number;
-  not_sent: number; usd_not_sent: number; tokens: number; usd: number; learning_usd: number;
+  not_sent: number; usd_not_sent: number; tokens: number; usd: number; learning_usd: number; cache?: { holds: '5m' | '1h'; less: number; sessions: number } | null;
   projects: { path: string; name: string; notes: string[]; sessions: number }[];
   sessions: { id: string; at: number; project: string; asked: string; requests: number; tokens: number; not_sent: number; usd: number }[];
 }
