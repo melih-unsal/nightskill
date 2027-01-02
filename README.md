@@ -65,21 +65,22 @@ It is only settings and hooks, and your sessions stay on your computer. [What wo
 | 17 new features, Python | 25 of 51 | **26 of 51** | **36% less** |
 | 14 bug fixes, TypeScript and JavaScript | 24 of 42 | **28 of 42** | **31% less** |
 | 8 bug fixes, Python, with Opus 5.6 | 6 of 8 | 6 of 8 | **40% less** |
+| 12 features, tests and questions, with Opus 5.6 | 11 of 12 | 11 of 12 | **28% less** |
 
-Real commits from 25 open source projects, each done three times on both sides by Claude Sonnet 5.6, once by Opus. Hidden tests decide what is solved.
-What Haiku costs is included, and the rules were written down first.
-On an API key, where Claude Code already uses the cheaper cache, it is 11% to 24% less. [Every job, every run, and how to repeat it](https://nightskill.web.app/docs/copilot/#what-came-out)
+Real work from open source projects, three times on both sides with Claude Sonnet 5.6, once with Opus.
+The cost of Haiku is included, and the rules were written first.
+On an API key, with its cheaper cache, 1% to 24% less. [Every job, every run, and how to repeat it](https://nightskill.web.app/docs/copilot/#what-came-out)
 
 ## Apps with no API
 
-nightskill explores an app through its screen and writes the tools for it. Try it on a demo, with no API key and no account:
+nightskill explores an app through its screen and writes the tools for it. Try it on a demo, without a key or an account:
 
 ```bash
 uv tool install "nightskill[demo]"
 nightskill demo
 ```
 
-This starts Acme CRM, an admin panel with no API, and gives its tools to Claude Code. In a second terminal:
+This starts Acme CRM, an admin panel, and gives its tools to Claude Code. In a second terminal:
 
 ```bash
 nightskill run admin_panel_filter_customers_by_status status=Lead
