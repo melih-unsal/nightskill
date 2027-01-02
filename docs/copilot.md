@@ -237,4 +237,8 @@ The sixth is a small check with a larger model. Everything is as in the fourth, 
 
 It was a success, 7 and 7 of 8 solved and 25% less, and it showed that with Opus the saving is the cheaper cache and nothing else.
 
+Two changes for Opus were then tried on the same eight bugs, once each. With the places that Haiku finds as a list, and no code, a fix cost 13% less than with Opus alone at the same cache price, and 6 of 8 were solved. Without Haiku, and only with the place that nightskill finds itself, it cost 12% less and 7 of 8 were solved. So the second one is what we check.
+
+The seventh measurement is that check, on bugs that were not used to choose it: the other bug of each of the eight projects, once on each side, Opus alone and with nightskill without the search by Haiku. Everything else is as in the sixth. It is a success when at least as many are solved as by Claude Code alone, and the cost is lower both as billed and at the same cache price, each with a 95 percent range that does not reach zero. If it is, Haiku no longer goes ahead of Opus. Its rules were written down before its first run.
+
 All are reported, however they come out.
