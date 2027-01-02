@@ -43,7 +43,7 @@ class Engine:
             said = f"{exc.args[0]!r} is missing" if isinstance(exc, KeyError) and exc.args else str(exc) or type(exc).__name__
             self.send({"id": ident, "ok": False, "error": said[:1000], "problem": getattr(exc, "problem", "") or runs.kind_of(exc), "expected": isinstance(exc, EXPECTED)})
 
-    # The copilot of Claude Code, Codex, Gemini CLI and Cursor (nightskill/copilot.py)
+    # The copilot of Claude Code, Codex, Gemini CLI, Cursor and OpenClaw (nightskill/copilot.py)
 
     async def do_copilot(self, q: dict[str, Any]) -> dict[str, Any]:
         """What it saved. With `what`: on, off, or forget with a project and a note."""

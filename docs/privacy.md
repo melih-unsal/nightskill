@@ -37,10 +37,10 @@ assistant such as Claude or Cursor teaches a flow, it sees the pages it works on
 When you choose a table and the app cannot tell which column belongs to a field, it asks that provider, if you saved a key. It sends the name of the flow, the names
 of the open fields and of the columns that are left, and what kind of value they hold, such as "date". No row of the table is sent. Without a key nothing is asked.
 
-When you turn on the [copilot](copilot.md), nightskill reads the sessions that Claude Code, Codex and Gemini CLI keep on your computer. To write its notes on a project, it
+When you turn on the [copilot](copilot.md), nightskill reads the sessions that Claude Code, Codex, Gemini CLI and OpenClaw keep on your computer. To write its notes on a project, it
 gives the steps of those sessions to the model of your key, or, without one, to the small model of Claude Code, Codex or Gemini CLI through your own login. Lines that look like they hold a password or a
 key are left out. It is off until you turn it on.
-While it is on and you work with a larger model, the small one of the same agent looks into a request first: Haiku, GPT-6 Luna or Gemini Flash-Lite. It gets your request and
+While it is on and you work with a larger model, the small one of the same agent looks into a request first: Haiku, GPT-6 Luna or Gemini Flash-Lite, and in OpenClaw the utility model that you set there. It gets your request and
 reads files of the project, through your own login, as the agent does itself. In Cursor no small model is asked. `nightskill copilot no-ahead` turns that off.
 To find the place for a request, it also reads the code and the git history of the project, and remembers what you asked there before. That memory is a file on your computer
 and is not sent anywhere. `nightskill copilot check` reads your sessions on your computer too, and says "hi" to Haiku twice to see how much is sent with a step.
@@ -118,9 +118,10 @@ alana ait olduğunu anlayamazsa ve kayıtlı bir anahtarın varsa o sağlayıcı
 ("tarih" gibi) gönderir. Tablonun hiçbir satırı gönderilmez. Bir akış cevabı sayfada bulamazsa ve kayıtlı bir anahtarın varsa akışın ne yaptığını, o çalıştırmada yazdıklarını
 ve o sayfanın yazısını aynı sağlayıcıya sorabilir. Bunu yalnızca söyleyerek yaptırdığın akışlarda kendisi yapar, diğerlerinde düğmeye basman gerekir. Anahtar yoksa hiçbir şey sorulmaz.
 
-**Claude Code için [copilot](copilot.md)'u açarsan:** nightskill, Claude Code'un bilgisayarında tuttuğu oturumları okur. Proje notlarını yazmak için bu oturumların
-adımlarını anahtarının modeline, anahtar yoksa kendi Claude Code girişinle Claude'a verir. Şifre ya da anahtar içerir gibi görünen satırlar dışarıda bırakılır. Sen açmadan çalışmaz.
-Açıkken Sonnet, Opus ya da Fable ile çalışıyorsan isteğine önce Haiku bakar. İsteğini alır ve projenin dosyalarını okur; bunu Claude Code gibi kendi girişinle yapar.
+**[Copilot](copilot.md)'u açarsan:** nightskill; Claude Code, Codex, Gemini CLI ve OpenClaw'un bilgisayarında tuttuğu oturumları okur. Proje notlarını yazmak için bu oturumların
+adımlarını anahtarının modeline, anahtar yoksa kendi girişinle Claude Code, Codex ya da Gemini CLI'ın küçük modeline verir. Şifre ya da anahtar içerir gibi görünen satırlar dışarıda bırakılır. Sen açmadan çalışmaz.
+Açıkken daha büyük bir modelle çalışıyorsan isteğine önce aynı ajanın küçük modeli bakar: Haiku, GPT-6 Luna ya da Gemini Flash-Lite, OpenClaw'da ise orada ayarladığın utility model.
+İsteğini alır ve projenin dosyalarını okur; bunu ajanın kendisi gibi senin girişinle yapar. Cursor'da küçük bir modele sorulmaz.
 `nightskill copilot no-ahead` bunu kapatır.
 İstediğin işin yerini bulmak için projenin kodunu ve git geçmişini de okur ve orada daha önce ne istediğini hatırlar. Bu hafıza bilgisayarında bir dosyadır, hiçbir yere
 gönderilmez. `nightskill copilot check` de oturumlarını bilgisayarında okur; her adımda ne kadar gönderildiğini görmek için Haiku'ya iki kez "hi" der.

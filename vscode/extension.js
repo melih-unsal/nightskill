@@ -20,7 +20,7 @@ function run(...args) {
 
 // What the status bar says, from the answer of `nightskill copilot status --json`.
 function words(s) {
-  if (!s) return ['$(rocket) nightskill', 'Lowers the tokens of Claude Code, Codex, Gemini CLI and Cursor. Click to start.']
+  if (!s) return ['$(rocket) nightskill', 'Lowers the tokens of Claude Code, Codex, Gemini CLI, Cursor and OpenClaw. Click to start.']
   if (!s.on) return ['$(rocket) nightskill off', 'The copilot is off. Click to turn it on.']
   if (s.not_sent) return [`$(rocket) ${short(s.not_sent)} tokens not sent`, `nightskill: ${short(s.after)} tokens go with every step of Claude Code, ${short(s.before)} before.`]
   return [s.waiting ? '$(rocket) nightskill learns' : '$(rocket) nightskill', s.waiting ? `Tools that you never use are put away after ${s.waiting} more sessions of Claude Code.` : 'Work as always.']

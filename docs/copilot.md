@@ -1,10 +1,10 @@
 ---
-description: nightskill works beside Claude Code, Codex, Gemini CLI and Cursor, learns from your sessions and makes the next ones cheaper. What it changes, what it counts, and how it was measured.
+description: nightskill works beside Claude Code, Codex, Gemini CLI, Cursor and OpenClaw, learns from your sessions and makes the next ones cheaper. What it changes, what it counts, and how it was measured.
 ---
 
 # A copilot for your coding agent
 
-For Claude Code, Codex, Gemini CLI and Cursor.
+For Claude Code, Codex, Gemini CLI, Cursor and OpenClaw.
 
 See your own number first. This reads the sessions on your computer and changes nothing:
 
@@ -19,7 +19,7 @@ uv tool install nightskill
 nightskill copilot on
 ```
 
-Then work as always. nightskill finds the agents on this computer, reads the sessions that they keep there, and makes the next ones cheaper. This page tells it for Claude Code, where everything was measured. [What is different with the others](#with-codex-gemini-cli-and-cursor) is below.
+Then work as always. nightskill finds the agents on this computer, reads the sessions that they keep there, and makes the next ones cheaper. This page tells it for Claude Code, where everything was measured. [What is different with the others](#with-codex-gemini-cli-cursor-and-openclaw) is below.
 
 ## What it does
 
@@ -39,25 +39,27 @@ Claude Code sends everything so far again with each step. So the bill has three 
 
 It does not stand between Claude Code and its model, and it does not shorten what commands print. All of it is settings and hooks of Claude Code.
 
-## With Codex, Gemini CLI and Cursor
+## With Codex, Gemini CLI, Cursor and OpenClaw
 
 `nightskill copilot on` also connects the other agents that it finds. They share one memory, so what one agent found out about a project helps the next one.
 
-| | Claude Code | Codex | Gemini CLI | Cursor |
-| --- | --- | --- | --- | --- |
-| Is told the notes of the project when a session begins | yes | yes | yes | yes |
-| Gets the place in the code with a request, found without a model | yes | yes | yes | yes, in its terminal (`cursor-agent`) |
-| A small model searches twice before a larger one begins | Haiku | GPT-6 Luna | Gemini Flash-Lite | no |
-| nightskill learns from its sessions, and shows their tokens and cost | yes | yes | yes | no, its sessions do not hold the steps |
-| Unused tools are put away, the cache time fits your pauses | yes | no | no | no |
-| Jobs that come back become one call | yes | no | no | no |
+| | Claude Code | Codex | Gemini CLI | OpenClaw | Cursor |
+| --- | --- | --- | --- | --- | --- |
+| Is told the notes of the project when a session begins | yes | yes | yes | yes | yes |
+| Gets the place in the code with a request, found without a model | yes | yes | yes | yes | yes, in its terminal (`cursor-agent`) |
+| A small model searches twice before a larger one begins | Haiku | GPT-6 Luna | Gemini Flash-Lite | its utility model | no |
+| nightskill learns from its sessions, and shows their tokens and cost | yes | yes | yes | yes | no, its sessions do not hold the steps |
+| Unused tools are put away, the cache time fits your pauses | yes | no | no | no | no |
+| Jobs that come back become one call | yes | no | no | no | no |
 
 - **Codex** asks you once whether a new hook may run. Open `codex`, type `/hooks` and trust nightskill. Until then Codex skips it, and `nightskill copilot` says "not heard from yet".
 - **Gemini CLI** is for paid plans and API keys since June 2026.
+- **OpenClaw** gets a small plugin in `~/.openclaw/extensions/nightskill-copilot`, and a Gateway that is running takes it up without a restart. The two searches run inside OpenClaw with the
+  utility model that you set there, or with the small one of Anthropic, OpenAI or Google. They can read files and nothing else, and are not kept in your list of sessions.
 - **Cursor** loads the hook from `~/.cursor/hooks.json`. What it does with a request was tried in its terminal program, not in its editor.
-- `nightskill copilot off` takes the hook out of `~/.codex/hooks.json`, `~/.gemini/settings.json` and `~/.cursor/hooks.json` again, and nothing else.
+- `nightskill copilot off` takes the hook out of `~/.codex/hooks.json`, `~/.gemini/settings.json` and `~/.cursor/hooks.json` again, and the plugin out of OpenClaw, and nothing else.
 
-Each was tried with the real program (Codex 0.180, Gemini CLI 0.74, Cursor 2026.12.29), against a stand-in for the model on the same computer: the notes and the code do arrive in the request that the model gets. How much they save there is not measured yet. The numbers on this page are from Claude Code.
+Each was tried with the real program (Codex 0.180, Gemini CLI 0.74, Cursor 2026.12.29, OpenClaw 2026.12.27), against a stand-in for the model on the same computer: the notes and the code do arrive in the request that the model gets. How much they save there is not measured yet. The numbers on this page are from Claude Code.
 
 ## It gets better with the project
 

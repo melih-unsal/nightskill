@@ -34,7 +34,7 @@ from nightskill.errors import Problem, api_unreachable, explain, http_problem, m
 from nightskill.sessions import with_session
 
 # Never print local variables in tracebacks: they can hold API keys.
-app = typer.Typer(help="nightskill: a copilot for Claude Code, Codex, Gemini CLI and Cursor that learns from your sessions. It also makes tools of jobs that come back and of apps with no API.", no_args_is_help=True,
+app = typer.Typer(help="nightskill: a copilot for Claude Code, Codex, Gemini CLI, Cursor and OpenClaw that learns from your sessions. It also makes tools of jobs that come back and of apps with no API.", no_args_is_help=True,
                   add_completion=False, pretty_exceptions_show_locals=False)
 memory_app = typer.Typer(help="Inspect and maintain the hierarchical memory.", no_args_is_help=True)
 app.add_typer(memory_app, name="memory")
@@ -111,7 +111,7 @@ def _print_version(value: bool) -> None:
 @app.callback()
 def _main(show_version: bool = typer.Option(False, "--version", "-V", is_eager=True, callback=_print_version,
                                             help="Print the version and exit.")) -> None:
-    """nightskill: a copilot for Claude Code, Codex, Gemini CLI and Cursor that learns from your sessions. It also makes tools of jobs that come back and of apps with no API."""
+    """nightskill: a copilot for Claude Code, Codex, Gemini CLI, Cursor and OpenClaw that learns from your sessions. It also makes tools of jobs that come back and of apps with no API."""
     from nightskill.generation.install import update_learned_apps
 
     try:
@@ -2623,7 +2623,7 @@ def copilot_cmd(
     note: str = typer.Option("", "--note", help="forget: the note that is wrong, as it is shown"),
     budget: float = typer.Option(0.25, "--budget", "-b", help="now: the most to spend on the model, in US dollars"),
 ) -> None:
-    """A copilot for Claude Code, Codex, Gemini CLI and Cursor: it learns from your sessions and makes the next ones cheaper.
+    """A copilot for Claude Code, Codex, Gemini CLI, Cursor and OpenClaw: it learns from your sessions and makes the next ones cheaper.
 
     nightskill copilot on
 
@@ -2631,7 +2631,7 @@ def copilot_cmd(
     used, tells each new session what earlier ones found out about the project, finds the place in the code before a larger model
     begins, and makes one call of a job that comes back. A tool that was put away comes back by itself when you ask for something that needs it. Everything stays on this computer.
 
-    Codex and Gemini CLI get the notes and the place in the code too, and Cursor as well in its terminal. What one of them found out helps the others."""
+    Codex, Gemini CLI and OpenClaw get the notes and the place in the code too, and Cursor as well in its terminal. What one of them found out helps the others."""
     from nightskill import copilot as C
 
     _quiet_logs()
@@ -2714,7 +2714,7 @@ def _copilot_check(json_: bool) -> None:
         console.print(x, highlight=False, markup=False, soft_wrap=True)
 
     if not sessions:
-        return say("There are no sessions of Claude Code, Codex or Gemini CLI on this computer from the last 30 days.")
+        return say("There are no sessions of Claude Code, Codex, Gemini CLI or OpenClaw on this computer from the last 30 days.")
     say(f"Your last 30 days: {got['sessions']} sessions, {got['requests']:,} steps, {got['tokens'] / 1e6:,.1f}M tokens, ${got['usd']:,.2f} at API prices\n")
     say("What of it need not have been:")
     if got["tool_tokens"]:
