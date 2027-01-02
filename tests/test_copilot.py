@@ -370,7 +370,9 @@ def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_
     ask = "The voucher should not lower `discount_rate` below zero"
     assert asks(state, project, ask).startswith("Found in this project") and not (tmp_path / "asked.json").exists()
     assert asks(state, project, ask) == ""  # once for a place in a session
-    settings.write_text('{"model": "opus"}')
+    settings.write_text('{"model": "opus"}')  # it is cheaper without
+    assert asks(state, project, ask, "s1b").startswith("Found in this project") and not (tmp_path / "asked.json").exists()
+    settings.write_text('{"model": "sonnet"}')
     said = asks(state, project, ask, "s2")
     args, text = json.loads((tmp_path / "asked.json").read_text())
     assert said.startswith("Places in the code") and "def discount_rate" in said and text.startswith("Go ahead.\n\n" + ask)
@@ -390,6 +392,13 @@ def test_the_hook_sends_the_small_model_ahead_of_a_larger_one_only(project, tmp_
     past = tmp_path / "past.jsonl"
     past.write_text('{"message": {"model":"claude-haiku-5-5"}}\n')  # what answers in this session says more than the settings
     assert asks(state, project, ask, "s3", transcript_path=str(past)).startswith("Found in this project")
+    settings.write_text("{}")  # the default of the plan: the session before says which model that is
+    (tmp_path / "before").mkdir()
+    (tmp_path / "before/a.jsonl").write_text('{"message": {"model":"claude-opus-5-6"}}\n')
+    first = {"transcript_path": str(tmp_path / "before/b.jsonl")}
+    assert asks(state, project, ask, "s3b", **first).startswith("Found in this project")
+    (tmp_path / "before/a.jsonl").write_text('{"message": {"model":"claude-sonnet-5-6"}}\n')
+    assert asks(state, project, ask, "s3c", **first).startswith("Less certain")
     claude.write_text("#!/bin/sh\nexit 1\n")
     assert asks(state, project, ask, "s4").startswith("Found in this project")
     assert asks(state, project, "/compact the voucher discount rate price", "s5") == ""
