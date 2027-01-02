@@ -43,15 +43,15 @@ An agent sends everything so far again with each step. nightskill makes that les
 
 | | |
 | --- | --- |
-| **Puts away what you never use** | The descriptions of tools go with every step, also of those that your sessions never used. These are no longer sent. A tool comes back by itself when you ask for something that needs it |
-| **Finds the place in the code first** | nightskill compares your request with the whole project and with earlier changes, without a model. The small model of your agent then searches twice, each on its own. Your model begins with the code that both named, and decides itself what to change |
+| **Puts away what you never use** | The descriptions of tools go with every step. Those that your sessions never used are no longer sent, and come back by themselves when you need them |
+| **Finds the place in the code first** | nightskill compares your request with the whole project and with earlier changes, without a model. Except for Opus, the small model of your agent then searches twice. Your model begins with the code that both named, and decides itself what to change |
 | **Remembers your project** | How the tests run here, what you had to correct. Each note is proven by your sessions, and one click removes it. It also learns which words went with which place in the code, so it finds the place better the more you work |
 | **Picks the cheaper cache** | How long Claude should keep what was sent, from how long your own pauses are |
 | **Makes one call of a job that comes back** | A release, one more example, a form on a website: [a script that runs without a model](https://nightskill.web.app/docs/jobs/), tried on a copy of your project first. On 48 jobs Claude Code used 18% fewer tokens with it |
 
 <details><summary>How it works, as a picture</summary><br><img src="docs/copilot-how.png" alt="In the background nightskill reads past sessions, the git history and the code. With a request, a finder and two searches by Haiku name the places. Afterwards it compares what it named with what was changed" width="100%"></details>
 
-Nothing stands between your agent and its model. It is settings and hooks, and your sessions stay on your computer. [What works with which agent](https://nightskill.web.app/docs/copilot/#with-codex-gemini-cli-cursor-and-openclaw).
+It is only settings and hooks, and your sessions stay on your computer. [What works with which agent](https://nightskill.web.app/docs/copilot/#with-codex-gemini-cli-cursor-and-openclaw).
 
 ## Measured
 
@@ -64,9 +64,10 @@ Nothing stands between your agent and its model. It is settings and hooks, and y
 | 16 bug fixes, Python | 38 of 48 | **39 of 48** | **41% less** |
 | 17 new features, Python | 25 of 51 | **26 of 51** | **36% less** |
 | 14 bug fixes, TypeScript and JavaScript | 24 of 42 | **28 of 42** | **31% less** |
+| 8 bug fixes, Python, with Opus 5.6 | 6 of 8 | 6 of 8 | **40% less** |
 
-Real commits from 25 open source projects, each job done three times on both sides by Claude Sonnet 5.6: 282 runs. Tests that Claude never saw decide what is solved.
-What Haiku costs is included, and the rules were written down before the first run.
+Real commits from 25 open source projects, each done three times on both sides by Claude Sonnet 5.6, once by Opus. Hidden tests decide what is solved.
+What Haiku costs is included, and the rules were written down first.
 On an API key, where Claude Code already uses the cheaper cache, it is 11% to 24% less. [Every job, every run, and how to repeat it](https://nightskill.web.app/docs/copilot/#what-came-out)
 
 ## Apps with no API

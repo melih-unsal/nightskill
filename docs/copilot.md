@@ -27,7 +27,7 @@ Claude Code sends everything so far again with each step. So the bill has three 
 
 - **It puts away what you never use.** Claude Code sends the descriptions of its tools with every step, also of those that you never used. After ten sessions nightskill takes the unused ones out of the request, and shortens skills that you never used to their name. It tries it first and keeps it only when less is sent. When you ask for something that needs such a tool, it is back before Claude reads your request, and stays.
 - **It tells Claude what earlier sessions found out.** How the tests of this project run here, what does not work on this computer, where things are. A small model writes these notes from your sessions. A command gets in only when it ran without an error in a session, anything else only when two sessions show it.
-- **It finds the place in the code first.** Claude Code spends its first steps on searching. nightskill compares the words of your request with every function and class of the project, without a model, and names the most likely places. It also has a memory: the commits of the project and what was asked in earlier sessions. When an earlier change speaks of the same things as your request, the functions that it touched move up. With Sonnet, Opus or Fable, Haiku then reads on from there, twice at the same time and without knowing of each other. Your larger model begins with the code of the places that both named, and gets only the names of those that one of them named. What should change is its own decision: Haiku only says where to look. Haiku can only read and search, and you wait some seconds longer before the first answer. Switch it off with `nightskill copilot no-ahead`.
+- **It finds the place in the code first.** Claude Code spends its first steps on searching. nightskill compares the words of your request with every function and class of the project, without a model, and names the most likely places. It also has a memory: the commits of the project and what was asked in earlier sessions. When an earlier change speaks of the same things as your request, the functions that it touched move up. With Sonnet or Fable, Haiku then reads on from there, twice at the same time and without knowing of each other. Your larger model begins with the code of the places that both named, and gets only the names of those that one of them named. What should change is its own decision: Haiku only says where to look. Haiku can only read and search, and you wait some seconds longer before the first answer. Switch it off with `nightskill copilot no-ahead`. Opus begins with the place that nightskill found: it was cheaper [without Haiku](#with-opus).
 - **It looks whether it was right.** After each session nightskill compares the files that it named with those that were changed. In a project where fewer than half were right it sends no code any more, until it is right again.
 - **It remembers what you had to correct.** When you have to say "no, every change needs a line in the changelog", that becomes a note of the project, and the next session does it right the first time.
 - **It keeps the cache for as long as you need it.** What was sent before is cheap as long as it is in the cache of Claude. Keeping it for an hour costs more to write than keeping
@@ -47,7 +47,7 @@ It does not stand between Claude Code and its model, and it does not shorten wha
 | --- | --- | --- | --- | --- | --- |
 | Is told the notes of the project when a session begins | yes | yes | yes | yes | yes |
 | Gets the place in the code with a request, found without a model | yes | yes | yes | yes | yes, in its terminal (`cursor-agent`) |
-| A small model searches twice before a larger one begins | Haiku | GPT-6 Luna | Gemini Flash-Lite | its utility model | no |
+| A small model searches twice before a larger one begins | Haiku, not with Opus | GPT-6 Luna | Gemini Flash-Lite | its utility model | no |
 | nightskill learns from its sessions, and shows their tokens and cost | yes | yes | yes | yes | no, its sessions do not hold the steps |
 | Unused tools are put away, the cache time fits your pauses | yes | no | no | no | no |
 | Jobs that come back become one call | yes | no | no | no | no |
@@ -87,6 +87,7 @@ Each idea was tried on past fixes whose places are known, and had to hold on pro
 | Showing Haiku the earlier changes that are most like the request | 1 point more, range from 1 less to 3 more | no |
 | Each project tunes the finder on its own past | 62% instead of 65% | no |
 | Stopping Claude when it does the same again | in 169 sessions with 1,340 calls Sonnet never made the same call twice, so there is nothing to stop | no |
+| Haiku ahead of Opus | a fix was 12% cheaper without, at the same cache price, 8 bugs | no, only ahead of the others |
 | The same general advice with every request, "try the cases beside it as well" | Sonnet wrote much more, and most of the saving was gone | no |
 
 
@@ -165,24 +166,34 @@ Each of the 31 was cheaper as billed, and 28 of them also at the same cache pric
 
 Three jobs were solved only with nightskill, in two of three runs each: a feature in black, and fixes in hono and cheerio. One was solved only without it, in one run of three: a feature in uvicorn. Seven of the features and four of the fixes were solved by neither side. A feature can be built in more than one way, and the hidden test accepts only what its project chose.
 
-### With a larger model
+### With Opus
 
-A small check with Claude Opus 5.6: eight of the bugs in Python, one of each project, once on each side.
+Eight bug fixes in Python, one of each of the eight projects, once on each side with Claude Opus 5.6:
 
 | | Claude Code alone | with nightskill | change | 95 percent range |
 | --- | --- | --- | --- | --- |
-| Solved | 7 of 8 | 7 of 8 | the same | |
-| Cost of a fix, as billed | $0.447 | $0.335 | **25% less** | 16% to 35% less |
-| Cost at the same cache price | $0.337 | $0.335 | 1% less | 13% less to 11% more |
-| Tokens of Opus | 228,000 | 190,000 | 17% fewer | |
-| Tokens, those of Haiku included | 228,000 | 282,000 | 24% more | 4% to 44% more |
-| Steps | 7.5 | 8.6 | 15% more | 9% fewer to 40% more |
+| Solved | 6 of 8 | 6 of 8 | the same | |
+| Cost of a fix, as billed | $0.467 | $0.280 | **40% less** | 31% to 48% less |
+| Cost at the same cache price | $0.341 | $0.280 | 18% less | 6% to 28% less |
+| Tokens | 249,000 | 172,000 | 31% fewer | 9% to 53% fewer |
+| Steps | 7.8 | 7.4 | 5% fewer | 30% fewer to 26% more |
 
-Each of the eight was cheaper as billed, and by its rules the check is a success. But with Opus all of the saving is the cheaper cache. So it is there with a subscription, and with an API key there was none. Opus alone already looks at many places in one step, which leaves less for a search before it to save. These are 16 runs, so the ranges are wide.
+Each of the eight was cheaper as billed, and six of them also at the same cache price. These are 16 runs, so the ranges are wide.
+
+With Opus nightskill works without the search by Haiku, and names the place in the code by itself. We found that on the other eight bugs of these projects, once each:
+
+| On the other eight bugs | Solved | Cost of a fix, as billed | At the same cache price |
+| --- | --- | --- | --- |
+| Opus alone | 7 of 8 | $0.447 | $0.337 |
+| with Haiku ahead, as with Sonnet | 7 of 8 | $0.335, 25% less | $0.335, 1% less |
+| with the places of Haiku as a list, without code | 6 of 8 | $0.292, 35% less | $0.292, 13% less |
+| **without Haiku** | **7 of 8** | **$0.296, 34% less** | **$0.296, 12% less** |
+
+Opus alone already looks at many places in one step, which leaves little for a search before it to save. Since this was chosen by these eight, the table above it, on bugs that had no part in the choice, is the one that counts.
 
 ### The measurements before
 
-The bug fixes in Python are the fourth measurement, the new features and TypeScript are the fifth, and the check with Opus is the sixth. The ones before led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
+The bug fixes in Python are the fourth measurement, the new features and TypeScript are the fifth, and those with Opus are the sixth and the seventh. The ones before led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
 
 | | Tasks | Solved, alone and with nightskill | Cost as billed | At the same cache price |
 | --- | --- | --- | --- | --- |
@@ -191,7 +202,8 @@ The bug fixes in Python are the fourth measurement, the new features and TypeScr
 | **Fourth, Sonnet** | **16, three times each** | **38 and 39 of 48** | **41% less (37% to 46%)** | **24% less** |
 | **Fifth, Sonnet, new features** | **17, three times each** | **25 and 26 of 51** | **36% less (32% to 40%)** | **17% less** |
 | **Fifth, Sonnet, TypeScript and JavaScript** | **14, three times each** | **24 and 28 of 42** | **31% less (27% to 36%)** | **11% less** |
-| Sixth, Opus | 8, once each | 7 and 7 of 8 | 25% less (16% to 35%) | 1% less |
+| Sixth, Opus, with Haiku ahead | 8, once each | 7 and 7 of 8 | 25% less (16% to 35%) | 1% less |
+| **Seventh, Opus, without Haiku** | **8 others, once each** | **6 and 6 of 8** | **40% less (31% to 48%)** | **18% less** |
 
 The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, had only two of the parts on: unused tools put away, and the cache time. Typical means the geometric mean over the tasks:
 
@@ -202,7 +214,7 @@ The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, 
 | with nightskill, two parts | 18 of 34 | 24% less | 10% to 35% less |
 
 RTK was not run with Sonnet, so it cannot be put beside the tables above.
-Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) (the fourth), [copilot-features.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-features.json) and [copilot-typescript.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-typescript.json) (the fifth), [copilot-opus.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-opus.json) (the sixth), [copilot-third.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-third.json), [copilot-second.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-second.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
+Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) (the fourth), [copilot-features.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-features.json) and [copilot-typescript.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-typescript.json) (the fifth), [copilot-opus.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-opus.json) (the sixth), [copilot-opus-check.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-opus-check.json) (the seventh), [copilot-third.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-third.json), [copilot-second.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-second.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
 [the script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot.py) does it again.
 
 ## Does it work? How it is measured
@@ -240,5 +252,7 @@ It was a success, 7 and 7 of 8 solved and 25% less, and it showed that with Opus
 Two changes for Opus were then tried on the same eight bugs, once each. With the places that Haiku finds as a list, and no code, a fix cost 13% less than with Opus alone at the same cache price, and 6 of 8 were solved. Without Haiku, and only with the place that nightskill finds itself, it cost 12% less and 7 of 8 were solved. So the second one is what we check.
 
 The seventh measurement is that check, on bugs that were not used to choose it: the other bug of each of the eight projects, once on each side, Opus alone and with nightskill without the search by Haiku. Everything else is as in the sixth. It is a success when at least as many are solved as by Claude Code alone, and the cost is lower both as billed and at the same cache price, each with a 95 percent range that does not reach zero. If it is, Haiku no longer goes ahead of Opus. Its rules were written down before its first run.
+
+It was a success: 6 and 6 of 8 solved, 40% less as billed and 18% less at the same cache price. So since 0.11.3 Haiku does not go ahead of Opus.
 
 All are reported, however they come out.

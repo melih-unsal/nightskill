@@ -20,6 +20,7 @@ nightskill copilot on
 - **Off means off** for all of them.
 - **No terminal needed** (0.11.1). The [extension for VS Code](https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot) installs nightskill with one click, if it is not there yet.
 - **Measured on more kinds of work** (0.11.2). [47 real jobs, 282 runs](../copilot.md#what-came-out): each one cost less. Bug fixes in Python 41%, new features 36%, fixes in TypeScript and JavaScript 31%.
+- **Made for Opus too** (0.11.3). With Opus nightskill names the place by itself, without a search by Haiku. On eight bugs that were not used to find this out [a fix cost 40% less](../copilot.md#with-opus).
 
 Codex asks once whether the new hook may run: type `/hooks` there and trust nightskill. Cursor gets the notes and the place, in its terminal program, but keeps no steps to learn from.
 [What works with which agent](../copilot.md#with-codex-gemini-cli-cursor-and-openclaw).

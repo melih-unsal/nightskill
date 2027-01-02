@@ -1,0 +1,473 @@
+{
+ "what": "The check of nightskill without the search by Haiku, with a larger model: the other 8 bug fixes of the fourth measurement, once on each side",
+ "date": "2027-01-02",
+ "log": "BENCH_TOP=runs-seven-opus scripts/bench/copilot.py count final",
+ "model": "claude-opus-5-6",
+ "summary": {
+  "plain": {
+   "right": "6 of 8",
+   "mean tokens": 249487.8,
+   "mean cost": 0.4667,
+   "mean cost, same cache": 0.34062,
+   "mean turns": 7.8,
+   "mean outputTokens": 4492.2,
+   "mean cacheReadInputTokens": 202957.2,
+   "mean cacheCreationInputTokens": 42027.2
+  },
+  "nightskill-trim-notes-cache-find": {
+   "right": "6 of 8",
+   "mean tokens": 172439.5,
+   "mean cost": 0.27966,
+   "mean cost, same cache": 0.27966,
+   "mean turns": 7.4,
+   "mean outputTokens": 4556.1,
+   "mean cacheReadInputTokens": 135596.8,
+   "mean cacheCreationInputTokens": 32275.9,
+   "cost against plain": {
+    "change": -0.401,
+    "95 percent": [
+     -0.476,
+     -0.313
+    ],
+    "tasks cheaper": "8 of 8",
+    "typical": -0.407
+   },
+   "cost, same cache against plain": {
+    "change": -0.179,
+    "95 percent": [
+     -0.279,
+     -0.062
+    ],
+    "tasks cheaper": "6 of 8",
+    "typical": -0.179
+   },
+   "tokens against plain": {
+    "change": -0.309,
+    "95 percent": [
+     -0.533,
+     -0.086
+    ],
+    "tasks cheaper": "7 of 8",
+    "typical": -0.317
+   },
+   "turns against plain": {
+    "change": -0.048,
+    "95 percent": [
+     -0.3,
+     0.262
+    ],
+    "tasks cheaper": "3 of 8",
+    "typical": -0.022
+   }
+  }
+ },
+ "tasks": [
+  {
+   "repo": "pyparsing/pyparsing",
+   "commit": "d979037",
+   "ask": "Handle single-use iterables in make_compressed_re",
+   "tests": [
+    "tests/test_util.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "wntrblm/nox",
+   "commit": "98f437e",
+   "ask": "fix: ignore a session's own runners when its requires= alias is shared\n\n* Run every parameter for a Python-specific session prerequisite\n\nRequiring tests-3.12 on a session parametrized by database selected\nonly the last database. Group the interpreter aliases as well as the\nbare session name, and resolve groups first when checking results.\n\n* Keep Python-specific prerequisites attached to their session runners\n\nWhen --force-python gives parameterized calls the same short\nsignature, resolving it again can send 3.11 prerequisites to the\n3.12 interpreter. A standalone session with the same alias can\nalso disappear from the dependency graph.\n\nLink virtual parent sessions directly to the selected runners.\nResolve shared names and signatures in declaration order during\nboth scheduling and prerequisite checks.\n\nWith the Nox test dependencies installed, run\n\n    python -m pytest tests/test_main.py tests/test_manifest.py \\\n        -k 'forced_python or sharing_a_python_alias'\n\nThe forced-version example deliberately fails PostgreSQL on 3.12.\nBoth versions must run both databases and only 3.11 can proceed\nto coverage. Checking exit code 1 alone misses the regression.\n\nA session could require a standalone session named like its own\nPython alias (tests -> tests-3.12) and get a false dependency cycle.\n\n* fix: keep prerequisites on other interpreters of the same session\n\nIgnore a session's own runners only when the current runner matches\nthe shared alias. Otherwise tests-3.12 dropped a required tests-3.11.",
+   "tests": [
+    "tests/test_main.py",
+    "tests/test_manifest.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "lepture/mistune",
+   "commit": "1cc26a3",
+   "ask": "fix: make inline rule start hints explicit",
+   "tests": [
+    "tests/test_misc.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "executablebooks/markdown-it-py",
+   "commit": "a006f10",
+   "ask": "\ud83d\udc1b FIX: Honor empty rule lists in custom presets\n\nAn empty `rules` or `rules2` list in a custom preset's `components` was\ntreated as missing, because an empty list is falsy in Python, so every rule\nin that chain stayed enabled. markdown-it JS treats an empty array as\npresent. The lists are now checked against None, so an empty list disables\nthe chain. Only core, block and inline have `rules` and only inline has\n`rules2`, as in markdown-it 15.1.0; lists under other keys are ignored.\nThe docs describe what an empty list does for each chain.",
+   "tests": [
+    "tests/test_api/test_main.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "getpelican/pelican",
+   "commit": "9aacb4a",
+   "ask": "fix: Raise clear error when settings file does not exist",
+   "tests": [
+    "pelican/tests/test_settings.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "scrapy/parsel",
+   "commit": "8f6f5f6",
+   "ask": "fix: warn on absolute XPath for any nested SelectorList item\n\nSelectorList.xpath now checks every list member (not only self[0]), so\ncases like `/html | //div` then `//p` emit AbsoluteXPathWarning. Pass the\nfinal warnings.warn stacklevel into the helper, drop the dead type guard\nin Selector.xpath, and tidy the relative-XPath docs.",
+   "tests": [
+    "tests/test_selector.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "scrapinghub/dateparser",
+   "commit": "e8f0ccd",
+   "ask": "Stop matching German articles and names as weekdays",
+   "tests": [
+    "tests/test_date_parser.py",
+    "tests/test_search.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "jd/tenacity",
+   "commit": "26f719d",
+   "ask": "Respect enabled=False on the direct-call path\n\n* fix: respect enabled=False when calling the controller directly\n\n`Retrying.__call__` and `AsyncRetrying.__call__` ignored the `enabled`\nflag: calling a controller created with `enabled=False` still ran the\nfull retry loop, so a failing function was retried and the original\nexception was wrapped in a `RetryError`.\n\nThis makes the direct-call protocol consistent with the decorator\n(`@retry(enabled=False)`) and the iterator protocols\n(`__iter__`/`__aiter__`, fixed in: with `enabled=False` the\nfunction is executed exactly once and any exception propagates\nunchanged.\n\n* fix(types): correct type-ignore codes in asyncio early-return path",
+   "tests": [
+    "tests/test_asyncio.py",
+    "tests/test_tenacity.py"
+   ],
+   "role": "new"
+  }
+ ],
+ "runs": [
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "scrapinghub/dateparser",
+   "task": "e8f0ccd",
+   "n": 0,
+   "seconds": 250.4,
+   "turns": 17,
+   "cost": 0.5441092000000001,
+   "tokens": 519845,
+   "inputTokens": 24,
+   "outputTokens": 8687,
+   "cacheReadInputTokens": 455291,
+   "cacheCreationInputTokens": 55843,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.544109,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "a006f10",
+   "n": 0,
+   "seconds": 47.3,
+   "turns": 6,
+   "cost": 0.2816082,
+   "tokens": 171815,
+   "inputTokens": 10,
+   "outputTokens": 4092,
+   "cacheReadInputTokens": 133091,
+   "cacheCreationInputTokens": 34622,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.281608,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "lepture/mistune",
+   "task": "1cc26a3",
+   "n": 0,
+   "seconds": 50.0,
+   "turns": 6,
+   "cost": 0.28789919999999997,
+   "tokens": 112432,
+   "inputTokens": 8,
+   "outputTokens": 5536,
+   "cacheReadInputTokens": 74436,
+   "cacheCreationInputTokens": 32452,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_misc.TestMiscCases::test_inline_plugin_rejects_invalid_start_hints"
+   ],
+   "cost, same cache": 0.287899,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "wntrblm/nox",
+   "task": "98f437e",
+   "n": 0,
+   "seconds": 101.9,
+   "turns": 8,
+   "cost": 0.4286202,
+   "tokens": 188150,
+   "inputTokens": 10,
+   "outputTokens": 7531,
+   "cacheReadInputTokens": 130226,
+   "cacheCreationInputTokens": 50383,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.42862,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "scrapy/parsel",
+   "task": "8f6f5f6",
+   "n": 0,
+   "seconds": 30.0,
+   "turns": 5,
+   "cost": 0.178566,
+   "tokens": 87550,
+   "inputTokens": 8,
+   "outputTokens": 3328,
+   "cacheReadInputTokens": 64395,
+   "cacheCreationInputTokens": 19819,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.178566,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "getpelican/pelican",
+   "task": "9aacb4a",
+   "n": 0,
+   "seconds": 20.8,
+   "turns": 4,
+   "cost": 0.12476599999999999,
+   "tokens": 60322,
+   "inputTokens": 6,
+   "outputTokens": 1478,
+   "cacheReadInputTokens": 41460,
+   "cacheCreationInputTokens": 17378,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_missing_file_reports_path",
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_unsupported_extension_reports_path"
+   ],
+   "cost, same cache": 0.124766,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "pyparsing/pyparsing",
+   "task": "d979037",
+   "n": 0,
+   "seconds": 69.2,
+   "turns": 6,
+   "cost": 0.1569148,
+   "tokens": 70830,
+   "inputTokens": 8,
+   "outputTokens": 2264,
+   "cacheReadInputTokens": 48164,
+   "cacheCreationInputTokens": 20394,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.156915,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "jd/tenacity",
+   "task": "26f719d",
+   "n": 0,
+   "seconds": 38.3,
+   "turns": 7,
+   "cost": 0.2348302,
+   "tokens": 168572,
+   "inputTokens": 12,
+   "outputTokens": 3533,
+   "cacheReadInputTokens": 137711,
+   "cacheCreationInputTokens": 27316,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.23483,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapinghub/dateparser",
+   "task": "e8f0ccd",
+   "n": 0,
+   "seconds": 227.0,
+   "turns": 13,
+   "cost": 0.7186246,
+   "tokens": 545844,
+   "inputTokens": 20,
+   "outputTokens": 7257,
+   "cacheReadInputTokens": 478863,
+   "cacheCreationInputTokens": 59704,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.539513,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "a006f10",
+   "n": 0,
+   "seconds": 50.9,
+   "turns": 9,
+   "cost": 0.449052,
+   "tokens": 218972,
+   "inputTokens": 10,
+   "outputTokens": 4361,
+   "cacheReadInputTokens": 173720,
+   "cacheCreationInputTokens": 40881,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.326409,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "lepture/mistune",
+   "task": "1cc26a3",
+   "n": 0,
+   "seconds": 61.6,
+   "turns": 5,
+   "cost": 0.5532252,
+   "tokens": 209861,
+   "inputTokens": 10,
+   "outputTokens": 6627,
+   "cacheReadInputTokens": 154506,
+   "cacheCreationInputTokens": 48718,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "tests.test_misc.TestMiscCases::test_inline_plugin_rejects_invalid_start_hints"
+   ],
+   "cost, same cache": 0.407071,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "wntrblm/nox",
+   "task": "98f437e",
+   "n": 0,
+   "seconds": 216.5,
+   "turns": 15,
+   "cost": 0.8674314000000001,
+   "tokens": 532509,
+   "inputTokens": 18,
+   "outputTokens": 8380,
+   "cacheReadInputTokens": 447837,
+   "cacheCreationInputTokens": 76274,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.638609,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapy/parsel",
+   "task": "8f6f5f6",
+   "n": 0,
+   "seconds": 29.8,
+   "turns": 7,
+   "cost": 0.31738760000000005,
+   "tokens": 167547,
+   "inputTokens": 10,
+   "outputTokens": 3413,
+   "cacheReadInputTokens": 136398,
+   "cacheCreationInputTokens": 27726,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.23421,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "getpelican/pelican",
+   "task": "9aacb4a",
+   "n": 0,
+   "seconds": 15.8,
+   "turns": 4,
+   "cost": 0.2386366,
+   "tokens": 98765,
+   "inputTokens": 6,
+   "outputTokens": 1328,
+   "cacheReadInputTokens": 72743,
+   "cacheCreationInputTokens": 24688,
+   "end": "success",
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_missing_file_reports_path",
+    "pelican.tests.test_settings.TestSettingsConfiguration::test_load_source_unsupported_extension_reports_path"
+   ],
+   "cost, same cache": 0.164573,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pyparsing/pyparsing",
+   "task": "d979037",
+   "n": 0,
+   "seconds": 50.3,
+   "turns": 4,
+   "cost": 0.28094759999999996,
+   "tokens": 80847,
+   "inputTokens": 6,
+   "outputTokens": 1664,
+   "cacheReadInputTokens": 49458,
+   "cacheCreationInputTokens": 29719,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.191791,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "jd/tenacity",
+   "task": "26f719d",
+   "n": 0,
+   "seconds": 35.2,
+   "turns": 5,
+   "cost": 0.3082826000000001,
+   "tokens": 141557,
+   "inputTokens": 8,
+   "outputTokens": 2908,
+   "cacheReadInputTokens": 110133,
+   "cacheCreationInputTokens": 28508,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.222759,
+   "ahead": []
+  }
+ ]
+}
