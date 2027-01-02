@@ -117,6 +117,23 @@ When the small model looks into a request first, that is a call of your own agen
 
 ## What came out
 
+![The average cost of a job, alone and with nightskill. 16 bug fixes in Python: 0.223 and 0.131 dollars, 41% less. 17 new features in Python: 0.336 and 0.217 dollars, 36% less. 14 bug fixes in TypeScript and JavaScript: 0.212 and 0.146 dollars, 31% less](copilot-work.png)
+
+47 real jobs in 25 projects, each done three times alone and three times with nightskill by Claude Sonnet 5.6, 282 runs. Each of the 47 was cheaper, and 93 of 141 runs were solved with nightskill, 87 of 141 without.
+
+| | Solved, alone and with nightskill | Cost as billed | At the same cache price | Tokens |
+| --- | --- | --- | --- | --- |
+| [16 bug fixes, Python](#bug-fixes-in-python) | 38 and 39 of 48 | **41% less** (37% to 46%) | 24% less (18% to 29%) | 18% fewer (9% to 25%) |
+| [17 new features, Python](#new-features-and-typescript) | 25 and 26 of 51 | **36% less** (32% to 40%) | 17% less (12% to 23%) | 14% fewer (23% fewer to 1% more) |
+| [14 bug fixes, TypeScript and JavaScript](#new-features-and-typescript) | 24 and 28 of 42 | **31% less** (27% to 36%) | 11% less (5% to 17%) | 2% more (4% fewer to 8% more) |
+
+In brackets is the 95 percent range. What Haiku costs when it goes first is included everywhere.
+
+- **With a Claude subscription** Claude Code keeps the cache for an hour, and the column "as billed" is yours. A subscription is not billed by tokens, so read it as how much less of your usage a session is worth.
+- **With an API key** the cache is at five minutes already, and the column "at the same cache price" is yours.
+
+### Bug fixes in Python
+
 ![What a bug fix costs, 16 bugs, three times on each side: Claude Code alone 0.223 dollars with 38 of 48 solved, with nightskill 0.131 dollars with 39 of 48 solved, 41% less](copilot-cost.png)
 
 16 real bug fixes in eight projects that nightskill had never seen, with Claude Sonnet 5.6, each three times alone and three times with nightskill:
@@ -133,16 +150,32 @@ When the small model looks into a request first, that is a call of your own agen
 
 Each of the 16 was cheaper, also at the same cache price, and none was solved less often. Three were never solved by either side. By the rules below this is a success.
 
-- **With a Claude subscription** Claude Code keeps the cache for an hour, and the row "as billed" is yours. A subscription is not billed by tokens, so read it as how much less of your usage a session is worth.
-- **With an API key** the cache is at five minutes already, and the row "at the same cache price" is yours.
+### New features and TypeScript
 
-It is the fourth measurement. The ones before it led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
+| | Claude Code alone | with nightskill |
+| --- | --- | --- |
+| A new feature: cost | $0.336 | $0.217 |
+| A new feature: tokens | 525,000 | 455,000 |
+| A new feature: steps | 10.3 | 9.3 |
+| A fix in TypeScript or JavaScript: cost | $0.212 | $0.146 |
+| A fix in TypeScript or JavaScript: tokens | 269,000 | 275,000 |
+| A fix in TypeScript or JavaScript: steps | 7.4 | 6.8 |
+
+Each of the 31 was cheaper as billed, and 28 of them also at the same cache price. By the rules below both parts are a success. In TypeScript the tokens did not get fewer: what is saved there is the price of a token, since more of them come from a cheaper cache and fewer are written.
+
+Three jobs were solved only with nightskill, in two of three runs each: a feature in black, and fixes in hono and cheerio. One was solved only without it, in one run of three: a feature in uvicorn. Seven of the features and four of the fixes were solved by neither side. A feature can be built in more than one way, and the hidden test accepts only what its project chose.
+
+### The measurements before
+
+The bug fixes in Python are the fourth measurement, the other two parts are the fifth. The ones before led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
 
 | | Tasks | Solved, alone and with nightskill | Cost as billed | At the same cache price |
 | --- | --- | --- | --- | --- |
 | Second, Sonnet | 18, once each | 12 and 10 of 18 | 42% less (33% to 49%) | 25% less |
 | Third, Sonnet, ended early | 15, once each | 9 and 10 of 15 | 14% less (2% to 24%) | 12% more |
 | **Fourth, Sonnet** | **16, three times each** | **38 and 39 of 48** | **41% less (37% to 46%)** | **24% less** |
+| **Fifth, Sonnet, new features** | **17, three times each** | **25 and 26 of 51** | **36% less (32% to 40%)** | **17% less** |
+| **Fifth, Sonnet, TypeScript and JavaScript** | **14, three times each** | **24 and 28 of 42** | **31% less (27% to 36%)** | **11% less** |
 
 The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, had only two of the parts on: unused tools put away, and the cache time. Typical means the geometric mean over the tasks:
 
@@ -153,7 +186,7 @@ The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, 
 | with nightskill, two parts | 18 of 34 | 24% less | 10% to 35% less |
 
 RTK was not run with Sonnet, so it cannot be put beside the tables above.
-Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) (the fourth), [copilot-third.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-third.json), [copilot-second.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-second.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
+Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) (the fourth), [copilot-features.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-features.json) and [copilot-typescript.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-typescript.json) (the fifth), [copilot-third.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-third.json), [copilot-second.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-second.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
 [the script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot.py) does it again.
 
 ## Does it work? How it is measured
@@ -181,5 +214,7 @@ The fourth measurement is for the version after that. Its rules are those of the
 It was a success: 39 of 48 were solved with nightskill and 38 of 48 without, and a fix cost 41% less, with a range from 37% to 46%.
 
 The fifth measurement asks whether this holds for other work than bug fixes in Python, with the same version of nightskill. Its rules were written down before its first run. It has two parts that are counted apart. New features: one commit that adds something, in each of 17 projects of the third and fourth measurement. None of these commits was looked at before, and where a hidden test uses a name that nobody could guess, the request says the name on both sides. TypeScript and JavaScript: 14 bug fixes in seven projects that were in none of the others, with three older fixes of each as the past sessions. Sonnet does each task three times on each side. What counts as a success is the same as in the fourth.
+
+Both parts were a success: 26 and 25 of 51 solved and 36% less for new features, 28 and 24 of 42 solved and 31% less for TypeScript and JavaScript.
 
 All are reported, however they come out.
