@@ -249,6 +249,7 @@ def rank(asked, known, past=()):
 
 
 PLACES, SHOWN, CHARS = 5, 3, 7000  # places that are named, of which the code is shown, and its length at most
+SURE = 0.8  # the best place in another file has fewer points than this part of the first: then the right file is found in 89% of 1108 past changes, and in 70% otherwise (scripts/bench/copilot_sure.py)
 
 
 def hint(asked, root, folder, code=True, seconds=3.0, home=""):
@@ -260,6 +261,8 @@ def hint(asked, root, folder, code=True, seconds=3.0, home=""):
     found = rank(asked, {k: v for k, v in known.items() if not TEST.search(k)}, earlier(root, folder, home))
     if not found or len(wanted & set(next(u[3] for u in known[found[0][1]][2] if u[1] == found[0][3]))) < 2:
         return ""
+    second = next((x[0] for x in found if x[1] != found[0][1]), 0)
+    sure = second < SURE * found[0][0]
     picked = []  # a method says more than its class, and a place is named once
     for _, path, name, a, b in found:
         if not any(p == path and a <= y and x <= b for p, _, x, y in picked):
@@ -269,12 +272,12 @@ def hint(asked, root, folder, code=True, seconds=3.0, home=""):
     stems = [os.path.splitext(os.path.basename(p))[0].strip("_") for p in dict.fromkeys(p for p, *_ in picked[:2])]
     tests = list(dict.fromkeys(x[1] for x in rank(asked, {k: v for k, v in known.items() if TEST.search(k)})))
     tests = [t for t in tests[:10] if any(s and s in os.path.basename(t) for s in stems)][:1] + tests[:2]
-    out = ["Found in this project by the words of the request, without a model (nightskill). Probably the place, but check it:"]
+    out = ["Found in this project by the words of the request, without a model (nightskill). " + ("Probably the place, but check it:" if sure else "It is not sure, and may well be somewhere else:")]
     out += [f"- {path}:{a}-{b} {name}" for path, name, a, b in picked]
     if tests:
         out.append("Tests near it: " + ", ".join(dict.fromkeys(tests)))
     left = CHARS
-    for path, _, a, b in picked[:SHOWN] if code else []:
+    for path, _, a, b in picked[:SHOWN] if code and sure else []:
         try:
             with open(os.path.join(root, path), encoding="utf-8", errors="replace") as f:
                 lines = f.read().split("\n")[a - 1:b]

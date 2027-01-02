@@ -329,6 +329,10 @@ def test_the_place_of_a_request_is_found_from_its_words(project, tmp_path):
     said = F.hint("The voucher should not lower `discount_rate` below zero", str(project), str(tmp_path / "kept"))
     assert said.split("\n")[1] == "- src/price.py:8-11 Basket.discount_rate" and "tests/test_price.py" in said and "11\t        return self.voucher.rate" in said
     assert F.hint("commit this please", str(project), str(tmp_path / "kept")) == ""
+    (project / "src/cart.py").write_text((project / "src/price.py").read_text())
+    said = F.hint("The voucher should not lower the discount", str(project), str(tmp_path / "kept"))
+    assert "not sure" in said and "src/price.py:8-11" in said and "src/cart.py:8-11" in said and "self.voucher" not in said  # two places fit: no code of either
+    (project / "src/cart.py").unlink()
     (project / "src/price.py").write_text("def rounding():\n    pass\n")  # what changed is read again
     assert [u[0] for u in F.index(str(project), str(tmp_path / "kept"))[0]["src/price.py"][2]] == ["rounding"]
 
