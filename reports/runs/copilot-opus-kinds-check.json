@@ -1,0 +1,345 @@
+{
+ "what": "The check of two changes (notes do not name the command for all tests, code only when sure of the place) on the twelve jobs of the eighth measurement, once each. Only the side with nightskill ran again",
+ "date": "2027-01-02",
+ "log": "BENCH_TOP=runs-nine-opus scripts/bench/copilot.py run nightskill kinds 1",
+ "model": "claude-opus-5-6",
+ "summary": {
+  "right": "11 of 12",
+  "mean cost": 0.25149,
+  "mean cost, same cache": 0.25149,
+  "mean tokens": 131773.33333,
+  "mean turns": 7.5,
+  "mean seconds": 60.66667,
+  "against Claude Code alone": {
+   "cost": {
+    "change": -0.32,
+    "95 percent": [
+     -0.386,
+     -0.241
+    ],
+    "tasks cheaper": "12 of 12"
+   },
+   "cost, same cache": {
+    "change": -0.07,
+    "95 percent": [
+     -0.171,
+     0.045
+    ],
+    "tasks cheaper": "6 of 12"
+   },
+   "tokens": {
+    "change": -0.279,
+    "95 percent": [
+     -0.415,
+     -0.135
+    ],
+    "tasks cheaper": "11 of 12"
+   },
+   "turns": {
+    "change": 0.216,
+    "95 percent": [
+     -0.011,
+     0.483
+    ],
+    "tasks cheaper": "3 of 12"
+   },
+   "seconds": {
+    "change": 0.09,
+    "95 percent": [
+     -0.134,
+     0.565
+    ],
+    "tasks cheaper": "5 of 12"
+   }
+  },
+  "against nightskill before the changes": {
+   "cost": {
+    "change": -0.06,
+    "95 percent": [
+     -0.146,
+     0.047
+    ],
+    "tasks cheaper": "6 of 12"
+   },
+   "cost, same cache": {
+    "change": -0.06,
+    "95 percent": [
+     -0.146,
+     0.047
+    ],
+    "tasks cheaper": "6 of 12"
+   },
+   "tokens": {
+    "change": -0.124,
+    "95 percent": [
+     -0.292,
+     0.018
+    ],
+    "tasks cheaper": "9 of 12"
+   },
+   "turns": {
+    "change": 0.111,
+    "95 percent": [
+     -0.037,
+     0.3
+    ],
+    "tasks cheaper": "2 of 12"
+   },
+   "seconds": {
+    "change": -0.318,
+    "95 percent": [
+     -0.513,
+     -0.005
+    ],
+    "tasks cheaper": "7 of 12"
+   }
+  }
+ },
+ "compared with": "copilot-opus-kinds.json",
+ "runs": [
+  {
+   "arm": "nightskill",
+   "repo": "agronholm/anyio",
+   "task": "2c206e9",
+   "n": 0,
+   "seconds": 55.4,
+   "turns": 4,
+   "cost": 0.2147466,
+   "tokens": 83406,
+   "inputTokens": 6,
+   "outputTokens": 3215,
+   "cacheReadInputTokens": 52188,
+   "cacheCreationInputTokens": 27997,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "tests",
+   "cost, same cache": 0.21475
+  },
+  {
+   "arm": "nightskill",
+   "repo": "psf/black",
+   "task": "bf0bf0a",
+   "n": 0,
+   "seconds": 27.3,
+   "turns": 7,
+   "cost": 0.2339218,
+   "tokens": 86651,
+   "inputTokens": 6,
+   "outputTokens": 2652,
+   "cacheReadInputTokens": 49814,
+   "cacheCreationInputTokens": 34179,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "question",
+   "cost, same cache": 0.23392
+  },
+  {
+   "arm": "nightskill",
+   "repo": "conan-io/conan",
+   "task": "d1e8d5f",
+   "n": 0,
+   "seconds": 34.3,
+   "turns": 9,
+   "cost": 0.21534520000000001,
+   "tokens": 74288,
+   "inputTokens": 6,
+   "outputTokens": 3332,
+   "cacheReadInputTokens": 42931,
+   "cacheCreationInputTokens": 28019,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "question",
+   "cost, same cache": 0.21535
+  },
+  {
+   "arm": "nightskill",
+   "repo": "simonw/datasette",
+   "task": "e4a02a8",
+   "n": 0,
+   "seconds": 46.7,
+   "turns": 13,
+   "cost": 0.4107226,
+   "tokens": 202555,
+   "inputTokens": 10,
+   "outputTokens": 5300,
+   "cacheReadInputTokens": 141988,
+   "cacheCreationInputTokens": 55257,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "question",
+   "cost, same cache": 0.41072
+  },
+  {
+   "arm": "nightskill",
+   "repo": "celery/kombu",
+   "task": "f2f076e",
+   "n": 0,
+   "seconds": 13.5,
+   "turns": 5,
+   "cost": 0.0948836,
+   "tokens": 31290,
+   "inputTokens": 4,
+   "outputTokens": 1540,
+   "cacheReadInputTokens": 17638,
+   "cacheCreationInputTokens": 12108,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "question",
+   "cost, same cache": 0.09488
+  },
+  {
+   "arm": "nightskill",
+   "repo": "wntrblm/nox",
+   "task": "db686a0",
+   "n": 0,
+   "seconds": 80.0,
+   "turns": 6,
+   "cost": 0.20442619999999997,
+   "tokens": 105843,
+   "inputTokens": 10,
+   "outputTokens": 3182,
+   "cacheReadInputTokens": 77606,
+   "cacheCreationInputTokens": 25045,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "feature",
+   "cost, same cache": 0.20443
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pdm-project/pdm",
+   "task": "58dfda4",
+   "n": 0,
+   "seconds": 39.4,
+   "turns": 6,
+   "cost": 0.23681860000000002,
+   "tokens": 106128,
+   "inputTokens": 8,
+   "outputTokens": 2935,
+   "cacheReadInputTokens": 70383,
+   "cacheCreationInputTokens": 32802,
+   "end": "success",
+   "ok": false,
+   "bad": [
+    "tests.cli.test_lock::test_lock_strict_requires_check"
+   ],
+   "first_bad": [
+    "tests.cli.test_lock::test_lock_strict_requires_check"
+   ],
+   "kind": "feature",
+   "cost, same cache": 0.23682
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pypa/pipx",
+   "task": "d41e03a",
+   "n": 0,
+   "seconds": 177.8,
+   "turns": 8,
+   "cost": 0.29411639999999994,
+   "tokens": 165387,
+   "inputTokens": 12,
+   "outputTokens": 5661,
+   "cacheReadInputTokens": 128692,
+   "cacheCreationInputTokens": 31022,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "feature",
+   "cost, same cache": 0.29412
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pyparsing/pyparsing",
+   "task": "3a5ecf7",
+   "n": 0,
+   "seconds": 76.3,
+   "turns": 8,
+   "cost": 0.25753919999999997,
+   "tokens": 128321,
+   "inputTokens": 10,
+   "outputTokens": 4043,
+   "cacheReadInputTokens": 92646,
+   "cacheCreationInputTokens": 31622,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "feature",
+   "cost, same cache": 0.25754
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pytest-dev/pytest",
+   "task": "822eaf0",
+   "n": 0,
+   "seconds": 29.1,
+   "turns": 6,
+   "cost": 0.14840180000000003,
+   "tokens": 80864,
+   "inputTokens": 8,
+   "outputTokens": 2523,
+   "cacheReadInputTokens": 61199,
+   "cacheCreationInputTokens": 17134,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "tests",
+   "cost, same cache": 0.1484
+  },
+  {
+   "arm": "nightskill",
+   "repo": "urllib3/urllib3",
+   "task": "d9f9b0a",
+   "n": 0,
+   "seconds": 43.9,
+   "turns": 6,
+   "cost": 0.211877,
+   "tokens": 117828,
+   "inputTokens": 10,
+   "outputTokens": 4117,
+   "cacheReadInputTokens": 91460,
+   "cacheCreationInputTokens": 22241,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "tests",
+   "cost, same cache": 0.21188
+  },
+  {
+   "arm": "nightskill",
+   "repo": "Kludex/uvicorn",
+   "task": "f1a1bff",
+   "n": 0,
+   "seconds": 104.3,
+   "turns": 12,
+   "cost": 0.49502840000000004,
+   "tokens": 398719,
+   "inputTokens": 18,
+   "outputTokens": 8131,
+   "cacheReadInputTokens": 337607,
+   "cacheCreationInputTokens": 52963,
+   "end": "success",
+   "ok": true,
+   "bad": [],
+   "first_bad": [],
+   "kind": "tests",
+   "cost, same cache": 0.49503
+  }
+ ]
+}

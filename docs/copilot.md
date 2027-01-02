@@ -210,7 +210,17 @@ As billed 11 of the 12 were cheaper, on a subscription that is what counts. At t
 - **Notes that asked for too much.** A note told how all tests of a project are run, and that it takes a minute. So Claude ran them all after a small change, which it did not do alone, and some jobs took twice as long or more. Notes now say how the tests of one file are run.
 - **Code from a place that was only a guess.** For a question in everyday words the places can be wrong. In 1,108 past changes of 62 projects the finder has the right file among its first two in 89% when its first place is clearly ahead, and in 70% otherwise. Now it says so when it is not sure, and sends the names of the places without their code.
 
-Both come with 0.11.4, and the table above is from before them.
+Both are in nightskill since 0.11.4. Then the side with nightskill did the same twelve jobs again, with new notes from the same past sessions:
+
+| | Claude Code alone | 0.11.3 | 0.11.4 |
+| --- | --- | --- | --- |
+| Solved | 11 of 12 | 11 of 12 | 11 of 12 |
+| Cost of a job, as billed | $0.370 | $0.268 | **$0.252**, 32% less than alone |
+| Cost at the same cache price | $0.270 | $0.268 | $0.252 |
+| Tokens | 183,000 | 150,000 | 132,000 |
+| Seconds | 56 | 89 | 61 |
+
+At the same cache price that is 7% less than alone, with a range from 17% less to 5% more. So on an API key we do not say that nightskill saves something on these jobs with Opus. It is also a check on the jobs that showed us the two reasons, and not a new measurement. That is why the README has the 28% from the table before.
 
 The finder itself is not made for bugs only. On the same past changes it has the right file among the first two for 82% of the fixes, 76% of the new features and 83% of all other changes.
 [The script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot_sure.py) needs no model and runs on any folder with git clones.
@@ -291,5 +301,7 @@ It is a success when at least as many of the twelve are solved as by Claude Code
 It was not a success: 28% less as billed, but only 1% less at the same cache price. The first count was 11 and 10 of 12. The tests that Claude had written for uvicorn with nightskill were in a file that needs the package httpx2, and that was missing where they were graded. With the package on both sides they pass with the change and fail without it, so we count 11 and 11. The report has both.
 
 Then the two changes are checked on the same twelve jobs, once each, with new notes from the same past sessions. Only the side with nightskill runs again, and it is compared with the runs of Claude Code alone from the eighth measurement. So it shows whether the two reasons are gone, and it is not a new measurement on other jobs. The changes are released when at least 11 of the 12 are solved, the cost at the same cache price is not higher than before the changes, and the jobs take less time than before. We only say that nightskill saves something here at the same cache price when the 95 percent range does not reach zero. These rules were written down before its first run.
+
+All three held: 11 of 12 solved, $0.252 instead of $0.268 at the same cache price, and 61 seconds instead of 89. The range against Claude Code alone at the same cache price reaches zero.
 
 All are reported, however they come out.
