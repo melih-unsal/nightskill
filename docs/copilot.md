@@ -217,4 +217,6 @@ The fifth measurement asks whether this holds for other work than bug fixes in P
 
 Both parts were a success: 26 and 25 of 51 solved and 36% less for new features, 28 and 24 of 42 solved and 31% less for TypeScript and JavaScript.
 
+The sixth is a small check with a larger model. Everything is as in the fourth, the version of nightskill, the past sessions and the requests, and only the model is another one: Claude Opus 5.6 as Claude Code sets it up. The first bug in the list of each of the eight projects, once on each side, makes 16 runs. It is a success when at least as many are solved as by Claude Code alone and the billed cost is lower with a 95 percent range that does not reach zero. With one run for each side it can say something about the cost, and little about how often a job is solved. Its rules were written down before its first run.
+
 All are reported, however they come out.
