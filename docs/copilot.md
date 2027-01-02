@@ -290,4 +290,6 @@ It is a success when at least as many of the twelve are solved as by Claude Code
 
 It was not a success: 28% less as billed, but only 1% less at the same cache price. The first count was 11 and 10 of 12. The tests that Claude had written for uvicorn with nightskill were in a file that needs the package httpx2, and that was missing where they were graded. With the package on both sides they pass with the change and fail without it, so we count 11 and 11. The report has both.
 
+Then the two changes are checked on the same twelve jobs, once each, with new notes from the same past sessions. Only the side with nightskill runs again, and it is compared with the runs of Claude Code alone from the eighth measurement. So it shows whether the two reasons are gone, and it is not a new measurement on other jobs. The changes are released when at least 11 of the 12 are solved, the cost at the same cache price is not higher than before the changes, and the jobs take less time than before. We only say that nightskill saves something here at the same cache price when the 95 percent range does not reach zero. These rules were written down before its first run.
+
 All are reported, however they come out.
