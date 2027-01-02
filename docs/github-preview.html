@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Source of docs/github-preview.png (1280x640, the social preview of the repository on GitHub). The window and the call are from a real run.
+<!-- Source of docs/github-preview.png (1280x640, the social preview of the repository on GitHub). The numbers are from docs/copilot.md, "What came out".
      Render: open at 1280x640 and take a screenshot with Playwright at deviceScaleFactor 2. -->
 <html>
 <head>
@@ -8,19 +8,20 @@
   @font-face { font-family: Figtree; font-weight: 300 900; src: url(assets/fonts/figtree-latin-wght-normal.woff2) format("woff2"); }
   * { box-sizing: border-box; margin: 0; padding: 0 }
   body { width: 1280px; height: 640px; overflow: hidden; position: relative; background: #2b2796; color: #fff; font-family: Figtree, sans-serif }
-  svg { position: absolute; left: 62px; top: 40px }
-  .name { position: absolute; left: 146px; top: 62px; font-size: 38px; font-weight: 750 }
-  h1 { position: absolute; left: 68px; top: 160px; font-size: 76px; font-weight: 800; line-height: 1.02; letter-spacing: -2.8px }
-  p { position: absolute; left: 72px; top: 428px; width: 500px; font-size: 29px; line-height: 1.35 }
-  .free { top: 538px; font-size: 21px; width: 520px; color: #c9c6f5 }
-  .app { position: absolute; left: 620px; top: 40px; width: 610px; border-radius: 12px; box-shadow: 0 24px 60px #0d0b25aa }
-  .call { position: absolute; left: 592px; top: 404px; width: 600px; background: #15132b; border-radius: 18px; padding: 20px 26px 22px; box-shadow: 0 24px 60px #0d0b25cc;
-          font: 500 20px/1.55 "JetBrains Mono", "DejaVu Sans Mono", monospace }
-  .call small { font: 600 17px Figtree; color: #ff9a66; display: block; margin-bottom: 8px }
-  .call b { color: #fff; font-weight: 700 } .call i { font-style: normal; color: #a9a5dd }
-  .call div { display: flex; gap: 14px; margin-top: 14px }
-  .call span { flex: 1; background: #24214a; border-radius: 11px; padding: 9px 14px; color: #a9a5dd; font: 500 17px Figtree }
-  .call u { display: block; text-decoration: none; color: #ffd36e; font: 750 25px Figtree; margin-top: 2px }
+  svg { position: absolute; left: 62px; top: 46px }
+  .name { position: absolute; left: 146px; top: 68px; font-size: 38px; font-weight: 750 }
+  h1 { position: absolute; left: 68px; top: 168px; font-size: 76px; font-weight: 800; line-height: 1.02; letter-spacing: -2.8px }
+  p { position: absolute; left: 72px; top: 432px; font-size: 29px; line-height: 1.35 }
+  .for { top: 548px; font-size: 20px; color: #c9c6f5 }
+  .card { position: absolute; left: 664px; top: 84px; width: 560px; height: 474px; background: #15132b; border-radius: 24px; padding: 34px 38px; box-shadow: 0 24px 60px #0d0b2599 }
+  .big { white-space: nowrap; font-size: 86px; font-weight: 800; letter-spacing: -4px; line-height: 1; color: #ffd36e }
+  .what { font-size: 25px; font-weight: 600; margin-top: 8px }
+  .row { display: flex; justify-content: space-between; align-items: baseline; font-size: 23px; font-weight: 600; margin-top: 30px }
+  .row b { font-size: 32px; font-weight: 750 }
+  .row i { font-style: normal; font-weight: 500; font-size: 20px; color: #b7b3e6; margin-left: 10px }
+  .bar { height: 40px; border-radius: 0 8px 8px 0; margin-top: 8px; background: #6f6af0 }
+  .with { width: 58.8%; background: #ff7a3d }
+  .foot { font-size: 20px; color: #b7b3e6; margin-top: 30px }
 </style>
 </head>
 <body>
@@ -45,11 +46,15 @@
 </g>
   </svg>
   <div class="name">nightskill</div>
-  <h1>Turn any app<br>into tools for<br>your AI agent</h1>
-  <p>No API. No source code.<br>It learns the app from its screen.</p>
-  <p class="free">For Claude Code, Codex, Cursor and any MCP client</p>
-  <img class="app" src="assets/openrocket.png" alt="">
-  <div class="call"><small>Claude calls a learned tool</small><b>openrocket_set_ignition_delay</b>
-    <div><span>delay 6 s<u>67,446 m</u></span><span>delay 8 s<u>72,394 m</u></span><span>delay 12 s<u>79,505 m</u></span></div></div>
+  <h1>A copilot<br>for your<br>coding agent</h1>
+  <p>It learns from your sessions.<br>The next ones need fewer tokens.</p>
+  <p class="for">For Claude Code, Codex, Gemini CLI, Cursor and OpenClaw</p>
+  <div class="card">
+    <div class="big">41% cheaper</div>
+    <div class="what">to fix real bugs, and as many solved</div>
+    <div class="row"><span>Claude Code <i>solved 38 of 48</i></span><b>$0.223</b></div><div class="bar"></div>
+    <div class="row"><span>with nightskill <i>solved 39 of 48</i></span><b>$0.131</b></div><div class="bar with"></div>
+    <div class="foot">16 bugs, 96 runs, all with Claude Sonnet</div>
+  </div>
 </body>
 </html>
