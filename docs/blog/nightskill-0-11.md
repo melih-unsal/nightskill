@@ -18,6 +18,7 @@ nightskill copilot on
 - **Your sessions in one view.** Tokens and cost of Claude Code, Codex, Gemini CLI and OpenClaw, at API prices: `nightskill copilot open`, or the page in the [desktop app](../app.md).
   `uvx nightskill copilot check` shows it without changing anything.
 - **Off means off** for all of them.
+- **No terminal needed** (0.11.1). The [extension for VS Code](https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot) installs nightskill with one click, if it is not there yet.
 
 Codex asks once whether the new hook may run: type `/hooks` there and trust nightskill. Cursor gets the notes and the place, in its terminal program, but keeps no steps to learn from.
 [What works with which agent](../copilot.md#with-codex-gemini-cli-cursor-and-openclaw).

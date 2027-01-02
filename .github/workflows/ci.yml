@@ -146,6 +146,14 @@ jobs:
           "$BIN/nightskill" --version
           "$BIN/nightskill" --help > /dev/null
 
+      # As on a computer without nightskill and uv: it downloads both, and turns the copilot on and off.
+      - name: Set up in the extension for VS Code
+        shell: bash
+        working-directory: vscode
+        env:
+          NIGHTSKILL_REAL: "1"
+        run: npm test
+
       # As Claude Code runs it: with bash, on Windows too.
       - name: The hook of the copilot
         shell: bash

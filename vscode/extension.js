@@ -4,17 +4,19 @@ const { execFile } = require('child_process')
 const { randomBytes } = require('crypto')
 const { readFileSync } = require('fs')
 const path = require('path')
+const setup = require('./setup')
 
-const INSTALL = 'uv tool install nightskill'
-let bar, panel
+let bar, panel, context, stage // stage: what Set up says on the page while the command is missing or being installed
 
 const short = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : String(n)
 
 function run(...args) {
-  const name = vscode.workspace.getConfiguration('nightskill').get('command') || 'nightskill'
-  return new Promise((done, failed) => execFile(name, ['copilot', ...args], { timeout: 180000, maxBuffer: 64 << 20, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }, (e, out, err) => {
+  const name = vscode.workspace.getConfiguration('nightskill').get('command') || 'nightskill', yours = path.basename(name) !== name
+  const file = yours ? name : setup.find(name, path.dirname(context.globalState.get('command') || ''))
+  if (!file) return Promise.reject(Object.assign(new Error('The nightskill command is not there yet.'), { missing: true }))
+  return new Promise((done, failed) => execFile(file, ['copilot', ...args], { timeout: 180000, maxBuffer: 64 << 20, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }, (e, out, err) => {
     if (!e) return done(out)
-    failed(Object.assign(new Error(e.code === 'ENOENT' ? 'The nightskill command was not found.' : String(err || out || e.message).trim().slice(0, 300)), { missing: e.code === 'ENOENT' }))
+    failed(new Error(e.code === 'ENOENT' ? `There is no ${file}. Look at the setting nightskill.command.` : String(err || out || e.message).trim().slice(0, 300)))
   }))
 }
 
@@ -27,18 +29,31 @@ function words(s) {
 }
 
 async function refresh() {
+  if (stage && stage.setup === 'running') return tell(stage)
   let s = null
-  try { s = JSON.parse(await run('status', '--json')) } catch (e) { if (panel) void problem(e) }
+  try { s = JSON.parse(await run('status', '--json')); stage = null } catch (e) { if (panel || !e.missing) void problem(e) }
   const [text, tip] = words(s)
   bar.text = text; bar.tooltip = tip
-  if (panel && s) void panel.webview.postMessage(s)
-  return s
+  if (s) tell(s)
 }
 
+function tell(s) { if (panel) void panel.webview.postMessage(s) }
+
 async function problem(e) {
-  const pick = await vscode.window.showErrorMessage(`nightskill: ${e.message}`, ...(e.missing ? ['Install', 'Set the path'] : []))
-  if (pick === 'Install') { const t = vscode.window.createTerminal('nightskill'); t.show(); t.sendText(INSTALL, false) } // you press Enter yourself
-  if (pick === 'Set the path') void vscode.commands.executeCommand('workbench.action.openSettings', 'nightskill.command')
+  if (e.missing) { stage = stage || { setup: 'needed' }; open(); return tell(stage) }
+  await vscode.window.showErrorMessage(`nightskill: ${e.message}`)
+}
+
+// Only when you press Set up. The settings of your agents stay as they are until you turn the copilot on.
+async function prepare() {
+  if (stage && stage.setup === 'running') return
+  const say = text => tell(stage = { setup: 'running', text })
+  say('Starting')
+  try {
+    await context.globalState.update('command', await setup.install(context.globalStorageUri.fsPath, say))
+    stage = null
+  } catch (e) { return tell(stage = { setup: 'failed', text: e.message }) }
+  await refresh()
 }
 
 async function act(...args) {
@@ -57,17 +72,19 @@ function open() {
   if (panel) return panel.reveal()
   panel = vscode.window.createWebviewPanel('nightskill', 'nightskill copilot', vscode.ViewColumn.Active, { enableScripts: true, localResourceRoots: [] })
   panel.onDidDispose(() => { panel = undefined })
-  panel.webview.onDidReceiveMessage(q => q.what === 'status' ? refresh() : ['on', 'ahead', 'no-ahead'].includes(q.what) ? act(q.what) : q.what === 'forget' ? act('forget', '--project', q.project, '--note', q.note) : undefined)
+  panel.webview.onDidReceiveMessage(q => q.what === 'status' ? refresh() : q.what === 'setup' ? prepare() : ['on', 'ahead', 'no-ahead'].includes(q.what) ? act(q.what) : q.what === 'forget' ? act('forget', '--project', q.project, '--note', q.note) : undefined)
   panel.webview.html = page()
 }
 
-function activate(context) {
+function activate(here) {
+  context = here
   bar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90)
   bar.command = 'nightskill.open'; [bar.text, bar.tooltip] = words(null); bar.show()
   const timer = setInterval(refresh, 120000)
   context.subscriptions.push(bar, { dispose: () => clearInterval(timer) },
     vscode.commands.registerCommand('nightskill.open', open), vscode.commands.registerCommand('nightskill.on', () => act('on')), vscode.commands.registerCommand('nightskill.off', () => act('off')))
-  void refresh()
+  const ours = context.globalState.get('command')
+  return (ours ? setup.update(context.globalStorageUri.fsPath, ours, context.extension.packageJSON.version).catch(() => {}) : Promise.resolve()).then(refresh)
 }
 
 module.exports = { activate, deactivate() {}, words, page }

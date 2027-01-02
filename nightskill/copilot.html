@@ -79,8 +79,17 @@ function draw(s) {
     el('tbody', {}, ...s.sessions.slice(0, 30).map(x => el('tr', {}, el('td', { className: 'asked', textContent: x.asked, title: x.asked }), el('td', { textContent: x.project + ((s.agents || []).length > 1 && x.agent ? ' (' + ((s.agents.find(a => a.id === x.agent) || {}).name || x.agent) + ')' : '') }), ...[x.requests, big(x.tokens), x.not_sent ? big(x.not_sent) : '-', usd(x.usd)].map(v => el('td', { className: 'n', textContent: v }))))))))
   all.replaceChildren(...parts)
 }
+// Only in an editor, when the command is not installed yet.
+function prepare({ setup, text }) {
+  const busy = setup === 'running'
+  all.replaceChildren(el('header', {}, el('h1', { textContent: 'nightskill copilot' }), el('span', { className: 'state', textContent: 'Not set up' })),
+    el('section', {}, el('p', { textContent: 'nightskill learns from your sessions with Claude Code, Codex, Gemini CLI and OpenClaw, and the next ones need fewer tokens. Your sessions stay on this computer.' }),
+      el('p', { className: 'soft', style: 'margin-top:10px', textContent: 'Set up installs the nightskill command for your user, from PyPI. If uv is not there, which installs it, that is downloaded too. The settings of your agents stay as they are until you turn the copilot on.' }),
+      el('p', { style: 'margin-top:16px' }, el('button', { className: 'main', textContent: busy ? 'Setting up' : setup === 'failed' ? 'Try again' : 'Set up', disabled: busy, onclick: () => say('setup') })),
+      el('p', { className: 'soft', role: 'status', style: 'margin-top:10px;white-space:pre-wrap', textContent: text ? (setup === 'failed' ? 'That did not work: ' : '') + text : '' })))
+}
 const load = () => code ? code.postMessage({ what: 'status' }) : fetch('status').then(r => r.json()).then(draw, () => { all.querySelector('.state') && (all.querySelector('.state').textContent = 'The page lost its server: nightskill copilot open') })
-addEventListener('message', e => e.data && e.data.sessions && draw(e.data))
+addEventListener('message', e => e.data && (e.data.setup ? prepare(e.data) : e.data.sessions && draw(e.data)))
 load(); setInterval(() => document.hidden || load(), 15000)
 </script>
 </html>

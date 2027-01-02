@@ -11,13 +11,15 @@ On 16 real bugs, each fixed three times on both sides with Claude Sonnet, Claude
 
 ## Start
 
-1. Install nightskill: `uv tool install nightskill` (or `pipx install nightskill`)
-2. Run **nightskill: Turn the copilot on** from the command palette.
+1. Click **nightskill** in the status bar, then **Set up**. That installs the `nightskill` command for your user. Do you have it already? Then there is nothing to set up.
+2. Click **Turn on**.
 3. Work as always, in VS Code or in a terminal. Codex asks once whether the new hook may run: type `/hooks` there.
 
-**nightskill: Turn the copilot off** takes back exactly what it added to the settings of your agents.
+**nightskill: Turn the copilot off** takes back exactly what it added to the settings of your agents. Do that before you remove the extension.
 
 ## Your data
+
+**Set up** downloads nightskill from PyPI, and [uv](https://github.com/astral-sh/uv), which installs it, from its makers on GitHub if your computer has none. What it installed is kept at the version of the extension. Without your click nothing is installed.
 
 Your sessions stay on your computer. The extension only shows what the `nightskill` command there answers. To learn, nightskill gives the steps of your sessions to a small model through your own login of Claude Code, Codex or Gemini CLI, and the page shows what that cost. [Privacy](https://nightskill.web.app/docs/privacy/)
 
