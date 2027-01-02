@@ -19,9 +19,10 @@ nightskill copilot on
   `uvx nightskill copilot check` shows it without changing anything.
 - **Off means off** for all of them.
 - **No terminal needed** (0.11.1). The [extension for VS Code](https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot) installs nightskill with one click, if it is not there yet.
+- **Measured on more kinds of work** (0.11.2). [47 real jobs, 282 runs](../copilot.md#what-came-out): each one cost less. Bug fixes in Python 41%, new features 36%, fixes in TypeScript and JavaScript 31%.
 
 Codex asks once whether the new hook may run: type `/hooks` there and trust nightskill. Cursor gets the notes and the place, in its terminal program, but keeps no steps to learn from.
 [What works with which agent](../copilot.md#with-codex-gemini-cli-cursor-and-openclaw).
 
-We tried it with the real programs: the notes and the code arrive in the request that the model gets. How much it saves was measured with Claude Code so far, where a bug fix cost
-[41% less](../copilot.md#what-came-out).
+We tried it with the real programs: the notes and the code arrive in the request that the model gets. How much it saves was measured with Claude Code so far, where each of 47 jobs
+[cost less](../copilot.md#what-came-out).

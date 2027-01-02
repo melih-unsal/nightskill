@@ -4,7 +4,7 @@
 
 <h3 align="center">A copilot for Claude Code, Codex, Gemini CLI, Cursor and OpenClaw. It learns from your sessions, and the next ones need fewer tokens.</h3>
 
-<p align="center">Measured with Claude Code on 16 real bugs: <b>39 of 48 fixes solved instead of 38, for 41% less.</b></p>
+<p align="center">Measured with Claude Code on 47 real jobs: <b>each one cost less, 36% in total, and more were solved.</b></p>
 
 <p align="center">
   <a href="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/melih-unsal/nightskill/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -56,19 +56,18 @@ Nothing stands between your agent and its model. It is settings and hooks, and y
 ## Measured
 
 <p align="center">
-  <a href="https://nightskill.web.app/docs/copilot/#what-came-out"><img src="docs/copilot-cost.png" alt="What a bug fix costs, 16 bugs, three times on each side: Claude Code alone 0.223 dollars with 38 of 48 solved, with nightskill 0.131 dollars with 39 of 48 solved, 41% less" width="100%"></a>
+  <a href="https://nightskill.web.app/docs/copilot/#what-came-out"><img src="docs/copilot-work.png" alt="The average cost of a job, alone and with nightskill. 16 bug fixes in Python: 0.223 and 0.131 dollars, 41% less. 17 new features in Python: 0.336 and 0.217 dollars, 36% less. 14 bug fixes in TypeScript and JavaScript: 0.212 and 0.146 dollars, 31% less" width="100%"></a>
 </p>
 
-| | Claude Code alone | with nightskill | |
+| | Solved alone | with nightskill | Cost of a job |
 | --- | --- | --- | --- |
-| Solved | 38 of 48 | **39 of 48** | |
-| Cost of a fix | $0.223 | **$0.131** | 41% less |
-| Tokens | 312,000 | **256,000** | 18% fewer |
-| Steps | 9.1 | **6.9** | 24% fewer |
+| 16 bug fixes, Python | 38 of 48 | **39 of 48** | **41% less** |
+| 17 new features, Python | 25 of 51 | **26 of 51** | **36% less** |
+| 14 bug fixes, TypeScript and JavaScript | 24 of 42 | **28 of 42** | **31% less** |
 
-16 real bugs from eight open source projects that nightskill had never seen, each fixed three times on both sides by Claude Sonnet 5.6. Tests that Claude never saw decide what is solved.
-What Haiku costs is included, the rules were written down before the first run, and each of the 16 bugs was cheaper to fix. The 95 percent range of the cost is 37% to 46% less.
-On an API key, where Claude Code already uses the cheaper cache, it is 24% less. [Every bug, every run, and how to repeat it](https://nightskill.web.app/docs/copilot/#what-came-out)
+Real commits from 25 open source projects, each job done three times on both sides by Claude Sonnet 5.6: 282 runs. Tests that Claude never saw decide what is solved.
+What Haiku costs is included, and the rules were written down before the first run.
+On an API key, where Claude Code already uses the cheaper cache, it is 11% to 24% less. [Every job, every run, and how to repeat it](https://nightskill.web.app/docs/copilot/#what-came-out)
 
 ## Apps with no API
 

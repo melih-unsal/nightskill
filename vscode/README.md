@@ -7,7 +7,7 @@ Your coding agent sends everything so far again with each step. nightskill learn
 - **In the status bar:** how many tokens were not sent.
 - **One click on it:** tokens per day and session, what nightskill found out about your projects, and the tools it put away. A note that is wrong goes with one click.
 
-On 16 real bugs, each fixed three times on both sides with Claude Sonnet, Claude Code cost **41% less** with nightskill, and as many were solved (39 and 38 of 48). [How it was measured](https://nightskill.web.app/docs/copilot/#what-came-out)
+On 47 real jobs, each done three times on both sides with Claude Sonnet, each one cost less with nightskill: bug fixes in Python **41%**, new features **36%**, fixes in TypeScript and JavaScript **31%**. And 93 of 141 were solved instead of 87. [How it was measured](https://nightskill.web.app/docs/copilot/#what-came-out)
 
 ## Start
 
