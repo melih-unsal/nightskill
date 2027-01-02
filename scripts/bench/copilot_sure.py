@@ -10,6 +10,7 @@ points than copilot_find.SURE of the first place.
 from __future__ import annotations
 
 import concurrent.futures as futures
+import datetime
 import json
 import re
 import sys
@@ -81,6 +82,8 @@ def main() -> None:
     with futures.ProcessPoolExecutor() as pool:
         rows = [r for rs in pool.map(project, clones) for r in rs]
     print(json.dumps({"what": "The finder on past changes of every kind, without a model: is a file of the change among the first two that it names, and a function among the first five",
+                      "date": str(datetime.date.today()),
+                      "log": "scripts/bench/copilot_sure.py CLONES",
                       "projects": len({r["project"] for r in rows}),
                       "by kind": {how: {k: share([r for r in rows if r["how"] == how and r["kind"] == k]) for k in ("fix", "new", "other")} for how in ("whole", "subject")},
                       "by how sure": {how: {name: share([r for r in rows if r["how"] == how and r["sure"] == yes]) for name, yes in (("sure", True), ("not sure", False))} for how in ("whole", "subject")}}, indent=1))
