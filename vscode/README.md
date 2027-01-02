@@ -1,8 +1,13 @@
 # nightskill copilot for Claude Code, Codex and more
 
-Works beside Claude Code, Codex, Gemini CLI, Cursor and OpenClaw: it learns from your sessions, and the next ones need fewer tokens. The status bar says how many tokens were not sent. A click on it shows the rest: tokens per day, what nightskill found out about your projects, and what it put away.
+Your coding agent sends everything so far again with each step. nightskill learns from your sessions, and the next ones need fewer tokens. For Claude Code, Codex, Gemini CLI, Cursor and OpenClaw.
 
-![The page in VS Code](https://raw.githubusercontent.com/melih-unsal/nightskill/main/docs/copilot-vscode.png)
+![The page in VS Code: tokens per day, what was not sent, and what nightskill found out about the project](https://raw.githubusercontent.com/melih-unsal/nightskill/main/docs/copilot-vscode.png)
+
+- **In the status bar:** how many tokens were not sent.
+- **One click on it:** tokens per day and session, what nightskill found out about your projects, and the tools it put away. A note that is wrong goes with one click.
+
+On 16 real bugs, each fixed three times on both sides with Claude Sonnet, Claude Code cost **41% less** with nightskill, and as many were solved (39 and 38 of 48). [How it was measured](https://nightskill.web.app/docs/copilot/#what-came-out)
 
 ## Start
 
@@ -10,8 +15,10 @@ Works beside Claude Code, Codex, Gemini CLI, Cursor and OpenClaw: it learns from
 2. Run **nightskill: Turn the copilot on** from the command palette.
 3. Work as always, in VS Code or in a terminal. Codex asks once whether the new hook may run: type `/hooks` there.
 
-It can be turned off at any time, which takes back exactly what it added to the settings of your agents.
+**nightskill: Turn the copilot off** takes back exactly what it added to the settings of your agents.
 
-The extension only shows what the `nightskill` command on your computer answers. To learn, nightskill gives the steps of your sessions to a small model through your own login of Claude Code, Codex or Gemini CLI, and the page shows what that cost.
+## Your data
 
-How it works, and what was measured: https://nightskill.web.app/docs/copilot/
+Your sessions stay on your computer. The extension only shows what the `nightskill` command there answers. To learn, nightskill gives the steps of your sessions to a small model through your own login of Claude Code, Codex or Gemini CLI, and the page shows what that cost. [Privacy](https://nightskill.web.app/docs/privacy/)
+
+[How it works](https://nightskill.web.app/docs/copilot/) | [Source](https://github.com/melih-unsal/nightskill)

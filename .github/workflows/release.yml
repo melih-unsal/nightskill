@@ -50,7 +50,8 @@ jobs:
           path: dist/
       - name: The extension for VS Code
         run: |
-          cd vscode && npm run package && mkdir -p ../vsix && mv ./*.vsix ../vsix/nightskill-copilot.vsix
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          cd vscode && npm run package -- "$version" && mkdir -p ../vsix && mv ./*.vsix ../vsix/nightskill-copilot.vsix
       - uses: actions/upload-artifact@v4
         with:
           name: vsix
@@ -81,6 +82,33 @@ jobs:
         with:
           # A version already on PyPI (published from a manual run, then released on GitHub) is not an error.
           skip-existing: true
+
+  marketplace:
+    name: Publish to the VS Code Marketplace
+    needs: [build, publish]
+    if: >-
+      always() && needs.build.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      # The first version is uploaded by hand, and this workflow is named there under Trusted Publishing. Until then there is nothing to do.
+      - id: there
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' 'https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot')
+          echo "the extension on the Marketplace: $code"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - if: steps.there.outputs.code == '200'
+        uses: actions/download-artifact@v4
+        with:
+          name: vsix
+          path: vsix/
+      - if: steps.there.outputs.code == '200'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - if: steps.there.outputs.code == '200'
+        run: npx --yes @vscode/vsce@4 publish --oidc --packagePath vsix/nightskill-copilot.vsix --skip-duplicate
 
   github-release:
     name: GitHub release

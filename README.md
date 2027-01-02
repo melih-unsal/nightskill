@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/copilot-vscode.png" alt="The page of the copilot in VS Code: how many tokens were not sent, tokens per day, and what it found out about the project" width="100%">
-  <br><sub>18 measured sessions, in VS Code</sub>
+  <img src="docs/copilot-vscode.png" alt="The page of the copilot: how many tokens were not sent, tokens per day, and what it found out about the project" width="100%">
+  <br><sub>The page after 18 measured sessions</sub>
 </p>
 
 ## Switch it on
@@ -34,8 +34,8 @@ nightskill copilot on
 ```
 
 Work as always. Codex asks once whether the hook may run. `nightskill copilot open` shows what it saved, and
-`nightskill copilot off` takes back exactly what it added. There's a
-[VS Code extension](https://github.com/melih-unsal/nightskill/releases/latest/download/nightskill-copilot.vsix) and the [desktop app](https://nightskill.web.app/docs/app/).
+`nightskill copilot off` takes back exactly what it added. The same page is in the
+[desktop app](https://nightskill.web.app/docs/app/).
 
 ## What it does
 
