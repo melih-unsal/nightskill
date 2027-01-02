@@ -17,6 +17,8 @@ BEGINS, ASKED = ("SessionStart", "sessionStart"), ("UserPromptSubmit", "BeforeAg
 # The small model of each agent: how it is called, a part of its name, and dollars for a million tokens (input, output, from the cache)
 SMALL = {"claude": ("haiku", "haiku", (0.10, 0.50, 0.01)), "codex": ("gpt-6-luna", "luna", (0.10, 0.50, 0.01)), "gemini": ("gemini-3.5-flash-lite", "flash-lite", (0.30, 2.50, 0.03))}
 
+ALONE = "opus"  # a larger model that the small one does not go ahead of: it was cheaper without (docs/copilot.md)
+
 
 def root_of(cwd):
     """The folder of the project: the one with .git, and for a worktree the one it was made from."""
@@ -122,7 +124,7 @@ def place(state_file, state, event, agent="claude"):
         return ""
     told[session] = [*told.pop(session, []), first[0]]
     write(told_file, dict(list(told.items())[-50:]))
-    if agent in SMALL and (state.get("ahead") or {}).get(agent) and SMALL[agent][1] not in model_of(state, event, agent):
+    if agent in SMALL and (state.get("ahead") or {}).get(agent) and not any(x in model_of(state, event, agent) for x in (SMALL[agent][1], ALONE)):
         text = ahead(state_file, state, event, root, text, agent) or text
     return text
 
@@ -135,32 +137,43 @@ def openclaw(state_file, state, event):
     out = {"notes": state.get("projects", {}).get(root_of(event.get("cwd")), {}).get("told") or ""} if event.get("first") else {}
     if found := place(state_file, state, event, "openclaw") if state.get("find") else "":
         out["place"] = found
-        if (state.get("ahead") or {}).get("openclaw") and event.get("small") and event["small"] != main_model and not any(s[1] in main_model for s in SMALL.values()):
+        if (state.get("ahead") or {}).get("openclaw") and event.get("small") and event["small"] != main_model and not any(x in main_model for x in (*(s[1] for s in SMALL.values()), ALONE)):
             out["asks"] = questions(state_file, state, event, root, found)
     return out
 
 
 def model_of(state, event, agent="claude"):
-    """The model of this session as far as it can be known: what answered last, or what the settings say. Empty when neither says it."""
+    """The model of this session as far as it can be known: what answered last, what the settings say, or what answered in the session before. Empty when nothing says it."""
     if event.get("model"):
         return str(event["model"])
-    try:
-        with open(event["transcript_path"], "rb") as f:
-            f.seek(max(0, os.path.getsize(event["transcript_path"]) - 400_000))
-            last = re.findall(rb'"model":\s?"(claude-[\w.-]+)"' if agent == "claude" else rb'"model":\s?"([\w.-]+)"', f.read())
-        if last:
-            return last[-1].decode()
-    except (OSError, KeyError, TypeError):
-        pass
-    if agent != "claude":
-        return ""
+    past = str(event.get("transcript_path") or "")
+    if (last := answered(past, agent)) or agent != "claude":
+        return last
     if os.environ.get("ANTHROPIC_MODEL"):
         return os.environ["ANTHROPIC_MODEL"]
     try:
         with open(state["settings"], encoding="utf-8") as f:
-            return str(json.load(f).get("model", ""))
+            if (model := str(json.load(f).get("model") or "default")) != "default":
+                return model
     except (OSError, ValueError, KeyError):
+        pass
+    try:  # the default depends on the plan, and the first request of a session does not say it
+        with os.scandir(os.path.dirname(past)) as rows:
+            before = max((x.stat().st_mtime, x.path) for x in rows if x.name.endswith(".jsonl") and x.name != os.path.basename(past))
+        return answered(before[1], agent)
+    except (OSError, ValueError):
         return ""
+
+
+def answered(path, agent):
+    """The model of the last answer in the file of a session."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(max(0, os.path.getsize(path) - 400_000))
+            last = re.findall(rb'"model":\s?"(claude-[\w.-]+)"' if agent == "claude" else rb'"model":\s?"([\w.-]+)"', f.read())
+    except OSError:
+        return ""
+    return last[-1].decode() if last else ""
 
 
 def agent_command(agent, program):
