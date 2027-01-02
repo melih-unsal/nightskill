@@ -1,0 +1,66 @@
+{
+ "what": "The finder on past changes of every kind, without a model: is a file of the change among the first two that it names, and a function among the first five",
+ "projects": 62,
+ "by kind": {
+  "whole": {
+   "fix": {
+    "changes": 383,
+    "file in the first 2": 0.82,
+    "function in the first 5": 0.7
+   },
+   "new": {
+    "changes": 316,
+    "file in the first 2": 0.756,
+    "function in the first 5": 0.582
+   },
+   "other": {
+    "changes": 409,
+    "file in the first 2": 0.831,
+    "function in the first 5": 0.672
+   }
+  },
+  "subject": {
+   "fix": {
+    "changes": 383,
+    "file in the first 2": 0.794,
+    "function in the first 5": 0.621
+   },
+   "new": {
+    "changes": 312,
+    "file in the first 2": 0.75,
+    "function in the first 5": 0.545
+   },
+   "other": {
+    "changes": 403,
+    "file in the first 2": 0.811,
+    "function in the first 5": 0.645
+   }
+  }
+ },
+ "by how sure": {
+  "whole": {
+   "sure": {
+    "changes": 625,
+    "file in the first 2": 0.888,
+    "function in the first 5": 0.715
+   },
+   "not sure": {
+    "changes": 483,
+    "file in the first 2": 0.7,
+    "function in the first 5": 0.58
+   }
+  },
+  "subject": {
+   "sure": {
+    "changes": 660,
+    "file in the first 2": 0.877,
+    "function in the first 5": 0.662
+   },
+   "not sure": {
+    "changes": 438,
+    "file in the first 2": 0.653,
+    "function in the first 5": 0.527
+   }
+  }
+ }
+}
