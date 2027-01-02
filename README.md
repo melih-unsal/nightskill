@@ -34,8 +34,8 @@ nightskill copilot on
 ```
 
 Work as always. Codex asks once whether the hook may run. `nightskill copilot open` shows what it saved, and
-`nightskill copilot off` takes back exactly what it added. The same page is in
-[VS Code](https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot) and in the [desktop app](https://nightskill.web.app/docs/app/).
+`nightskill copilot off` takes back exactly what it added. No terminal? The
+[VS Code extension](https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot) and the [desktop app](https://nightskill.web.app/docs/app/) set it up.
 
 ## What it does
 

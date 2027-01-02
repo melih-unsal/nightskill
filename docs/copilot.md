@@ -97,7 +97,7 @@ nightskill copilot        # in the terminal
 nightskill copilot open   # the same as a page
 ```
 
-The page shows the tokens of each day and session, what was not sent, the notes on your projects, and what was put away. A wrong note goes with one click and is not written again. The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot) shows it in the status bar, the [desktop app](app.md) has a page for it.
+The page shows the tokens of each day and session, what was not sent, the notes on your projects, and what was put away. A wrong note goes with one click and is not written again. The [VS Code extension](https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot) shows it in the status bar, and installs nightskill with one click if it is not there, the [desktop app](app.md) has a page for it.
 
 The number is counted, not estimated: the tokens that are no longer in a request, times the requests. The dollars next to it are the least it can be, as if all of these tokens had come from the cache. What the notes save is not in it, since nobody knows how a session would have gone without them.
 
