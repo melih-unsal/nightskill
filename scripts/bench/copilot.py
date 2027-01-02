@@ -502,7 +502,7 @@ def count(work: Path, which: str, out: Path | None) -> None:
     if out:
         for r in rows:
             r["ahead"] = [{k: v for k, v in x.items() if k != "session"} for x in r.get("ahead", [])]
-        said = {"what": WHAT[which], "date": time.strftime("%Y-%m-%d"), "log": f"scripts/bench/copilot.py count {which}"}
+        said = {"what": os.environ.get("BENCH_WHAT", WHAT[which]), "date": time.strftime("%Y-%m-%d"), "log": f"scripts/bench/copilot.py count {which}"}
         out.write_text(json.dumps({**said, "model": MODEL, "summary": summary, "tasks": [{k: t[k] for k in ("repo", "commit", "ask", "tests", "role")} for t in json.loads((work / f"tasks-{which}.json").read_text())], "runs": [{k: v for k, v in r.items() if k != "session"} for r in rows]}, indent=1) + "\n")
 
 

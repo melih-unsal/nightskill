@@ -165,9 +165,24 @@ Each of the 31 was cheaper as billed, and 28 of them also at the same cache pric
 
 Three jobs were solved only with nightskill, in two of three runs each: a feature in black, and fixes in hono and cheerio. One was solved only without it, in one run of three: a feature in uvicorn. Seven of the features and four of the fixes were solved by neither side. A feature can be built in more than one way, and the hidden test accepts only what its project chose.
 
+### With a larger model
+
+A small check with Claude Opus 5.6: eight of the bugs in Python, one of each project, once on each side.
+
+| | Claude Code alone | with nightskill | change | 95 percent range |
+| --- | --- | --- | --- | --- |
+| Solved | 7 of 8 | 7 of 8 | the same | |
+| Cost of a fix, as billed | $0.447 | $0.335 | **25% less** | 16% to 35% less |
+| Cost at the same cache price | $0.337 | $0.335 | 1% less | 13% less to 11% more |
+| Tokens of Opus | 228,000 | 190,000 | 17% fewer | |
+| Tokens, those of Haiku included | 228,000 | 282,000 | 24% more | 4% to 44% more |
+| Steps | 7.5 | 8.6 | 15% more | 9% fewer to 40% more |
+
+Each of the eight was cheaper as billed, and by its rules the check is a success. But with Opus all of the saving is the cheaper cache. So it is there with a subscription, and with an API key there was none. Opus alone already looks at many places in one step, which leaves less for a search before it to save. These are 16 runs, so the ranges are wide.
+
 ### The measurements before
 
-The bug fixes in Python are the fourth measurement, the other two parts are the fifth. The ones before led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
+The bug fixes in Python are the fourth measurement, the new features and TypeScript are the fifth, and the check with Opus is the sixth. The ones before led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
 
 | | Tasks | Solved, alone and with nightskill | Cost as billed | At the same cache price |
 | --- | --- | --- | --- | --- |
@@ -176,6 +191,7 @@ The bug fixes in Python are the fourth measurement, the other two parts are the 
 | **Fourth, Sonnet** | **16, three times each** | **38 and 39 of 48** | **41% less (37% to 46%)** | **24% less** |
 | **Fifth, Sonnet, new features** | **17, three times each** | **25 and 26 of 51** | **36% less (32% to 40%)** | **17% less** |
 | **Fifth, Sonnet, TypeScript and JavaScript** | **14, three times each** | **24 and 28 of 42** | **31% less (27% to 36%)** | **11% less** |
+| Sixth, Opus | 8, once each | 7 and 7 of 8 | 25% less (16% to 35%) | 1% less |
 
 The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, had only two of the parts on: unused tools put away, and the cache time. Typical means the geometric mean over the tasks:
 
@@ -186,7 +202,7 @@ The [first measurement](#does-it-work-how-it-is-measured), 20 tasks with Haiku, 
 | with nightskill, two parts | 18 of 34 | 24% less | 10% to 35% less |
 
 RTK was not run with Sonnet, so it cannot be put beside the tables above.
-Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) (the fourth), [copilot-features.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-features.json) and [copilot-typescript.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-typescript.json) (the fifth), [copilot-third.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-third.json), [copilot-second.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-second.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
+Every run is in [copilot.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot.json) (the fourth), [copilot-features.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-features.json) and [copilot-typescript.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-typescript.json) (the fifth), [copilot-opus.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-opus.json) (the sixth), [copilot-third.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-third.json), [copilot-second.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-second.json) and [copilot-first.json](https://github.com/melih-unsal/nightskill/blob/main/reports/runs/copilot-first.json), and
 [the script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot.py) does it again.
 
 ## Does it work? How it is measured
@@ -218,5 +234,7 @@ The fifth measurement asks whether this holds for other work than bug fixes in P
 Both parts were a success: 26 and 25 of 51 solved and 36% less for new features, 28 and 24 of 42 solved and 31% less for TypeScript and JavaScript.
 
 The sixth is a small check with a larger model. Everything is as in the fourth, the version of nightskill, the past sessions and the requests, and only the model is another one: Claude Opus 5.6 as Claude Code sets it up. The first bug in the list of each of the eight projects, once on each side, makes 16 runs. It is a success when at least as many are solved as by Claude Code alone and the billed cost is lower with a 95 percent range that does not reach zero. With one run for each side it can say something about the cost, and little about how often a job is solved. Its rules were written down before its first run.
+
+It was a success, 7 and 7 of 8 solved and 25% less, and it showed that with Opus the saving is the cheaper cache and nothing else.
 
 All are reported, however they come out.
