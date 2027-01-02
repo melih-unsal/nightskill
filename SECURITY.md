@@ -3,9 +3,13 @@
 nightskill clicks and types for you, and its learned tools run on your computer. This page says what it can do, what it
 trusts, what it refuses, and what is still open.
 
-## Report a problem
+## Report a security hole
 
-Write to melihunsal.ai@gmail.com, with the steps. Please do not open a public issue for it. Only the newest release gets fixes.
+A bug, a question or an idea belongs in an [issue](https://github.com/melih-unsal/nightskill/issues), where everybody can see it and help.
+
+Only for a hole that somebody could use against the people who run nightskill, such as a way to read their logins, please write to
+melihunsal.ai@gmail.com first, with the steps. In an issue everybody would know of it before there is a fix. Once the fix is out it is
+told in the open, with your name if you like. Only the newest release gets fixes.
 
 ## What it can do
 
