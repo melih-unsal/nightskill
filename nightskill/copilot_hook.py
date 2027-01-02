@@ -1,6 +1,6 @@
 """What Claude Code runs when a session begins and when you send a request. It has to be quick: no import of nightskill, no model.
 
-    python -I -S copilot_hook.py STATE_FILE [AGENT]        the event comes on stdin, as JSON. AGENT: codex, gemini or cursor
+    python -I -S copilot_hook.py STATE_FILE [AGENT]        the event comes on stdin, as JSON. AGENT: codex, gemini, cursor or openclaw
 
 When a session begins it has the earlier ones looked at in the background, and says what nightskill knows about the project. When a request asks for a tool that was put away, that
 tool is put back, and stays. With a request about the code it also says where in the project that probably is (copilot_find.py). A hook must never be in the way: whatever goes wrong here, it says nothing and ends well.
@@ -122,9 +122,22 @@ def place(state_file, state, event, agent="claude"):
         return ""
     told[session] = [*told.pop(session, []), first[0]]
     write(told_file, dict(list(told.items())[-50:]))
-    if (state.get("ahead") or {}).get(agent) and SMALL[agent][1] not in model_of(state, event, agent):
+    if agent in SMALL and (state.get("ahead") or {}).get(agent) and SMALL[agent][1] not in model_of(state, event, agent):
         text = ahead(state_file, state, event, root, text, agent) or text
     return text
+
+
+def openclaw(state_file, state, event):
+    """OpenClaw asks with a plugin (copilot_openclaw.js). It runs the searches of the small model itself, so they come back with an event of their own."""
+    root, main_model = checkout_of(event.get("cwd")), str(event.get("model") or "")
+    if event.get("hook_event_name") == "searched":
+        return {"place": weigh(state_file, state, event, root, [{"text": "", "tokens": 0, "usd": 0, **x} for x in event["answers"]], time.time() - event.get("seconds", 0))}
+    out = {"notes": state.get("projects", {}).get(root_of(event.get("cwd")), {}).get("told") or ""} if event.get("first") else {}
+    if found := place(state_file, state, event, "openclaw") if state.get("find") else "":
+        out["place"] = found
+        if (state.get("ahead") or {}).get("openclaw") and event.get("small") and event["small"] != main_model and not any(s[1] in main_model for s in SMALL.values()):
+            out["asks"] = questions(state_file, state, event, root, found)
+    return out
 
 
 def model_of(state, event, agent="claude"):
@@ -204,17 +217,24 @@ def ahead(state_file, state, event, root, found, agent="claude"):
     import subprocess
     from concurrent.futures import ThreadPoolExecutor as ThreadPool
 
-    command = agent_command(agent, state["ahead"][agent])
+    command, asks, started = agent_command(agent, state["ahead"][agent]), questions(state_file, state, event, root, found), time.time()
+    with ThreadPool(len(asks)) as pool:
+        answers = list(pool.map(lambda ask: answer(subprocess, agent, command, ask, root), asks))
+    return weigh(state_file, state, event, root, answers, started)
+
+
+def questions(state_file, state, event, root, found):
+    """What the small model is asked: the same twice, and the second time with other places to begin from."""
     asks = [[state["ahead"]["ask"], event["prompt"], found]]
     if state["ahead"].get("twin"):
         asks.append([state["ahead"]["twin"], event["prompt"], found, finder().inside(found, root, os.path.dirname(state_file))])
-    started, answers, row = time.time(), [], {"usd": 0, "tokens": 0}
-    with ThreadPool(len(asks)) as pool:
-        for ran in pool.map(lambda ask: answer(subprocess, agent, command, "\n\n".join(x for x in ask if x), root), asks):
-            row["usd"] += ran["usd"]
-            row["tokens"] += ran["tokens"]
-            answers.append(ran["text"])
-    sure, unsure = finder().agreed(answers, root)
+    return ["\n\n".join(x for x in ask if x) for ask in asks]
+
+
+def weigh(state_file, state, event, root, answers, started):
+    """What both answers name goes along with its code, what only one names as a name."""
+    row = {"usd": sum(x["usd"] for x in answers), "tokens": sum(x["tokens"] for x in answers)}
+    sure, unsure = finder().agreed([x["text"] for x in answers], root)
     row["named"] = list(dict.fromkeys(x[0] for x in sure))  # compared with what is changed later (copilot.outcomes)
     with open(os.path.join(os.path.dirname(state_file), "ahead.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps({"at": started, "session": event.get("session_id"), "seconds": round(time.time() - started, 1), **row}) + "\n")
@@ -249,10 +269,10 @@ def main():
     event = same(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace")))
     agent = sys.argv[2] if sys.argv[2:] else "claude"
     what, text = event.get("hook_event_name"), ""
-    begins = what in BEGINS
+    begins = what in BEGINS or event.get("first")
     if agent != "claude":
         heard(state_file, agent)
-        if any(x and event["prompt"].startswith(x[:200]) for x in (state.get("ahead") or {}).values()):  # the question of the small model itself
+        if any(x and event["prompt"].startswith(x[:200]) for k, x in (state.get("ahead") or {}).items() if k in ("ask", "twin")):  # the question of the small model itself
             return
     if begins and state.get("learn"):
         try:
@@ -265,6 +285,9 @@ def main():
             apart(state_file, [*command, os.path.abspath(state_file), "index", root])
         except OSError:
             pass
+    if agent == "openclaw":
+        print(json.dumps(openclaw(state_file, state, event)))
+        return
     if begins and event.get("source") != "resume":  # a resumed session has it already
         text = state.get("projects", {}).get(root_of(event.get("cwd")), {}).get("told") or ""
     elif what in ASKED:

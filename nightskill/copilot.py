@@ -10,7 +10,7 @@ from the sessions on this computer:
 - Jobs that come back become one call (watch.py, project_job.py).
 
 Nothing is between Claude Code and its model. Everything here is a setting or a hook of Claude Code, and `nightskill copilot off`
-takes back exactly what was added. Codex, Gemini CLI and Cursor get the same hook (copilot_agents.py), and share what was learned.
+takes back exactly what was added. Codex, Gemini CLI and Cursor get the same hook and OpenClaw a plugin (copilot_agents.py), and share what was learned.
 """
 
 from __future__ import annotations
@@ -301,7 +301,7 @@ def scout() -> dict[str, str] | None:
     from nightskill.prompts import render
     from nightskill.watch import claude_command
 
-    found = ({"claude": claude} if (claude := claude_command()) else {}) | copilot_agents.small()
+    found = ({"claude": claude} if (claude := claude_command()) else {}) | copilot_agents.small() | ({"openclaw": "itself"} if copilot_agents.there("openclaw") else {})
     return found | {"ask": render("copilot_ahead"), "twin": render("copilot_twin")} if found else None
 
 
@@ -403,10 +403,9 @@ def past(days: float = DAYS) -> list[Session]:
 
     since, out = time.time() - days * 86400, []
     every = [(f.stat().st_mtime, "claude", f) for f in files(since)] + copilot_agents.files(since)
-    for _, agent, f in sorted(every)[-SESSIONS:]:
+    for changed, agent, f in sorted(every)[-SESSIONS:]:
         try:
-            at = f.stat()
-            key = (f, at.st_mtime, at.st_size)
+            key = (f, changed)
             if (had := _read.get(f)) is None or had[0] != key:
                 had = _read[f] = (key, copilot_agents.READ.get(agent, read)(f))
         except OSError:

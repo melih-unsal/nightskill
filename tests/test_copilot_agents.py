@@ -1,10 +1,12 @@
 """The copilot beside Codex, Gemini CLI and Cursor. What their events and sessions look like was taken from the real programs (Codex 0.180.0, Gemini CLI 0.74.1,
-Cursor 2026.12.29), each talking to a stand-in for the model on the same computer."""
+Cursor 2026.12.29, OpenClaw 2026.12.27), each talking to a stand-in for the model on the same computer."""
 
 # ruff: noqa: F811 - the fixtures come from test_copilot.py
 
 import json
 import os
+import shutil
+import sqlite3
 import subprocess
 import sys
 import time
@@ -82,7 +84,7 @@ def test_sessions_of_all_agents_are_learned_from_and_only_those_of_claude_code_s
     assert C.check(past)["sessions"] == 3
 
 
-@pytest.mark.parametrize("agent", list(A.HOOKS))
+@pytest.mark.parametrize("agent", ["codex", "gemini", "cursor"])
 def test_off_takes_back_just_the_hook(home, agent):
     f = A._file(agent)
     f.parent.mkdir(parents=True)
@@ -195,3 +197,116 @@ def test_what_was_named_is_found_again_by_the_id_of_the_session(home):
     past = C.past()
     got = C.outcomes([{"at": time.time(), "session": "codex-1", "named": ["src/prices.py"]}], past)
     assert list(got.values()) == [[True]]
+
+
+def openclaw_session(home: Path, cwd: str, name: str = "s1", packed: bytes | None = None) -> Path:
+    """Its database, with the columns that are read."""
+    db = home / "home/.openclaw/agents/main/agent/openclaw-agent.sqlite"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    usage = {"input": 600, "output": 10, "cacheRead": 400, "cacheWrite": 0, "totalTokens": 1010}
+
+    def said(role: str, content: object, **more: object) -> dict:
+        return {"type": "message", "id": f"{name}{role}{len(more)}{content}"[:60], "timestamp": "2027-01-01T10:00:02Z", "message": {"role": role, "content": content, **more}}
+
+    def calls(tool: str, **given: object) -> dict:
+        return said("assistant", [{"type": "toolCall", "id": tool, "name": tool, "arguments": given}], model="gpt-6-sol", usage=usage)
+
+    events = [{"type": "session", "id": name, "timestamp": "2027-01-01T10:00:00Z", "cwd": cwd},
+              packed or said("user", [{"type": "text", "text": "<hook_context>src/prices.py\n1</hook_context>\n\nFix the price"}]),
+              calls("exec", command="pytest -q"), said("toolResult", [{"type": "text", "text": "1 failed"}], toolCallId="exec", details={"exitCode": 1}, isError=False),
+              calls("edit", path="src/prices.py", edits=[{"oldText": "a", "newText": "b"}]), said("toolResult", [{"type": "text", "text": "ok"}], toolCallId="edit", isError=False),
+              calls("apply_patch", input="*** Begin Patch\n*** Update File: src/tax.py\n@@\n*** End Patch"), said("toolResult", [{"type": "text", "text": "ok"}], toolCallId="apply_patch", isError=False),
+              said("assistant", [{"type": "text", "text": "Done."}], model="gpt-6-sol", usage=usage)]
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE IF NOT EXISTS transcript_events (session_id TEXT, seq INTEGER, event_json TEXT, created_at INTEGER, event_zstd BLOB, message_role TEXT)")
+    c.executemany("INSERT INTO transcript_events VALUES (?, ?, ?, ?, ?, ?)", [(name, i, None if isinstance(e, bytes) else json.dumps(e), int(time.time() * 1000), e if isinstance(e, bytes) else None,
+                                                                               "user" if isinstance(e, bytes) else (e.get("message") or {}).get("role")) for i, e in enumerate(events)])
+    c.commit()
+    c.close()
+    return db / name
+
+
+def test_a_session_of_openclaw_is_read_from_its_database(home):
+    s = A.read_openclaw(openclaw_session(home, "/p"))
+    assert (s.agent, s.id, s.cwd, s.asked, s.answer, s.model) == ("openclaw", "s1", "/p", "Fix the price", "Done.", "gpt-6-sol")
+    assert [(name, given.get("file_path", "").replace(os.sep, "/"), bad) for name, given, _, bad in s.steps] == [("Bash", "", True), ("Edit", "/p/src/prices.py", False), ("Edit", "/p/src/tax.py", False)]
+    assert len(s.calls) == 4 and s.first == 1000
+    openclaw_session(home, "/p", name="nightskill-1")  # a search of the small model
+    assert [x.id for x in C.past()] == ["s1"]
+
+
+def node() -> str:
+    """Node with zstd, as OpenClaw needs it, or nothing."""
+    found = shutil.which("node")
+    return found if found and subprocess.run([found, "-e", "process.exit(require('zlib').zstdCompressSync ? 0 : 1)"], capture_output=True).returncode == 0 else ""
+
+
+@pytest.mark.skipif(not node(), reason="no Node with zstd")
+def test_a_long_message_of_openclaw_is_unpacked(home):
+    text = json.dumps({"type": "message", "id": "u", "message": {"role": "user", "content": [{"type": "text", "text": "Fix the price \u00e7"}]}})
+    packed = subprocess.run([node(), "-e", "process.stdout.write(require('zlib').zstdCompressSync(Buffer.from(process.argv[1])))", text], capture_output=True, check=True).stdout
+    assert A.read_openclaw(openclaw_session(home, "/p", packed=packed)).asked == "Fix the price \u00e7"
+
+
+def test_openclaw_gets_a_plugin_and_off_takes_it_away(home):
+    f = A._file("openclaw")
+    f.parent.mkdir(parents=True)
+    yours = {"agents": {"defaults": {"model": "x/y"}}, "plugins": {"allow": ["mine"], "entries": {"mine": {"enabled": True}}}}
+    f.write_text(json.dumps(yours))
+    C.on()
+    C.on()
+    now, plugin = json.loads(f.read_text())["plugins"], f.parent / "extensions/nightskill-copilot"
+    assert now["allow"] == ["mine", "nightskill-copilot"] and now["entries"]["nightskill-copilot"]["hooks"]["allowConversationAccess"] and A.connected("openclaw")
+    assert "HOOK_COMMAND" not in (code := (plugin / "index.js").read_text()) and "copilot_hook.py" in code and C.state()["ahead"]["openclaw"]
+    C.off()
+    assert json.loads(f.read_text()) == yours and not plugin.exists() and not A.connected("openclaw")
+    f.write_text("{}")
+    C.on()
+    C.off()
+    assert not f.exists() or json.loads(f.read_text()) == {}
+
+
+def test_openclaw_looks_twice_itself_and_gets_the_code_that_both_name(project, tmp_path):
+    (project / "src").mkdir(exist_ok=True)
+    (project / "src/prices.py").write_text("def total_of_prices(prices):\n    wrong = sum(prices)\n    return wrong\n")
+    subprocess.run(["git", "-C", str(project), "add", "-A"], check=True)
+    state = tmp_path / "s" / "state.json"
+    state.parent.mkdir()
+    state.write_text(json.dumps({"settings": "none", "find": True, "projects": {str(project): {"told": "Run pytest -q"}}, "ahead": {"openclaw": "itself", "ask": "Say where.", "twin": "Twice."}}))
+    event = {"hook_event_name": "before_prompt_build", "first": True, "cwd": str(project), "session_id": "s1", "model": "gpt-6-sol", "small": "gpt-6-luna", "prompt": "the total of prices is wrong"}
+    said = run(state, "openclaw", event)
+    assert said["notes"] == "Run pytest -q" and "src/prices.py" in said["place"] and [x.split("\n")[0] for x in said["asks"]] == ["Say where.", "Twice."]
+    got = run(state, "openclaw", event | {"hook_event_name": "searched", "answers": [{"text": PLACE, "tokens": 10, "usd": 0.001}, {"text": PLACE, "tokens": 5, "usd": 0.002}], "seconds": 3})
+    row = json.loads((state.parent / "ahead.jsonl").read_text())
+    assert "wrong = sum(prices)" in got["place"] and row["named"] == ["src/prices.py"] and (row["tokens"], row["usd"], row["seconds"]) == (15, 0.003, 3.0)
+    for other in ({"small": None}, {"model": "gpt-6-luna"}, {"model": "claude-haiku-5-5"}):  # no small model, or it is the one that is used
+        assert "asks" not in run(state, "openclaw", event | {"session_id": str(other)} | other)
+    assert "notes" not in run(state, "openclaw", event | {"first": False})
+
+
+@pytest.mark.skipif(not node() or os.name == "nt", reason="no Node with zstd, or no shell script")
+def test_the_plugin_of_openclaw_asks_runs_the_searches_and_adds_the_text(tmp_path):
+    hook = tmp_path / "hook"
+    hook.write_text(f"#!{sys.executable}\n" + """import json, sys
+e = json.load(sys.stdin)
+open(sys.argv[1], "a").write(json.dumps(e) + "\\n")
+print(json.dumps({"place": "code"} if e["hook_event_name"] == "searched" else {"notes": "notes", "place": "names", "asks": ["one", "two"]}))
+""")
+    hook.chmod(0o755)
+    text = (Path(A.__file__).parent / "copilot_openclaw.js").read_text().replace('"HOOK_COMMAND"', json.dumps(f"{hook} {tmp_path / 'log'}"))
+    (tmp_path / "index.mjs").write_text(text)
+    (tmp_path / "try.mjs").write_text("""import plugin from "./index.mjs";
+let hook; const runs = [];
+const config = { agents: { defaults: { cwd: "/project" } } };
+const runEmbeddedAgent = async x => { runs.push([x.provider, x.model, x.prompt, x.workspaceDir, x.toolsAllow.join()]); if (x.prompt === "two") throw new Error("no"); return { payloads: [{ text: "a.py:1-2 x" }], meta: { agentMeta: { usage: { total: 7, cost: { total: 0.5 } } } } }; };
+plugin.register({ on: (name, run) => { hook = run; }, runtime: { config: { current: () => config }, agent: { runEmbeddedAgent } } });
+const ctx = { agentId: "main", sessionId: "s", workspaceDir: "/home", modelProviderId: "openai", modelId: "gpt-6-sol" };
+const said = await hook({ prompt: "fix", messages: [] }, ctx);
+console.log(JSON.stringify({ said, runs, beat: await hook({ prompt: "x" }, { ...ctx, trigger: "heartbeat" }) ?? null }));
+""")
+    got = json.loads(subprocess.run([node(), str(tmp_path / "try.mjs")], capture_output=True, text=True, timeout=60, check=True).stdout)
+    assert got["said"] == {"prependContext": "<hook_context>notes\n\ncode</hook_context>"} and got["beat"] is None
+    assert sorted(got["runs"]) == [["openai", "gpt-6-luna", "one", "/project", "read,ls"], ["openai", "gpt-6-luna", "two", "/project", "read,ls"]]
+    first, second = map(json.loads, (tmp_path / "log").read_text().splitlines())
+    assert (first["first"], first["prompt"], first["small"], first["cwd"]) == (True, "fix", "gpt-6-luna", "/project")
+    assert second["answers"] == [{"text": "a.py:1-2 x", "tokens": 7, "usd": 0.5}, {"text": "", "tokens": 0, "usd": 0}]
