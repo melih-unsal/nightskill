@@ -2,7 +2,7 @@
 
 <h1 align="center">nightskill</h1>
 
-<h3 align="center">A copilot for Claude Code, Codex, Gemini CLI and Cursor. It learns from your sessions, and the next ones need fewer tokens.</h3>
+<h3 align="center">A copilot for Claude Code, Codex, Gemini CLI, Cursor and OpenClaw. It learns from your sessions, and the next ones need fewer tokens.</h3>
 
 <p align="center">Measured with Claude Code on 16 real bugs: <b>39 of 48 fixes solved instead of 38, for 41% less.</b></p>
 
@@ -33,8 +33,8 @@ uv tool install "nightskill[lite]"
 nightskill copilot on
 ```
 
-Then work as always. Codex asks once whether the hook may run. `nightskill copilot open` shows what it saved, and
-`nightskill copilot off` takes back exactly what it added. There is a
+Work as always. Codex asks once whether the hook may run. `nightskill copilot open` shows what it saved, and
+`nightskill copilot off` takes back exactly what it added. There's a
 [VS Code extension](https://github.com/melih-unsal/nightskill/releases/latest/download/nightskill-copilot.vsix) and the [desktop app](https://nightskill.web.app/docs/app/).
 
 ## What it does
@@ -51,7 +51,7 @@ An agent sends everything so far again with each step. nightskill makes that les
 
 <details><summary>How it works, as a picture</summary><br><img src="docs/copilot-how.png" alt="In the background nightskill reads past sessions, the git history and the code. With a request, a finder and two searches by Haiku name the places. Afterwards it compares what it named with what was changed" width="100%"></details>
 
-Nothing stands between your agent and its model. It is settings and hooks, and your sessions stay on your computer. [What works with which agent](https://nightskill.web.app/docs/copilot/#with-codex-gemini-cli-and-cursor).
+Nothing stands between your agent and its model. It is settings and hooks, and your sessions stay on your computer. [What works with which agent](https://nightskill.web.app/docs/copilot/#with-codex-gemini-cli-cursor-and-openclaw).
 
 ## Measured
 

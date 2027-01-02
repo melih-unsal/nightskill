@@ -1,6 +1,6 @@
 # nightskill copilot for Claude Code, Codex and more
 
-Works beside Claude Code, Codex, Gemini CLI and Cursor: it learns from your sessions, and the next ones need fewer tokens. The status bar says how many tokens were not sent. A click on it shows the rest: tokens per day, what nightskill found out about your projects, and what it put away.
+Works beside Claude Code, Codex, Gemini CLI, Cursor and OpenClaw: it learns from your sessions, and the next ones need fewer tokens. The status bar says how many tokens were not sent. A click on it shows the rest: tokens per day, what nightskill found out about your projects, and what it put away.
 
 ![The page in VS Code](https://raw.githubusercontent.com/melih-unsal/nightskill/main/docs/copilot-vscode.png)
 

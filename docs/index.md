@@ -1,7 +1,7 @@
 ---
 title: nightskill
 description: >-
-  A copilot for Claude Code, Codex, Gemini CLI and Cursor that learns from your sessions and shows what it saved. The docs for developers, and help for
+  A copilot for Claude Code, Codex, Gemini CLI, Cursor and OpenClaw that learns from your sessions and shows what it saved. The docs for developers, and help for
   the desktop app that repeats a job you showed it once.
 hide:
   - navigation
@@ -10,7 +10,7 @@ hide:
 
 <div class="ns-hero" markdown>
 
-# A copilot for Claude Code, Codex, Gemini CLI and Cursor. It learns from your sessions, and the next ones need fewer tokens.
+# A copilot for Claude Code, Codex, Gemini CLI, Cursor and OpenClaw. It learns from your sessions, and the next ones need fewer tokens.
 
 <p class="ns-lead">nightskill works in the background while you use Claude Code, and shows how many tokens were not sent. A job that comes back
 becomes one call, and an app with no API becomes tools.</p>

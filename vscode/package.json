@@ -1,7 +1,7 @@
 {
   "name": "nightskill-copilot",
   "displayName": "nightskill copilot for Claude Code, Codex and more",
-  "description": "Learns from your sessions with Claude Code, Codex and Gemini CLI, makes the next ones cheaper, and shows how many tokens were not sent.",
+  "description": "Learns from your sessions with Claude Code, Codex, Gemini CLI and OpenClaw, makes the next ones cheaper, and shows how many tokens were not sent.",
   "version": "0.1.0",
   "publisher": "nightskill",
   "license": "Apache-2.0",
