@@ -43,6 +43,20 @@ describe('the copilot of Claude Code', () => {
     await waitFor(() => expect(screen.queryByText(/tokens were not sent/)).toBeNull());
     expect(screen.queryByText('Haiku looks first')).toBeNull();
   });
+  it('moves the switch at once, and back when it did not work', async () => {
+    change({ lang: 'en' });
+    const demo = demoBridge(0);
+    let fail = (_: Error) => {};
+    const bridge = { ...demo, ask: ((what: string, more?: Record<string, unknown>) => more?.what ? new Promise((_, no) => { fail = no; }) : demo.ask(what, more)) as typeof demo.ask };
+    render(<StoreProvider bridge={bridge}><Copilot /></StoreProvider>);
+    const it = () => screen.getByRole('switch', { name: /Work beside/ }) as HTMLInputElement;
+    await screen.findByText(/tokens were not sent/);
+    const was = it().checked;
+    fireEvent.click(it());
+    await waitFor(() => expect(it().checked).toBe(!was));
+    fail(new Error('the settings are locked'));
+    await waitFor(() => expect(it().checked).toBe(was));
+  });
 });
 
 describe('what the copilot saved in the measurement', () => {
