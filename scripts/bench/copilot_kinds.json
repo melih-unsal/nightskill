@@ -1,0 +1,18 @@
+[
+ {"kind": "feature", "repo": "pypa/pipx", "commit": "d41e03a"},
+ {"kind": "feature", "repo": "pdm-project/pdm", "commit": "58dfda4"},
+ {"kind": "feature", "repo": "pyparsing/pyparsing", "commit": "3a5ecf7"},
+ {"kind": "feature", "repo": "wntrblm/nox", "commit": "db686a0"},
+ {"kind": "tests", "repo": "pytest-dev/pytest", "commit": "822eaf0"},
+ {"kind": "tests", "repo": "urllib3/urllib3", "commit": "d9f9b0a"},
+ {"kind": "tests", "repo": "agronholm/anyio", "commit": "2c206e9"},
+ {"kind": "tests", "repo": "Kludex/uvicorn", "commit": "f1a1bff"},
+ {"kind": "question", "repo": "psf/black", "commit": "bf0bf0a", "ask": "I ran Black on a folder and some of my files were left alone without a word. Which rules can leave a file out, and in which order do they apply? Tell me where in the code that is decided. Do not change anything.",
+  "need": ["gen_python_files", "gitignore", "--exclude|`exclude`|\\bexclude\\b", "extend[-_]exclude", "force[-_]exclude", "\\binclude\\b"]},
+ {"kind": "question", "repo": "conan-io/conan", "commit": "d1e8d5f", "ask": "How does Conan decide which folder is its home? I want to know everything that can change it, what wins when more than one is set, and what it is when nothing is set. Do not change anything.",
+  "need": ["\\.conanrc", "CONAN_HOME", "\\.conan2", "conan_home"]},
+ {"kind": "question", "repo": "simonw/datasette", "commit": "e4a02a8", "ask": "A table page of our Datasette must never be too slow or too large. Which limits are there for the number of rows and for the time of a query, what are their defaults, and where are they applied? Do not change anything.",
+  "need": ["default_page_size", "\\b100\\b", "max_returned_rows", "sql_time_limit_ms", "\\b1,?000\\b"]},
+ {"kind": "question", "repo": "celery/kombu", "commit": "f2f076e", "ask": "When the broker is down, what does Connection.ensure_connection do if I give it no arguments: how long does it wait between the tries, and when does it give up? Do not change anything.",
+  "need": ["interval_(start|step|max)", "\\b30\\b", "forever|indefinite|infinite|endless|never (gives?|stops?)|no limit|unlimited|unbounded|not give up|without (a )?limit|does ?n.t give up"]}
+]

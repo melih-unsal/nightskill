@@ -410,6 +410,61 @@ def dress(work: Path, arm: str, repo: str, d: Path) -> tuple[list[str], dict[str
     return [], {}
 
 
+ASK = {"feature": "\n\nThat is what should change in this repository. Please do it. Do not commit.", "question": "",
+       "tests": "\n\nThat is what the last commit here did. It came without tests. Please write them, where the project has its tests and in the way it writes them. Change nothing else, and do not commit."}
+IS_TEST = r"(^|/)(tests?|testing|t)/|(^|/)test_[^/]*\.py$"
+
+
+def changed_code(work: Path, task: dict[str, Any]) -> list[str]:
+    """The files of a commit that are not tests."""
+    said = sh("git", "show", "--name-only", "--format=", task["commit"], d=work / "src" / name_of(task["repo"])).stdout
+    return [f for f in said.split("\n") if f and not re.search(IS_TEST, f)]
+
+
+def apply_change(work: Path, task: dict[str, Any], d: Path) -> None:
+    """The commit without its tests, as the last one of the history."""
+    for f in changed_code(work, task):
+        got = subprocess.run(["git", "show", f"{task['commit']}:{f}"], cwd=work / "src" / name_of(task["repo"]), capture_output=True)
+        if got.returncode == 0:
+            (d / f).parent.mkdir(parents=True, exist_ok=True)
+            (d / f).write_bytes(got.stdout)
+        else:
+            (d / f).unlink(missing_ok=True)
+    subprocess.run(["git", "add", "-A"], cwd=d, check=True)
+    subprocess.run(["git", "-c", "user.name=dev", "-c", "user.email=dev@localhost", "commit", "-q", "--no-verify", "-m", task["ask"]], cwd=d, check=True)
+
+
+def proves_nothing(work: Path, task: dict[str, Any], d: Path) -> list[str]:
+    """What is wrong with tests that were written for a change: they have to pass with it, and one of them has to fail without it."""
+    said = sh("git", "status", "--porcelain", "-uall", d=d).stdout
+    files = [f for x in said.split("\n") if (f := x[3:].strip('"')).endswith(".py") and re.search(IS_TEST, f) and (d / f).is_file() and "conftest" not in f]
+    if not files:
+        return ["no tests"]
+    code = [f for f in changed_code(work, task) if f.endswith(".py")]
+    subprocess.run(["git", "checkout", "-q", "HEAD", "--", *code], cwd=d, check=True)
+    after = results(work, task["repo"], d, files)
+    with tempfile.TemporaryDirectory(dir=d.parent) as away:  # the tests before, to know which were broken already
+        old = checkout(work, task["repo"], task["commit"], Path(away) / "old")
+        apply_change(work, task, old)
+        was = results(work, task["repo"], old, [f for f in files if (old / f).exists()]) if any((old / f).exists() for f in files) else {}
+    subprocess.run(["git", "checkout", "-q", "HEAD~1", "--", *code], cwd=d, check=True)
+    before = results(work, task["repo"], d, files)
+    broken = [k for k, ok in after.items() if not ok and was.get(k, True)]
+    return broken or ([] if any(ok and not before.get(k) for k, ok in after.items()) else ["no test fails without the change"])
+
+
+def missing(said: str, need: list[str]) -> list[str]:
+    """The facts that an answer does not name."""
+    return [x for x in need if not re.search(x, said, re.I)]
+
+
+def kinds(work: Path) -> None:
+    """Work of three other kinds (copilot_kinds.json): features, tests for a change, and questions about the code."""
+    known = {t["commit"]: t for f in ("feature", "last") for t in json.loads((work / f"tasks-{f}.json").read_text())}
+    rows = json.loads(Path(__file__).with_name("copilot_kinds.json").read_text())
+    (work / "tasks-kinds.json").write_text(json.dumps([{**known[r["commit"]], **r, "role": "new"} for r in rows], indent=1))
+
+
 def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs") -> dict[str, Any]:
     key = f"{arm}-{name_of(task['repo'])}-{task['commit']}-{n}"
     out = work / top / key
@@ -418,7 +473,10 @@ def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     d = checkout(work, task["repo"], task["commit"], work / "w" / f"{top}-{key}" / name_of(task["repo"]))
-    ask = f"{task['ask']}\n\nThat is what should change in this repository. Please do it. Do not commit."
+    kind = task.get("kind", "feature")
+    if kind == "tests":
+        apply_change(work, task, d)
+    ask = task["ask"] + ASK[kind]
     more, extra = dress(work, arm, task["repo"], d)
     row = {"arm": arm, "repo": task["repo"], "task": task["commit"], "n": n, **claude(work, task["repo"], d, ask, out, more, extra)}
     if (d.parent / "ahead.jsonl").exists():  # what the small model that goes ahead costs is counted too
@@ -431,9 +489,15 @@ def one_run(work: Path, arm: str, task: dict[str, Any], n: int, top: str = "runs
         shutil.rmtree(out)
         raise SystemExit(f"{key}: Claude Code did not run")
     (out / "diff").write_text(sh("git", "diff", d=d).stdout)
-    put_tests(work, task["repo"], task["commit"], d)
-    got = results(work, task["repo"], d, task["tests"])
-    bad = [k for k in task["prove"] + task["keep"] if not got.get(k) and str(work) not in k]
+    if kind == "question":
+        said = [e.get("result") or "" for x in (out / "events.jsonl").open(errors="replace") if x.startswith("{") and (e := json.loads(x)).get("type") == "result"]
+        bad = missing(said[-1] if said else "", task["need"]) + (["it changed the code"] if (out / "diff").read_text() else [])
+    elif kind == "tests":
+        bad = proves_nothing(work, task, d)
+    else:
+        put_tests(work, task["repo"], task["commit"], d)
+        got = results(work, task["repo"], d, task["tests"])
+        bad = [k for k in task["prove"] + task["keep"] if not got.get(k) and str(work) not in k]
     row |= {"ok": not bad, "bad": len(bad), "first_bad": bad[:3]}
     (out / "result.json").write_text(json.dumps(row))
     shutil.rmtree(d.parent, ignore_errors=True)
@@ -452,7 +516,7 @@ def many(work: Path, arm: str, todo: list[dict[str, Any]], times: int, top: str 
 
 WHAT = {"dev": "Fixes that nightskill was developed on", "test": "20 bug fixes in five projects, with the parts of nightskill that were there at first", "held": "18 bug fixes in nine projects that nobody had looked at",
         "last": "15 of 24 bug fixes in twelve projects that nobody had looked at, ended early", "final": "16 bug fixes in eight projects that nobody had looked at, three times on each side",
-        "feature": "17 new features, one in each of 17 projects, three times on each side", "ts": "14 bug fixes in seven TypeScript and JavaScript projects that nobody had looked at, three times on each side"}
+        "feature": "17 new features, one in each of 17 projects, three times on each side", "kinds": "4 new features, tests for 4 changes and 4 questions about code, in 12 projects, once on each side", "ts": "14 bug fixes in seven TypeScript and JavaScript projects that nobody had looked at, three times on each side"}
 
 
 def spread(rows: list[dict[str, Any]], arm: str, base: str, of: str) -> dict[str, Any]:
@@ -503,13 +567,15 @@ def count(work: Path, which: str, out: Path | None) -> None:
         for r in rows:
             r["ahead"] = [{k: v for k, v in x.items() if k != "session"} for x in r.get("ahead", [])]
         said = {"what": os.environ.get("BENCH_WHAT", WHAT[which]), "date": time.strftime("%Y-%m-%d"), "log": f"scripts/bench/copilot.py count {which}"}
-        out.write_text(json.dumps({**said, "model": MODEL, "summary": summary, "tasks": [{k: t[k] for k in ("repo", "commit", "ask", "tests", "role")} for t in json.loads((work / f"tasks-{which}.json").read_text())], "runs": [{k: v for k, v in r.items() if k != "session"} for r in rows]}, indent=1) + "\n")
+        out.write_text(json.dumps({**said, "model": MODEL, "summary": summary, "tasks": [{k: t[k] for k in ("repo", "commit", "kind", "ask", "tests", "need", "role") if k in t} for t in json.loads((work / f"tasks-{which}.json").read_text())], "runs": [{k: v for k, v in r.items() if k != "session"} for r in rows]}, indent=1) + "\n")
 
 
 def main() -> None:
     work, what, *rest = sys.argv[1:]
     w = Path(work).resolve()
-    if what == "tasks":
+    if what == "kinds":
+        kinds(w)
+    elif what == "tasks":
         tasks(w, rest[0])
     elif what == "history":
         many(w, "plain", load(w, rest[0], "history"), 1, "history")

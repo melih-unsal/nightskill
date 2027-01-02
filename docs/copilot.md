@@ -255,4 +255,12 @@ The seventh measurement is that check, on bugs that were not used to choose it: 
 
 It was a success: 6 and 6 of 8 solved, 40% less as billed and 18% less at the same cache price. So since 0.11.3 Haiku does not go ahead of Opus.
 
+The eighth measurement asks about work that is not a bug fix, with Opus and with nightskill 0.11.3 as it is released. Twelve jobs in twelve projects, four of each kind, once on each side:
+
+- **New features:** the first four of the fifth measurement that Sonnet alone solved three times of three. The hidden tests of the project decide.
+- **Writing tests:** the last commit of a project is there without its tests, and Claude writes them. They count when they all pass, and at least one of them fails without the change.
+- **Questions about the code:** nothing is to be changed. An answer counts when it names all facts of a list that was written from the code before any answer was seen.
+
+It is a success when at least as many of the twelve are solved as by Claude Code alone and the cost of all twelve is lower, as billed and at the same cache price, each with a 95 percent range that does not reach zero. The three kinds are shown apart, but four jobs are too few to judge one of them. Its rules were written down before its first run.
+
 All are reported, however they come out.
