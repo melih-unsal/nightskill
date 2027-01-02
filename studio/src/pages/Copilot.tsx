@@ -16,14 +16,15 @@ export function perDay(sessions: Saved['sessions'], now = new Date()) {
   return days;
 }
 
-// The fourth measurement, reports/runs/copilot.json. A test compares these with the file.
-export const MEASURED = { runs: 48, bugs: 16, alone: { usd: 0.223, solved: 38 }, with: { usd: 0.131, solved: 39 } };
+// The fourth and the fifth measurement, reports/runs/copilot*.json. A test compares these with the files.
+export const MEASURED = { runs: 48, bugs: 16, alone: { usd: 0.223, solved: 38 }, with: { usd: 0.131, solved: 39 }, less: { features: 36, typescript: 31 } };
 
 /** What a bug fix cost alone and with nightskill. */
 export function Proof() {
   const t = useText(), m = MEASURED, less = Math.round(100 * (1 - m.with.usd / m.alone.usd));
   return <section className="proof"><h2>{t('copilot.proof', { part: less })}</h2><p>{t('copilot.proof.sub', { n: m.bugs })}</p>
     {(['alone', 'with'] as const).map(k => <div key={k} className={k === 'with' ? 'ours' : undefined}><span>{t(`copilot.proof.${k}`)}<small>{t('copilot.proof.solved', { n: m[k].solved, of: m.runs })}</small></span><i style={{ width: `${62 * m[k].usd / m.alone.usd}%` }} /><b>{usd(m[k].usd, t.lang)}</b></div>)}
+    <p>{t('copilot.proof.more', m.less)}</p>
     <p><a href={`${DOCS}copilot/#what-came-out`} target="_blank" rel="noreferrer">{t('copilot.proof.how')}</a></p></section>;
 }
 

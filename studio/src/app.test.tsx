@@ -64,6 +64,8 @@ describe('what the copilot saved in the measurement', () => {
   it('is the number in the runs, on the web too', () => {
     const { plain, nightskill } = JSON.parse(readFileSync(`${__dirname}/../../reports/runs/copilot.json`, 'utf8')).summary;
     for (const [side, run] of [[MEASURED.alone, plain], [MEASURED.with, nightskill]]) { expect(run.right).toBe(`${side.solved} of ${MEASURED.runs}`); expect(side.usd).toBeCloseTo(run['mean cost'], 3); }
+    const runs = (f: string) => JSON.parse(readFileSync(`${__dirname}/../../reports/runs/copilot-${f}.json`, 'utf8')).summary.nightskill['cost against plain'];
+    for (const [f, part] of Object.entries(MEASURED.less)) { expect(Math.round(-100 * runs(f).change)).toBe(part); const [less, all] = runs(f)['tasks cheaper'].split(' of '); expect(less).toBe(all); }
     change({ lang: 'en' });
     render(<CopilotOnWeb />);
     screen.getByText('A bug fix for 41% less');
