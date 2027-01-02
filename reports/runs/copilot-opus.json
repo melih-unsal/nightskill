@@ -1,0 +1,569 @@
+{
+ "what": "8 bug fixes of the fourth measurement with a larger model, once on each side",
+ "date": "2027-01-02",
+ "log": "BENCH_TOP=runs-six-opus scripts/bench/copilot.py count final",
+ "model": "claude-opus-5-6",
+ "summary": {
+  "plain": {
+   "right": "7 of 8",
+   "mean tokens": 228097.4,
+   "mean cost": 0.44695,
+   "mean cost, same cache": 0.33709,
+   "mean turns": 7.5,
+   "mean outputTokens": 5841.2,
+   "mean cacheReadInputTokens": 185625.4,
+   "mean cacheCreationInputTokens": 36619
+  },
+  "nightskill": {
+   "right": "7 of 8",
+   "mean tokens": 282381.5,
+   "mean cost": 0.33494,
+   "mean cost, same cache": 0.33494,
+   "mean turns": 8.6,
+   "mean outputTokens": 6403.4,
+   "mean cacheReadInputTokens": 149027.5,
+   "mean cacheCreationInputTokens": 34086.8,
+   "cost against plain": {
+    "change": -0.251,
+    "95 percent": [
+     -0.35,
+     -0.156
+    ],
+    "tasks cheaper": "8 of 8",
+    "typical": -0.276
+   },
+   "cost, same cache against plain": {
+    "change": -0.006,
+    "95 percent": [
+     -0.127,
+     0.105
+    ],
+    "tasks cheaper": "4 of 8",
+    "typical": -0.037
+   },
+   "tokens against plain": {
+    "change": 0.238,
+    "95 percent": [
+     0.039,
+     0.436
+    ],
+    "tasks cheaper": "1 of 8",
+    "typical": 0.183
+   },
+   "turns against plain": {
+    "change": 0.15,
+    "95 percent": [
+     -0.086,
+     0.396
+    ],
+    "tasks cheaper": "2 of 8",
+    "typical": 0.109
+   }
+  }
+ },
+ "tasks": [
+  {
+   "repo": "pyparsing/pyparsing",
+   "commit": "850e787",
+   "ask": "Keep a single optional repetition as Opt\n\n* Keep a single optional repetition as Opt.\n\nexpr[0, 1] was a ZeroOrMore, so a results name stored a list even when one value matched and stored an empty list when nothing matched. One optional element is Opt again. Larger bounds still use ZeroOrMore.\n\n* Add CHANGES entry.",
+   "tests": [
+    "tests/test_unit.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "wntrblm/nox",
+   "commit": "24c920b",
+   "ask": "fix: apply parametrize ids/tags to Param values that don't set their own\n\n* fix: keep explicit empty tags on Param in parametrize\n\nThe decorator's tags replaced an explicit `tags=[]` on a Param, because it looked the same as tags that were not given. Record whether tags were given, and only fill them in when they were not.",
+   "tests": [
+    "tests/test__parametrize.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "lepture/mistune",
+   "commit": "18af19b",
+   "ask": "Fix indented definition-list markers",
+   "tests": [
+    "tests/test_def_list.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "executablebooks/markdown-it-py",
+   "commit": "44b9eac",
+   "ask": "\ud83d\udc1b FIX: Bind callable render rules that are not descriptors\n\nadd_render_rule bound every rule with `function.__get__`, so a callable\nobject raised AttributeError, and so did a functools.partial before Python\n3.13. On 3.13, partial has a __get__ that warns and returns it unbound, so\nthe rule failed at render time. Rules with no __get__, and every partial,\nare now bound with MethodType; plain functions and other descriptors are\nbound as before. Tests cover a partial, a callable object and a bound method.",
+   "tests": [
+    "tests/test_api/test_plugin_creation.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "getpelican/pelican",
+   "commit": "d62405e",
+   "ask": "fix: Discover setuptools editable namespace plugins\n\nSetuptools' default (PEP 660) editable install does not add the\nproject's packages to the namespace package's __path__; it exposes\nthem through an import hook instead. pkgutil.iter_modules() only\nscans __path__, so such plugins were neither listed by\npelican-plugins nor auto-registered, and PLUGINS = [\"myplugin\"]\nfailed with \"Cannot load plugin\".\n\nDiscover the plugins recorded in the import hook's MAPPING, and, for\nan explicitly named plugin without a dot, fall back to find_spec()\non pelican.plugins.<name> before treating it as a legacy plugin.\nDiscovery through __path__ keeps precedence, and the fallback covers\nany build backend whose editable mode relies on an import hook.",
+   "tests": [
+    "pelican/tests/test_plugins.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "scrapy/parsel",
+   "commit": "812222d",
+   "ask": "Fix memory leak from cached XPath evaluators with EXSLT namespaces",
+   "tests": [
+    "tests/test_selector.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "scrapinghub/dateparser",
+   "commit": "3ab473b",
+   "ask": "Stop month-end days from drifting in date_range()\n\ndate_range() added the step to the previous date. When a months or\nyears step clipped the day to fit a shorter month (Jan 31 + 1 month is\nFeb 29 in 2024), the clipped day carried over to every later date: a\nmonthly range from Jan 31 gave Jan 31, Feb 29, Mar 29, Apr 29, and a\nyearly range from Feb 29, 2024 gave Feb 28, 2028.\n\nWhen the step has a months or years part, compute each date as begin\nplus a multiple of the step instead. The multiple is a running sum of\nthe step, because relativedelta * n truncates fractional units such as\nhours=1.5.\n\nSteps without months or years cannot clip a day, so they keep the old\nloop and give exactly the same dates as before. Counting them from\nbegin would round a step that is not a whole number of microseconds\nonce instead of on every addition, which moves dates by a microsecond\nand can change the number of dates near end.\n\nMonths and years steps that never clip a day give the same dates as\nbefore. A step that mixes months or years with smaller units is now\nalso counted from begin, so months=1, days=15 from Jan 20, 2024 gives\nApr 19 as the third date instead of Apr 21. The edge case that yields\nend when the first date past it falls in its month is unchanged and\nstill yields end once; with a month-end begin, end can now take the\nplace of a drifted day (Jan 31 to Mar 30, 2024 gives Jan 31, Feb 29,\nMar 30, not Mar 29). A years step from Feb 29 can yield one date fewer\nwhen end falls between the drifted Feb 28 and the correct Feb 29.",
+   "tests": [
+    "tests/test_date.py"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "jd/tenacity",
+   "commit": "b6201ec",
+   "ask": "fix: only treat None and 0 as \"no wait\"\n\nBaseRetrying skipped the wait strategy whenever it was falsy, so a\ncallable strategy that is an empty container or defines __bool__ was\nnever called. Match the \"no wait\" values (None, 0, and sum([]) over no\nstrategies) explicitly, and replace them with wait_none() at construction\nso both the sync and async loops just call the strategy. This drops the\ntruthy-bool type: ignore in both _run_wait.\n\nSupersedes.\n\nChange-Id: Ic5b013f36c168a6c387ad912840c4ab944c72f4b",
+   "tests": [
+    "tests/test_tenacity.py"
+   ],
+   "role": "new"
+  }
+ ],
+ "runs": [
+  {
+   "arm": "nightskill",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 0,
+   "seconds": 199.2,
+   "turns": 6,
+   "cost": 0.277176515,
+   "tokens": 173120,
+   "inputTokens": 8,
+   "outputTokens": 5211,
+   "cacheReadInputTokens": 64507,
+   "cacheCreationInputTokens": 30924,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798876004.4721532,
+     "seconds": 17.1,
+     "usd": 0.005403115,
+     "tokens": 72470,
+     "named": [
+      "dateparser/date.py",
+      "tests/test_date.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.277177
+  },
+  {
+   "arm": "nightskill",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 0,
+   "seconds": 93.8,
+   "turns": 6,
+   "cost": 0.275015095,
+   "tokens": 233088,
+   "inputTokens": 12,
+   "outputTokens": 5621,
+   "cacheReadInputTokens": 132504,
+   "cacheCreationInputTokens": 26110,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798875750.0998218,
+     "seconds": 9.6,
+     "usd": 0.005496295,
+     "tokens": 68841,
+     "named": [
+      "markdown_it/main.py",
+      "markdown_it/renderer.py",
+      "tests/test_api/test_main.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.275015
+  },
+  {
+   "arm": "nightskill",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 0,
+   "seconds": 50.6,
+   "turns": 6,
+   "cost": 0.18425961000000002,
+   "tokens": 147080,
+   "inputTokens": 8,
+   "outputTokens": 3606,
+   "cacheReadInputTokens": 62400,
+   "cacheCreationInputTokens": 18937,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798875698.4574714,
+     "seconds": 12.5,
+     "usd": 0.00494261,
+     "tokens": 62129,
+     "named": [
+      "src/mistune/plugins/def_list.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.18426
+  },
+  {
+   "arm": "nightskill",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 0,
+   "seconds": 59.0,
+   "turns": 6,
+   "cost": 0.234975435,
+   "tokens": 182555,
+   "inputTokens": 6,
+   "outputTokens": 2989,
+   "cacheReadInputTokens": 43108,
+   "cacheCreationInputTokens": 32134,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798875636.329793,
+     "seconds": 10.2,
+     "usd": 0.005879835,
+     "tokens": 104318,
+     "named": [
+      "nox/_parametrize.py",
+      "nox/_decorators.py",
+      "tests/test__parametrize.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.234975
+  },
+  {
+   "arm": "nightskill",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 0,
+   "seconds": 275.0,
+   "turns": 14,
+   "cost": 0.5912887099999999,
+   "tokens": 561516,
+   "inputTokens": 20,
+   "outputTokens": 12432,
+   "cacheReadInputTokens": 350038,
+   "cacheCreationInputTokens": 52335,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798875848.3975112,
+     "seconds": 14.2,
+     "usd": 0.0069425500000000005,
+     "tokens": 97199,
+     "named": [
+      "parsel/selector.py",
+      "parsel/xpathfuncs.py"
+     ]
+    },
+    {
+     "at": 1798876036.5709035,
+     "seconds": 11.3,
+     "usd": 0.0039435600000000005,
+     "tokens": 49492,
+     "named": [
+      "parsel/xpathfuncs.py",
+      "parsel/selector.py",
+      "tests/test_xpathfuncs.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.591289
+  },
+  {
+   "arm": "nightskill",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 0,
+   "seconds": 185.0,
+   "turns": 7,
+   "cost": 0.375044025,
+   "tokens": 260370,
+   "inputTokens": 10,
+   "outputTokens": 7746,
+   "cacheReadInputTokens": 125401,
+   "cacheCreationInputTokens": 37917,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798875813.8126044,
+     "seconds": 8.5,
+     "usd": 0.005418825,
+     "tokens": 89296,
+     "named": [
+      "pelican/plugins/_utils.py",
+      "pelican/__init__.py",
+      "pelican/tests/test_plugins.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.375044
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 0,
+   "seconds": 144.3,
+   "turns": 12,
+   "cost": 0.42017432000000005,
+   "tokens": 394581,
+   "inputTokens": 14,
+   "outputTokens": 7565,
+   "cacheReadInputTokens": 225853,
+   "cacheCreationInputTokens": 43014,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798875636.2765489,
+     "seconds": 20.5,
+     "usd": 0.00857772,
+     "tokens": 118135,
+     "named": [
+      "pyparsing/core.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.420174
+  },
+  {
+   "arm": "nightskill",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 0,
+   "seconds": 82.5,
+   "turns": 12,
+   "cost": 0.32159618500000003,
+   "tokens": 306742,
+   "inputTokens": 14,
+   "outputTokens": 6057,
+   "cacheReadInputTokens": 188409,
+   "cacheCreationInputTokens": 31323,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798876124.4121213,
+     "seconds": 20.3,
+     "usd": 0.006103384999999999,
+     "tokens": 80939,
+     "named": [
+      "tenacity/__init__.py",
+      "tenacity/asyncio/__init__.py",
+      "tests/test_tenacity.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.321596
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 0,
+   "seconds": 47.6,
+   "turns": 6,
+   "cost": 0.308177,
+   "tokens": 160419,
+   "inputTokens": 10,
+   "outputTokens": 4698,
+   "cacheReadInputTokens": 132245,
+   "cacheCreationInputTokens": 23466,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.237779,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 0,
+   "seconds": 88.6,
+   "turns": 8,
+   "cost": 0.4476464,
+   "tokens": 290357,
+   "inputTokens": 14,
+   "outputTokens": 5478,
+   "cacheReadInputTokens": 248832,
+   "cacheCreationInputTokens": 36033,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.339547,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 0,
+   "seconds": 41.5,
+   "turns": 5,
+   "cost": 0.3422912,
+   "tokens": 135797,
+   "inputTokens": 8,
+   "outputTokens": 3968,
+   "cacheReadInputTokens": 101496,
+   "cacheCreationInputTokens": 30325,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.251316,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 0,
+   "seconds": 86.5,
+   "turns": 9,
+   "cost": 0.4117906,
+   "tokens": 169462,
+   "inputTokens": 10,
+   "outputTokens": 3383,
+   "cacheReadInputTokens": 126213,
+   "cacheCreationInputTokens": 39856,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.292223,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 0,
+   "seconds": 227.6,
+   "turns": 11,
+   "cost": 0.6283986,
+   "tokens": 343565,
+   "inputTokens": 16,
+   "outputTokens": 9887,
+   "cacheReadInputTokens": 287013,
+   "cacheCreationInputTokens": 46649,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.488452,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 0,
+   "seconds": 110.4,
+   "turns": 6,
+   "cost": 0.4893314,
+   "tokens": 194778,
+   "inputTokens": 10,
+   "outputTokens": 9532,
+   "cacheReadInputTokens": 151697,
+   "cacheCreationInputTokens": 33539,
+   "end": "success",
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.388714,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 0,
+   "seconds": 136.8,
+   "turns": 8,
+   "cost": 0.5554644000000001,
+   "tokens": 289282,
+   "inputTokens": 14,
+   "outputTokens": 6086,
+   "cacheReadInputTokens": 234842,
+   "cacheCreationInputTokens": 48340,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.410444,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 0,
+   "seconds": 41.2,
+   "turns": 7,
+   "cost": 0.392493,
+   "tokens": 241119,
+   "inputTokens": 12,
+   "outputTokens": 3698,
+   "cacheReadInputTokens": 202665,
+   "cacheCreationInputTokens": 34744,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.288261,
+   "ahead": []
+  }
+ ]
+}
