@@ -1,5 +1,5 @@
 {
- "what": "8 bug fixes of the fourth measurement with a larger model, once on each side",
+ "what": "8 bug fixes of the fourth measurement with a larger model, once on each side, and two changes tried on them",
  "date": "2027-01-02",
  "log": "BENCH_TOP=runs-six-opus scripts/bench/copilot.py count final",
  "model": "claude-opus-5-6",
@@ -58,6 +58,98 @@
     ],
     "tasks cheaper": "2 of 8",
     "typical": 0.109
+   }
+  },
+  "nightskill-trim-notes-cache-find": {
+   "right": "7 of 8",
+   "mean tokens": 157402.2,
+   "mean cost": 0.29606,
+   "mean cost, same cache": 0.29606,
+   "mean turns": 7.8,
+   "mean outputTokens": 5614.9,
+   "mean cacheReadInputTokens": 119826.8,
+   "mean cacheCreationInputTokens": 31949.9,
+   "cost against plain": {
+    "change": -0.338,
+    "95 percent": [
+     -0.404,
+     -0.26
+    ],
+    "tasks cheaper": "8 of 8",
+    "typical": -0.346
+   },
+   "cost, same cache against plain": {
+    "change": -0.122,
+    "95 percent": [
+     -0.202,
+     -0.032
+    ],
+    "tasks cheaper": "7 of 8",
+    "typical": -0.13
+   },
+   "tokens against plain": {
+    "change": -0.31,
+    "95 percent": [
+     -0.394,
+     -0.182
+    ],
+    "tasks cheaper": "7 of 8",
+    "typical": -0.329
+   },
+   "turns against plain": {
+    "change": 0.033,
+    "95 percent": [
+     -0.148,
+     0.25
+    ],
+    "tasks cheaper": "3 of 8",
+    "typical": 0.011
+   }
+  },
+  "nightskill-trim-notes-cache-find-ahead-list": {
+   "right": "6 of 8",
+   "mean tokens": 251729.8,
+   "mean cost": 0.29239,
+   "mean cost, same cache": 0.29239,
+   "mean turns": 7.2,
+   "mean outputTokens": 5519.2,
+   "mean cacheReadInputTokens": 118521.1,
+   "mean cacheCreationInputTokens": 30333.5,
+   "cost against plain": {
+    "change": -0.346,
+    "95 percent": [
+     -0.438,
+     -0.259
+    ],
+    "tasks cheaper": "8 of 8",
+    "typical": -0.362
+   },
+   "cost, same cache against plain": {
+    "change": -0.133,
+    "95 percent": [
+     -0.237,
+     -0.034
+    ],
+    "tasks cheaper": "6 of 8",
+    "typical": -0.152
+   },
+   "tokens against plain": {
+    "change": 0.104,
+    "95 percent": [
+     -0.073,
+     0.274
+    ],
+    "tasks cheaper": "2 of 8",
+    "typical": 0.081
+   },
+   "turns against plain": {
+    "change": -0.033,
+    "95 percent": [
+     -0.224,
+     0.15
+    ],
+    "tasks cheaper": "4 of 8",
+    "typical": -0.067
    }
   }
  },
@@ -400,6 +492,426 @@
    "bad": 0,
    "first_bad": [],
    "cost, same cache": 0.321596
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find-ahead-list",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 0,
+   "seconds": 185.7,
+   "turns": 4,
+   "cost": 0.253050205,
+   "tokens": 192631,
+   "inputTokens": 8,
+   "outputTokens": 4820,
+   "cacheReadInputTokens": 57831,
+   "cacheCreationInputTokens": 27941,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798882442.1741247,
+     "seconds": 9.8,
+     "usd": 0.005347005,
+     "tokens": 102031,
+     "named": [
+      "dateparser/date.py",
+      "tests/test_date.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.25305
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find-ahead-list",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 0,
+   "seconds": 92.1,
+   "turns": 7,
+   "cost": 0.258224635,
+   "tokens": 260014,
+   "inputTokens": 12,
+   "outputTokens": 4540,
+   "cacheReadInputTokens": 136714,
+   "cacheCreationInputTokens": 26687,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798882299.0900586,
+     "seconds": 10.3,
+     "usd": 0.006598835,
+     "tokens": 92061,
+     "named": [
+      "markdown_it/main.py",
+      "markdown_it/renderer.py",
+      "tests/test_api/test_main.py",
+      "tests/test_api/test_renderer_results.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.258225
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find-ahead-list",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 0,
+   "seconds": 41.2,
+   "turns": 5,
+   "cost": 0.17876866,
+   "tokens": 137430,
+   "inputTokens": 8,
+   "outputTokens": 3275,
+   "cacheReadInputTokens": 54885,
+   "cacheCreationInputTokens": 19528,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798882257.3312237,
+     "seconds": 9.4,
+     "usd": 0.00461966,
+     "tokens": 59734,
+     "named": [
+      "src/mistune/plugins/def_list.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 2,
+   "first_bad": [
+    "tests.test_def_list::test_indented_definition_preserves_continuation_blocks[plain]",
+    "tests.test_def_list::test_indented_definition_preserves_continuation_blocks[speedup]"
+   ],
+   "cost, same cache": 0.178769
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find-ahead-list",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 0,
+   "seconds": 71.5,
+   "turns": 5,
+   "cost": 0.201613775,
+   "tokens": 180956,
+   "inputTokens": 6,
+   "outputTokens": 3024,
+   "cacheReadInputTokens": 43968,
+   "cacheCreationInputTokens": 25080,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798882183.9617672,
+     "seconds": 13.4,
+     "usd": 0.006916175,
+     "tokens": 108878,
+     "named": [
+      "nox/_parametrize.py",
+      "nox/_decorators.py",
+      "tests/test__parametrize.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.201614
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find-ahead-list",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 0,
+   "seconds": 124.5,
+   "turns": 13,
+   "cost": 0.51448101,
+   "tokens": 459728,
+   "inputTokens": 16,
+   "outputTokens": 9004,
+   "cacheReadInputTokens": 282162,
+   "cacheCreationInputTokens": 54042,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798882391.544592,
+     "seconds": 16.6,
+     "usd": 0.00769461,
+     "tokens": 114504,
+     "named": [
+      "parsel/selector.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.514481
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find-ahead-list",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 0,
+   "seconds": 107.9,
+   "turns": 8,
+   "cost": 0.36209781,
+   "tokens": 208582,
+   "inputTokens": 10,
+   "outputTokens": 9162,
+   "cacheReadInputTokens": 103007,
+   "cacheCreationInputTokens": 30658,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798882326.9408402,
+     "seconds": 8.7,
+     "usd": 0.00492641,
+     "tokens": 65745,
+     "named": [
+      "pelican/plugins/_utils.py"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.362098
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find-ahead-list",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 0,
+   "seconds": 109.4,
+   "turns": 7,
+   "cost": 0.29644755,
+   "tokens": 220295,
+   "inputTokens": 8,
+   "outputTokens": 5489,
+   "cacheReadInputTokens": 80375,
+   "cacheCreationInputTokens": 32618,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798882183.868997,
+     "seconds": 17.4,
+     "usd": 0.00747055,
+     "tokens": 101805,
+     "named": [
+      "pyparsing/core.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.296448
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find-ahead-list",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 0,
+   "seconds": 84.8,
+   "turns": 9,
+   "cost": 0.27446912,
+   "tokens": 354202,
+   "inputTokens": 16,
+   "outputTokens": 4840,
+   "cacheReadInputTokens": 189227,
+   "cacheCreationInputTokens": 26114,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798882517.399649,
+     "seconds": 30.2,
+     "usd": 0.009189720000000002,
+     "tokens": 134005,
+     "named": [
+      "tenacity/__init__.py",
+      "tenacity/asyncio/__init__.py",
+      "tenacity/wait.py",
+      "tests/test_tenacity.py"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.274469
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "scrapinghub/dateparser",
+   "task": "3ab473b",
+   "n": 0,
+   "seconds": 180.8,
+   "turns": 4,
+   "cost": 0.2374056,
+   "tokens": 102982,
+   "inputTokens": 8,
+   "outputTokens": 4594,
+   "cacheReadInputTokens": 72168,
+   "cacheCreationInputTokens": 26212,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.237406,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "executablebooks/markdown-it-py",
+   "task": "44b9eac",
+   "n": 0,
+   "seconds": 82.7,
+   "turns": 9,
+   "cost": 0.29451720000000003,
+   "tokens": 199213,
+   "inputTokens": 14,
+   "outputTokens": 5793,
+   "cacheReadInputTokens": 164256,
+   "cacheCreationInputTokens": 29150,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.294517,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "lepture/mistune",
+   "task": "18af19b",
+   "n": 0,
+   "seconds": 33.3,
+   "turns": 5,
+   "cost": 0.1597924,
+   "tokens": 79752,
+   "inputTokens": 8,
+   "outputTokens": 3022,
+   "cacheReadInputTokens": 59227,
+   "cacheCreationInputTokens": 17495,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.159792,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "wntrblm/nox",
+   "task": "24c920b",
+   "n": 0,
+   "seconds": 61.7,
+   "turns": 6,
+   "cost": 0.2523168,
+   "tokens": 84654,
+   "inputTokens": 6,
+   "outputTokens": 3264,
+   "cacheReadInputTokens": 45814,
+   "cacheCreationInputTokens": 35570,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.252317,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "scrapy/parsel",
+   "task": "812222d",
+   "n": 0,
+   "seconds": 192.5,
+   "turns": 10,
+   "cost": 0.383935,
+   "tokens": 223761,
+   "inputTokens": 14,
+   "outputTokens": 8152,
+   "cacheReadInputTokens": 178570,
+   "cacheCreationInputTokens": 37025,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.383935,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "getpelican/pelican",
+   "task": "d62405e",
+   "n": 0,
+   "seconds": 127.2,
+   "turns": 10,
+   "cost": 0.412495,
+   "tokens": 222948,
+   "inputTokens": 14,
+   "outputTokens": 9727,
+   "cacheReadInputTokens": 176695,
+   "cacheCreationInputTokens": 36512,
+   "end": "success",
+   "ok": false,
+   "bad": 12,
+   "first_bad": [
+    "pelican.tests.test_plugins.PluginTest::test_blinker_is_ordered",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins",
+    "pelican.tests.test_plugins.PluginTest::test_get_namespace_plugins_editable_install_dedupes"
+   ],
+   "cost, same cache": 0.412495,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "pyparsing/pyparsing",
+   "task": "850e787",
+   "n": 0,
+   "seconds": 114.6,
+   "turns": 9,
+   "cost": 0.3447916,
+   "tokens": 185615,
+   "inputTokens": 12,
+   "outputTokens": 5625,
+   "cacheReadInputTokens": 139093,
+   "cacheCreationInputTokens": 40885,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.344792,
+   "ahead": []
+  },
+  {
+   "arm": "nightskill-trim-notes-cache-find",
+   "repo": "jd/tenacity",
+   "task": "b6201ec",
+   "n": 0,
+   "seconds": 49.7,
+   "turns": 9,
+   "cost": 0.2831882,
+   "tokens": 160293,
+   "inputTokens": 10,
+   "outputTokens": 4742,
+   "cacheReadInputTokens": 122791,
+   "cacheCreationInputTokens": 32750,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.283188,
+   "ahead": []
   },
   {
    "arm": "plain",
