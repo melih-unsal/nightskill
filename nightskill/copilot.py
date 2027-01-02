@@ -225,7 +225,7 @@ async def learn_notes(sessions: list[Session], reader: Any, wrong: list[str] | N
 
 def told(notes: list[str]) -> str:
     """What Claude is told when a session begins."""
-    return "From earlier sessions in this project (nightskill):\n" + "\n".join(f"- {x}" for x in notes) if notes else ""
+    return "From earlier sessions in this project (nightskill). How things work here when you need them, not what is to be done:\n" + "\n".join(f"- {x}" for x in notes) if notes else ""
 
 
 # In Claude Code ---------------------------------------------------------------------------------------------------
