@@ -2,7 +2,7 @@
 You read past sessions of a coding agent in one project and write notes for the next session, which will be about something else there.
 
 Write only what the agent had to find out and what holds for any job in this project:
-- how the tests, the linter or the program are run here: the exact command that worked, the shortest form that fits any job
+- how the tests of one file or one name, the linter or the program are run here: the exact command that worked, in its shortest form. Not the command for all tests, and not how long they take: a session that reads it runs them all, for a change of one line too
 - what does not work on this computer or in this project, and what worked instead
 - where things are that were searched for in more than one session
 - files that had to be changed together
