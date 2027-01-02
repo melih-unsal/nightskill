@@ -87,6 +87,8 @@ Each idea was tried on past fixes whose places are known, and had to hold on pro
 | Showing Haiku the earlier changes that are most like the request | 1 point more, range from 1 less to 3 more | no |
 | Each project tunes the finder on its own past | 62% instead of 65% | no |
 | Stopping Claude when it does the same again | in 169 sessions with 1,340 calls Sonnet never made the same call twice, so there is nothing to stop | no |
+| Code only when the first place is clearly ahead of the next file | the right file is among the first two in 89% then, and in 70% otherwise, 1,108 changes of every kind | yes |
+| More ordinary words left out of a request | no change, 1,108 changes | no |
 | Haiku ahead of Opus | a fix was 12% cheaper without, at the same cache price, 8 bugs | no, only ahead of the others |
 | The same general advice with every request, "try the cases beside it as well" | Sonnet wrote much more, and most of the saving was gone | no |
 
@@ -191,9 +193,31 @@ With Opus nightskill works without the search by Haiku, and names the place in t
 
 Opus alone already looks at many places in one step, which leaves little for a search before it to save. Since this was chosen by these eight, the table above it, on bugs that had no part in the choice, is the one that counts.
 
+#### Other work with Opus
+
+Twelve jobs in twelve projects that are no bug fixes: four new features, tests for four changes, and four questions about the code. Once on each side:
+
+| | Claude Code alone | with nightskill 0.11.3 | change | 95 percent range |
+| --- | --- | --- | --- | --- |
+| Solved | 11 of 12 | 11 of 12 | the same | |
+| Cost of a job, as billed | $0.370 | $0.268 | **28% less** | 17% to 37% less |
+| Cost at the same cache price | $0.270 | $0.268 | 1% less | 15% less to 14% more |
+| Tokens | 183,000 | 150,000 | 18% fewer | 37% fewer to 8% more |
+| Steps | 6.2 | 6.8 | 10% more | 7% fewer to 26% more |
+
+As billed 11 of the 12 were cheaper, on a subscription that is what counts. At the same cache price nothing was left, so by [its own rules](#does-it-work-how-it-is-measured) this measurement is not a success. We looked for the reasons:
+
+- **Notes that asked for too much.** A note told how all tests of a project are run, and that it takes a minute. So Claude ran them all after a small change, which it did not do alone, and some jobs took twice as long or more. Notes now say how the tests of one file are run.
+- **Code from a place that was only a guess.** For a question in everyday words the places can be wrong. In 1,108 past changes of 62 projects the finder has the right file among its first two in 89% when its first place is clearly ahead, and in 70% otherwise. Now it says so when it is not sure, and sends the names of the places without their code.
+
+Both come with 0.11.4, and the table above is from before them.
+
+The finder itself is not made for bugs only. On the same past changes it has the right file among the first two for 82% of the fixes, 76% of the new features and 83% of all other changes.
+[The script](https://github.com/melih-unsal/nightskill/blob/main/scripts/bench/copilot_sure.py) needs no model and runs on any folder with git clones.
+
 ### The measurements before
 
-The bug fixes in Python are the fourth measurement, the new features and TypeScript are the fifth, and those with Opus are the sixth and the seventh. The ones before led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
+The bug fixes in Python are the fourth measurement, the new features and TypeScript are the fifth, and those with Opus are the sixth, the seventh and the eighth. The ones before led to this version, and all of them are [told below](#does-it-work-how-it-is-measured):
 
 | | Tasks | Solved, alone and with nightskill | Cost as billed | At the same cache price |
 | --- | --- | --- | --- | --- |
@@ -202,6 +226,7 @@ The bug fixes in Python are the fourth measurement, the new features and TypeScr
 | **Fourth, Sonnet** | **16, three times each** | **38 and 39 of 48** | **41% less (37% to 46%)** | **24% less** |
 | **Fifth, Sonnet, new features** | **17, three times each** | **25 and 26 of 51** | **36% less (32% to 40%)** | **17% less** |
 | **Fifth, Sonnet, TypeScript and JavaScript** | **14, three times each** | **24 and 28 of 42** | **31% less (27% to 36%)** | **11% less** |
+| Eighth, Opus, no bug fixes | 12, once each | 11 and 11 of 12 | 28% less (17% to 37%) | 1% less |
 | Sixth, Opus, with Haiku ahead | 8, once each | 7 and 7 of 8 | 25% less (16% to 35%) | 1% less |
 | **Seventh, Opus, without Haiku** | **8 others, once each** | **6 and 6 of 8** | **40% less (31% to 48%)** | **18% less** |
 
@@ -262,5 +287,7 @@ The eighth measurement asks about work that is not a bug fix, with Opus and with
 - **Questions about the code:** nothing is to be changed. An answer counts when it names all facts of a list that was written from the code before any answer was seen.
 
 It is a success when at least as many of the twelve are solved as by Claude Code alone and the cost of all twelve is lower, as billed and at the same cache price, each with a 95 percent range that does not reach zero. The three kinds are shown apart, but four jobs are too few to judge one of them. Its rules were written down before its first run.
+
+It was not a success: 28% less as billed, but only 1% less at the same cache price. The first count was 11 and 10 of 12. The tests that Claude had written for uvicorn with nightskill were in a file that needs the package httpx2, and that was missing where they were graded. With the package on both sides they pass with the change and fail without it, so we count 11 and 11. The report has both.
 
 All are reported, however they come out.
