@@ -20,7 +20,7 @@ nightskill copilot on
   your sessions, and one click takes it away.
 - **Jobs that come back are still one call.** [How that works](../jobs.md).
 - **You see what it saves.** `nightskill copilot` in the terminal, `nightskill copilot open` as a page, a page in the [desktop app](../app.md), and an
-  [extension for VS Code](https://github.com/melih-unsal/nightskill/releases/latest/download/nightskill-copilot.vsix) with the number in the status bar. It counts
+  [extension for VS Code](https://marketplace.visualstudio.com/items?itemName=nightskill.nightskill-copilot) with the number in the status bar. It counts
   tokens that were not sent, and estimates nothing.
 - **Off means off.** `nightskill copilot off` takes back exactly what was added to the settings of Claude Code.
 
