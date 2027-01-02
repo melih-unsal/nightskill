@@ -1,0 +1,2657 @@
+{
+ "what": "14 bug fixes in seven TypeScript and JavaScript projects that nobody had looked at, three times on each side",
+ "date": "2027-01-02",
+ "log": "scripts/bench/copilot.py count ts",
+ "model": "claude-sonnet-5-6",
+ "summary": {
+  "plain": {
+   "right": "24 of 42",
+   "mean tokens": 268863.2,
+   "mean cost": 0.21201,
+   "mean cost, same cache": 0.16414,
+   "mean turns": 7.4,
+   "mean outputTokens": 6124.8,
+   "mean cacheReadInputTokens": 230810.8,
+   "mean cacheCreationInputTokens": 31914.1
+  },
+  "nightskill": {
+   "right": "28 of 42",
+   "mean tokens": 275341.9,
+   "mean cost": 0.14558,
+   "mean cost, same cache": 0.14558,
+   "mean turns": 6.8,
+   "mean outputTokens": 5564.0,
+   "mean cacheReadInputTokens": 132275.6,
+   "mean cacheCreationInputTokens": 28013.7,
+   "cost against plain": {
+    "change": -0.313,
+    "95 percent": [
+     -0.361,
+     -0.266
+    ],
+    "tasks cheaper": "14 of 14",
+    "typical": -0.335
+   },
+   "cost, same cache against plain": {
+    "change": -0.113,
+    "95 percent": [
+     -0.172,
+     -0.051
+    ],
+    "tasks cheaper": "12 of 14",
+    "typical": -0.136
+   },
+   "tokens against plain": {
+    "change": 0.024,
+    "95 percent": [
+     -0.04,
+     0.08
+    ],
+    "tasks cheaper": "4 of 14",
+    "typical": 0.026
+   },
+   "turns against plain": {
+    "change": -0.077,
+    "95 percent": [
+     -0.171,
+     0.012
+    ],
+    "tasks cheaper": "7 of 14",
+    "typical": -0.112
+   }
+  }
+ },
+ "tasks": [
+  {
+   "repo": "unjs/unstorage",
+   "commit": "a69b4d3",
+   "ask": "fix(memory): preserve TTLs beyond the native timer limit\n\nNames to use: schedule",
+   "tests": [
+    "test/drivers/memory.test.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "unjs/unstorage",
+   "commit": "09740a8",
+   "ask": "fix(vercel-runtime-cache): resolve the request cache on every call",
+   "tests": [
+    "test/drivers/vercel-runtime-cache.test.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "unjs/unstorage",
+   "commit": "884502a",
+   "ask": "fix(cloudflare-cache-binding): encode key segments in cache urls",
+   "tests": [
+    "test/drivers/cloudflare-cache-binding-fake.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "unjs/unstorage",
+   "commit": "5ab2f71",
+   "ask": "fix(server): ignore query for base keys and reject HEAD/PUT on base keys",
+   "tests": [
+    "test/server.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "unjs/unstorage",
+   "commit": "8595e68",
+   "ask": "fix(netlify-blobs): reject control characters and leading/trailing spaces in keys\n\nNames to use: controls, u0000",
+   "tests": [
+    "test/drivers/netlify-blobs.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pmndrs/jotai",
+   "commit": "bb53a45",
+   "ask": "fix(internals): abort the previous promise when a read throws\n\n* fix(react): do not reuse a settled continuable promise for another promise\n\nA continuable promise stayed cached for every promise it had followed. After\nit settled with an error or with the value of another promise, going back to\na pending promise showed that old error or value.",
+   "tests": [
+    "tests/react/abortable.test.tsx",
+    "tests/react/error.test.tsx",
+    "tests/vanilla/store.test.tsx"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pmndrs/jotai",
+   "commit": "1ad2731",
+   "ask": "fix(vanilla): recover selectAtom after selector throws",
+   "tests": [
+    "tests/vanilla/utils/selectAtom.test.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "pmndrs/jotai",
+   "commit": "ef31a4c",
+   "ask": "fix(internals): prune dependencies correctly when reads overlap\n\n* fix(internals): prune only unread dependencies when a superseded promise settles\n\nWhen a promise settled after a newer read, its read skipped pruning. A\nchain of superseded promises then kept old dependencies mounted until one\nof them settled as the latest. The check compared promises, so a newer\nread that returned the same promise still lost its dependencies.\n\nRecord what the latest read has not read yet, and let every settling read\nprune only those.\n\n* fix(internals): ignore dependencies that only a superseded read gets\n\nA superseded read could still call `get` after an `await`. The dependency\nwas added to the newer read, so it stayed mounted and caused needless\nrecomputes until the next read.\n\nSkip it when the value of that read is no longer in use. A read whose\npromise is still in use, such as a cached one, keeps its dependencies.\n\n* fix(internals): track a dependency that a superseded read gets late\n\nIgnoring such a `get` breaks a newer read that reuses the older read's\nwork in progress, for example a cached promise wrapped by an async read.\nThe store can't tell these apart, so keep tracking the dependency.\n\n* fix(internals): track dependencies by read epoch\n\n`prevDeps` belonged to one read, but `atomState.d` is shared by all\nreads. When reads overlapped, each read had its own idea of what was\nunused, so a dependency still in use could be pruned.\n\nCount the reads of an atom, and record for each dependency the read in\nwhich it was last used. A read prunes only what has not been used since\nit started. A late `get` of an older read counts for the latest read, but\nno longer overwrites the epoch number that the latest read has seen.\n\nA set of the dependencies used since the latest read started replaces the\nread counter and the map of read epochs. A read keeps the dependencies\nthat it or the latest read used, and prunes the others.\n\n* fix(internals): clear dependencies when a read starts\n\n`atomState.d` now holds only what the latest read has used, so there is\nnothing to prune and `prevDeps` is gone. `mounted.d` keeps the old\ndependencies, and they are unmounted when the latest promise settles.",
+   "tests": [
+    "tests/vanilla/dependency.test.tsx"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pmndrs/jotai",
+   "commit": "6d1093b",
+   "ask": "fix(react): show a value set while hidden in Activity\n\nA component under a hidden <Activity> unsubscribes from the store. When\nit is shown again, it subscribes again and checks for a missed change by\ncomparing the store with the value its state was created with. After the\ncomponent has rendered another value, this misses an atom that went back\nto that first value while hidden, so the component keeps the old value.\n\nThe subscription now remembers that the atom changed while subscribed,\nand then always rerenders when it subscribes again. Before the first\nchange it still compares with the first value.\n\n* test(react): return to the first value in the pending-at-hide test\n\nWith 2, the test also passed without the fix. With 0, the atom goes back\nto the value the component mounted with, so the test fails without the\nfix and passes with it.",
+   "tests": [
+    "tests/react/useAtomValueRaw.test.tsx"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "pmndrs/jotai",
+   "commit": "8a0d618",
+   "ask": "feat(internals): unreconciled atoms\n\n* fix(internals): track dependency revisions to reconcile dynamic dependencies\n\nAn eager read inside a write can change a mounted atom's dependencies\nbefore mountDependencies reconciles the mounted graph. The next\ninvalidation still arrives through the stale mounted dependency, but\nrecomputeInvalidatedAtoms only checks the atom's current dependencies\nagainst changedAtoms. None of them has changed, so the atom is skipped,\nthe mounted graph stays stale, and later reads return cached values.\n\nAdd a dependency-key revision (atomState.k) that increments whenever a\ndependency is added or pruned, and record the reconciled revision on\nmounted.k. When no current dependency has changed, a revision mismatch\nforces the recompute-and-reconcile path. This is an O(1) check that\nkeeps lazy recomputation and in-place mutation of atomState.d.\n\n* fix(internals): reconcile mounted dependencies by revision\n\nmountDependencies skipped reconciliation whenever atomState.d was empty,\nso a mounted atom that stopped reading its final dependency left it\nmounted and its onUnmount never ran. It also rescanned both dependency\nsets on every call, even when nothing had changed.\n\nGuard reconciliation on mounted.k !== atomState.k instead. Removing the\nlast dependency bumps k, so it is now reconciled, and calls with\nunchanged dependency keys return in O(1). Record the revision captured\nbefore reconciling, so a dependency change made during mounting stays\nflagged as unreconciled instead of being marked handled.\n\nThis breaks code that mutates atomState.d directly without bumping k,\nsuch as jotai-effect. It must increment k alongside its own dependency\nchanges.\n\n* increment k when a dependency is removed\n\n* fix(internals): reconcile mounted dependencies at flush time\n\nInstead of tracking a dependency-key revision (`k`), record a mounted\natom in a new `unreconciledAtoms` set whenever `readAtomState` recomputes\nit, and reconcile its mounted dependencies in `flushCallbacks` before\nnotifying. The recompute loop keeps reconciling right after each read as\nbefore and drops the atom from the set. Async continuations record the\natom and flush when no batch is in progress, replacing\n`mountDependenciesIfAsync`.\n\n`readAtomState` no longer mounts or runs store hooks, and a dependency\nthat is added and removed within one batch is never mounted.\n\nInternals tests that asserted on `k` are dropped; the behavioral tests\nare unchanged, plus the transient-mount case from the PR discussion.\n\nClaude-Session: \n\n* fix(internals): skip onMount for atoms unmounted before callbacks flush\n\nA dependency mounted by the recompute loop and unmounted by a listener\nduring the same flush ran `onMount` without a matching `onUnmount`. Skip\n`processOnMount` when the atom's mounted state is no longer current.\n\nClaude-Session: \n\n* fix(internals): reconcile mounted dependencies only at flush time\n\nThe recompute loop no longer calls `mountDependencies` itself; every\nrecomputed mounted atom is recorded by `readAtomState` and reconciled in\n`flushCallbacks`, so there is a single place where mounting happens and\nthe per-atom delete is unnecessary.\n\nClaude-Session: \n\n* perf(internals): reconcile only when dependency identities change\n\nTrack in `readAtomState` whether the set of dependency atoms actually\nchanged, using the existing `prevDeps` bookkeeping, and record the atom in\n`unreconciledAtoms` only then. The recompute loop reconciles such atoms\nright after reading them, as before; atoms with stable dependencies skip\nthe mounted-dependency scan entirely.\n\nClaude-Session: \n\n* fix(internals): always re-read unreconciled atoms in the recompute loop\n\nAn atom recomputed by an eager read can depend on atoms that are not\nmounted yet. Changes behind such a dependency never reach `changedAtoms`,\nso the recompute loop skipped the atom and cleared its invalidation,\nleaving it and its dependents stale. Treat an unreconciled atom as having\nchanged dependencies so that the loop re-reads it, which validates its\ndependencies properly.\n\nClaude-Session: \n\n* fix(internals): keep an atom unreconciled until its reconciliation finishes\n\nA mount hook can write to the store while `mountDependencies` is still\nmounting an atom's new dependencies. The nested recompute then has to\nreconcile that atom again, as it did before reconciliation became\nconditional, otherwise a dependency of a half-mounted atom can be\nunmounted. Remove the atom from `unreconciledAtoms` only after\n`mountDependencies` returns.\n\nClaude-Session: \n\n* fix(unreconciledAtoms): async mount regression\n\n* fix(internals): mount async dependencies when changedAtoms is populated\n\nA top-level store.get can recompute an atom left invalidated by an\nunsubscribe during a write, which adds it to changedAtoms with no flush\nto follow. An async read that then gained a dependency saw the populated\nset, assumed an outer cycle would reconcile it, and only recorded the\natom as unreconciled. The dependency was never mounted, so a later write\nto it did not invalidate the async atom and reads returned a stale value.\n\nMount the dependencies right away in that case, as main does, and leave\nrecomputation to the next flush.\n\n* fix(internals): clear the invalidation of an atom when it is unmounted\n\nAn atom unsubscribed inside a write stayed marked as invalidated after it\nwas unmounted. Two things followed from that mark:\n\n- A later top-level `store.get` of the atom added it to `changedAtoms`\n  with no flush to follow, so an async read that gained a dependency\n  assumed an outer recompute cycle and left that dependency unmounted.\n- If the atom was mounted again while still marked, invalidation stopped\n  at it and its new dependents were never recomputed.\n\nDrop the mark on unmount, unless the atom is still a pending dependent,\nin which case the recompute loop reaches it and clears the mark itself.\n\nThis replaces mounting from the async path of `readAtomState`, which the\nprevious commit added for the first case. Its regression test is kept.\n\nClaude-Session: \n\n* test(internals): do not notify a listener subscribed after a write that unsubscribed\n\nClaude-Session:\n\nNames to use: INTERNAL_KEY_unreconciledAtoms, KEY_unreconciledAtoms",
+   "tests": [
+    "tests/vanilla/dependency.test.tsx",
+    "tests/vanilla/internals.test.tsx"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "h3js/h3",
+   "commit": "3d0a43c",
+   "ask": "fix(validate): preserve null returned by a custom validator\n\n* docs(validate): clarify custom validator return values",
+   "tests": [
+    "test/validate.test.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "h3js/h3",
+   "commit": "bb28104",
+   "ask": "fix(response): close iterators when serialization fails",
+   "tests": [
+    "test/unit/iterable.test.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "h3js/h3",
+   "commit": "fe8b150",
+   "ask": "fix(session): vary cookie-backed session responses by cookie\n\n* fix(session): keep `Vary: cookie` on error responses",
+   "tests": [
+    "test/session.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "h3js/h3",
+   "commit": "d479964",
+   "ask": "fix(cookie): remove chunks staged earlier in the same request",
+   "tests": [
+    "test/cookies.test.ts",
+    "test/session.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "h3js/h3",
+   "commit": "4bc1645",
+   "ask": "fix(request): preserve non-configurable read-only properties in requestWithURL",
+   "tests": [
+    "test/unit/request.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "honojs/hono",
+   "commit": "8776300",
+   "ask": "fix(ssg): generate files for routes whose regexp params overlap\n\n* perf(ssg): collect the regexp routes once\n\nThe check found that toSSG() got slower with many dynamic routes.\nThe regexp routes are now collected once, and routes without a regexp\nshare one router.",
+   "tests": [
+    "src/helper/ssg/ssg.test.tsx"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "honojs/hono",
+   "commit": "9a3c00d",
+   "ask": "fix(middleware): set headers on a response with immutable headers",
+   "tests": [
+    "src/middleware/etag/index.test.ts",
+    "src/middleware/powered-by/index.test.ts",
+    "src/middleware/secure-headers/index.test.ts",
+    "src/middleware/timing/index.test.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "honojs/hono",
+   "commit": "f8b1c11",
+   "ask": "fix(method-override): keep repeated form fields",
+   "tests": [
+    "src/middleware/method-override/index.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "honojs/hono",
+   "commit": "32f4352",
+   "ask": "fix(jsx/signal): keep the JSON of a signal and a computed",
+   "tests": [
+    "src/jsx/signal/index.test.tsx"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "honojs/hono",
+   "commit": "92a1546",
+   "ask": "fix(ssg): generate files for routes with a regexp param\n\nCodeQL reported the new regular expression. The path splitter of the router already handles nested braces, so use it.",
+   "tests": [
+    "src/helper/ssg/ssg.test.tsx"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "axios/axios",
+   "commit": "5fbffd9",
+   "ask": "fix(form-data): preserve typed array bytes in Node serialization",
+   "tests": [
+    "tests/browser/toFormData.browser.test.js",
+    "tests/unit/toFormData.test.js"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "axios/axios",
+   "commit": "cda0c4e",
+   "ask": "fix(http): accept all valid zlib CMF bytes in deflate detection\n\nNames to use: CINFO, FCHECK, encoders, nibble, windowBits",
+   "tests": [
+    "tests/unit/adapters/http.test.js",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "axios/axios",
+   "commit": "c69b6de",
+   "ask": "fix(helpers): ignore stale throttle trailing timers",
+   "tests": [
+    "tests/unit/helpers/throttle.test.js"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "axios/axios",
+   "commit": "70ce9c8",
+   "ask": "fix(fetch): enforce data URL maxContentLength check without relying on auth parsing",
+   "tests": [
+    "tests/browser/fetchResponseErrors.browser.test.js",
+    "tests/unit/adapters/bodyLength.test.js",
+    "tests/unit/adapters/fetch.test.js",
+    "tests/unit/estimateDataURLDecodedBytes.test.js"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "cheeriojs/cheerio",
+   "commit": "13ded4c",
+   "ask": "fix(attributes): find classes next to a tab or newline in addClass\n\n`addClass()` looks for a class that is already there between spaces only. In a class attribute spread over several lines, or with tabs in it, a name next to a newline or tab isn't found, so adding it writes it a second time:\n\n```js\nconst $p = cheerio.load('<p class=\"btn\\tprimary\"></p>')('p');\n$p.addClass('primary').attr('class');\n// before: 'btn\\tprimary primary'\n// now:    'btn\\tprimary'\n```\n\njQuery and `classList.add()` keep one copy too, and `hasClass()`, `removeClass()` and `toggleClass()` already treat every kind of ASCII whitespace as a separator.\n\n`addClass()` now uses the same check as `hasClass()`, which moves into a function of its own. That check needs no spaces around the list, so `addClass()` no longer adds and removes them. The attribute keeps the tabs and newlines between its classes.\n\nOne more result changes: whitespace at the start of the added value or the end of the attribute no longer leaves two spaces. `addClass(' c')` on `class=\"a\"` and `addClass('c')` on `class=\"a \"` both give `a c`. They gave `a  c`.\n\nThis builds on, which defines which characters separate class names.",
+   "tests": [
+    "src/api/attributes.spec.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "cheeriojs/cheerio",
+   "commit": "b8e148c",
+   "ask": "fix(traversing): walk each ancestor once in find() with a selection\n\nCalling `find()` with a Cheerio selection or element could call `contains()` for each pair of argument node and element of the current selection, repeating ancestor walks: doubling the sibling `div`s made `$('div').find($('span'))` take three to four times as long.\n\nFor each argument node, the search up the tree now stops at an element of the current selection, at an ancestor whose answer is already known, or at the root. A second pass records the answer for the ancestors it met first, so later nodes can reuse it. An empty current selection returns immediately, sparse holes are skipped, argument order and repeats are preserved, and an element still never matches inside itself (skipping a lone identical context element without walking).\n\n- **Performance:** over 4,000 sibling `div`s, that call is about 170 times faster, and doubling them now takes about twice as long; small `$('#fruits').find($('.orange'))` takes about a quarter less time than on main.",
+   "tests": [
+    "src/api/traversing.spec.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "cheeriojs/cheerio",
+   "commit": "a0f3751",
+   "ask": "fix(forms): resolve external form controls in document order\n\nA control can belong to a form it isn't inside, by naming the form's ID in its `form` attribute. `serialize()` and `serializeArray()` on a form left those controls out, so the result lacked fields that a browser submits:\n\n```js\nconst $ = load(`\n  <form id=\"a\"><input name=\"own\" value=\"1\"></form>\n  <input form=\"a\" name=\"external\" value=\"2\">\n`);\n\n$('#a').serializeArray();\n// before: [{ name: 'own', value: '1' }]\n// now:    [{ name: 'own', value: '1' }, { name: 'external', value: '2' }]\n```\n\nA selected form now gives the controls it owns under the [HTML rules]( in document order:\n\n- A `form` attribute names the first element with that ID, and only counts if that is an HTML form.\n- In removed elements and in the contents of a `<template>`, the `form` attribute is ignored and a control belongs to its nearest form ancestor.\n- Controls inside a `<template>` don't belong to forms outside it, in `cheerio/slim` too.\n- Only HTML elements are controls. With the default parser, an SVG or MathML element named `input` no longer counts, inside the form or outside.\n- XML mode still serializes the descendants of the form.\n\nA control that names the form can be anywhere in the document, so each call on a form with an ID now searches the whole document, once for all selected forms. The result is always up to date, also after you edit nodes directly.\n\n**Cost, compared with `main`:** if you read many forms, select them together. `$('form').serializeArray()` takes about 1.3 times as long.\n\n- One call per form searches the document for every form. With 1,000 forms with IDs in one document that takes about 4 to 7 times as long, and with 8,000 between 25 and 40 times, depending on how many elements the forms contain.\n- On a page of 4,000 elements, reading one small form takes 5 to 7 times as long, or 1.4 times if you select it anew each time.\n- Forms without an ID need no search. Reading them one at a time costs about the same as before.\n\n**Limitations, both as on `main`:** `cheerio/slim` doesn't record namespaces, so there an `input` inside an `<svg>` still counts. A form misplaced in a table, such as `<table><tr><form><td><input>`, is empty after parsing. Browsers still connect the `input` to it, Cheerio doesn't.\n\nThe first six commits are [@onlineopti]( Ours replaces their separate walks with one that finds the controls of all selected forms.",
+   "tests": [
+    "src/api/form-owners.spec.ts",
+    "src/api/forms.spec.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "cheeriojs/cheerio",
+   "commit": "0ee8434",
+   "ask": "fix(traversing): mark the ancestors once in has() with a selection\n\nCalling `has()` with a Cheerio selection or element ran `find()` once per selected element, scanning every argument node each time: doubling the `div`s made `$('div').has($('span'))` take three to four times as long, for sibling and for nested `div`s.\n\n`has()` now walks upward from each argument node\u2019s parent once to mark ancestors\u2014stopping at an already-marked node or once every selected element it could contain is marked (an element cannot contain itself)\u2014and filters the selection to marked elements. Empty selections, missing arguments, sparse holes and selection order/duplicates behave as on main, and `$('section').has($('p'))` still reads nothing above the section.\n\n- **Performance:** over 4,000 `div`s, that call is about 500 times faster for siblings and about 9 times faster for nested ones.\n\nNames to use: vacant",
+   "tests": [
+    "src/api/has-selection.spec.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "cheeriojs/cheerio",
+   "commit": "9243a90",
+   "ask": "fix(attributes): resolve href and src on six more HTML elements\n\n`prop('href')` and `prop('src')` resolve the attribute against the `baseURI` option, but only on `a` and `link` (`href`) and `img`, `iframe`, `audio`, `video` and `source` (`src`). The DOM also reflects `href` on `area` and `base`, and `src` on `script`, `embed`, `track` and `input`. On those, `prop()` returned the raw attribute, so the same call gave an absolute URL on an `<a>` and a relative one on a `<script>`:\n\n```js\nconst $ = load('<a href=\"a.html\"></a><script src=\"app.js\"></script>', {\n  baseURI: '\n});\n\n$('a').prop('href'); // '\n$('script').prop('src'); // before: 'app.js', now: '\n```\n\n`prop()` now resolves `href` and `src` on all of these HTML elements. It keeps two tables of element names per attribute: the full list for HTML elements, and the seven elements that resolved before for everything else. On the added elements, a value that does not parse as a URL against `baseURI` is returned as written, as `prop()` returned it before; the seven elements that resolved before still throw on it.\n\nIn XML mode and on SVG and MathML elements built by parse5, the six added elements return the raw attribute. For example, an SVG `<script>` exposes `href` and has no `src` property. The seven elements that resolved before keep resolving there, as on main. In HTML mode, every element htmlparser2 builds counts as HTML. The `prop()` JSDoc lists the elements and this rule.\n\nThe URLs still resolve against the `baseURI` option only. An in-document `<base href>` would let the page override the `baseURI` the caller passes, so whether it should take precedence is left to its own change. This covers the element half of [](",
+   "tests": [
+    "src/api/attributes.spec.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "rolldown/tsdown",
+   "commit": "9e04a1e",
+   "ask": "fix(css): keep `@import` valid when merging files with `@layer`",
+   "tests": [
+    "packages/css/src/utils.test.ts",
+    "tests/css.test.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "rolldown/tsdown",
+   "commit": "0b7ba35",
+   "ask": "fix(migrate): keep tsup's defaults when the config has a spread\n\nNames to use: freeze",
+   "tests": [
+    "packages/migrate/src/helpers/tsup-config.test.ts"
+   ],
+   "role": "new"
+  },
+  {
+   "repo": "rolldown/tsdown",
+   "commit": "16f6814",
+   "ask": "fix(migrate): support tsup's `Options` type",
+   "tests": [
+    "packages/migrate/src/helpers/tsup-config.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "rolldown/tsdown",
+   "commit": "a062305",
+   "ask": "fix(css): process CSS files with plugin queries\n\nNames to use: Comp",
+   "tests": [
+    "packages/css/src/utils.test.ts",
+    "tests/issues.test.ts"
+   ],
+   "role": "history"
+  },
+  {
+   "repo": "rolldown/tsdown",
+   "commit": "9e8415d",
+   "ask": "fix(exports): don't map a lone entry to the package root when another format has several",
+   "tests": [
+    "src/features/pkg/exports.test.ts"
+   ],
+   "role": "history"
+  }
+ ],
+ "runs": [
+  {
+   "arm": "nightskill",
+   "repo": "axios/axios",
+   "task": "5fbffd9",
+   "n": 0,
+   "seconds": 777.8,
+   "turns": 8,
+   "cost": 0.21765568500000002,
+   "tokens": 391094,
+   "inputTokens": 16,
+   "outputTokens": 4650,
+   "cacheReadInputTokens": 204519,
+   "cacheCreationInputTokens": 57146,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798853061.7404768,
+     "seconds": 10.9,
+     "usd": 0.007806785,
+     "tokens": 124763,
+     "named": [
+      "lib/helpers/formDataToStream.js",
+      "lib/utils.js"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 14,
+   "first_bad": [
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve Uint16Array bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve Float32Array bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve BigInt64Array bytes and view boundaries in Node FormData"
+   ],
+   "cost, same cache": 0.217656
+  },
+  {
+   "arm": "nightskill",
+   "repo": "axios/axios",
+   "task": "5fbffd9",
+   "n": 1,
+   "seconds": 171.4,
+   "turns": 11,
+   "cost": 0.150753225,
+   "tokens": 368874,
+   "inputTokens": 16,
+   "outputTokens": 4820,
+   "cacheReadInputTokens": 213288,
+   "cacheCreationInputTokens": 29479,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854351.4764802,
+     "seconds": 14.1,
+     "usd": 0.007494925,
+     "tokens": 121271,
+     "named": [
+      "lib/helpers/formDataToStream.js",
+      "lib/utils.js",
+      "lib/adapters/fetch.js"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 14,
+   "first_bad": [
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve Uint16Array bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve Float32Array bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve BigInt64Array bytes and view boundaries in Node FormData"
+   ],
+   "cost, same cache": 0.150753
+  },
+  {
+   "arm": "nightskill",
+   "repo": "axios/axios",
+   "task": "5fbffd9",
+   "n": 2,
+   "seconds": 530.2,
+   "turns": 8,
+   "cost": 0.2193075,
+   "tokens": 303606,
+   "inputTokens": 12,
+   "outputTokens": 4319,
+   "cacheReadInputTokens": 112751,
+   "cacheCreationInputTokens": 62737,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798856046.112755,
+     "seconds": 11.6,
+     "usd": 0.0079759,
+     "tokens": 123787,
+     "named": [
+      "lib/helpers/formDataToStream.js",
+      "lib/utils.js",
+      "lib/helpers/toFormData.js",
+      "lib/adapters/fetch.js"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 14,
+   "first_bad": [
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve Uint16Array bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve Float32Array bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve BigInt64Array bytes and view boundaries in Node FormData"
+   ],
+   "cost, same cache": 0.219308
+  },
+  {
+   "arm": "nightskill",
+   "repo": "axios/axios",
+   "task": "cda0c4e",
+   "n": 0,
+   "seconds": 648.0,
+   "turns": 5,
+   "cost": 0.1955546,
+   "tokens": 277857,
+   "inputTokens": 10,
+   "outputTokens": 4776,
+   "cacheReadInputTokens": 78348,
+   "cacheCreationInputTokens": 53363,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798853062.1870294,
+     "seconds": 9.5,
+     "usd": 0.0065323,
+     "tokens": 141360,
+     "named": [
+      "lib/helpers/ZlibHeaderTransformStream.js",
+      "lib/adapters/http.js",
+      "tests/unit/adapters/http.test.js"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 8,
+   "first_bad": [
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header when a 0x78 first byte fails the FCHECK constraint",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header to a lone 0x78 byte at end of stream",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream does not retain the buffer behind a held first byte"
+   ],
+   "cost, same cache": 0.195555
+  },
+  {
+   "arm": "nightskill",
+   "repo": "axios/axios",
+   "task": "cda0c4e",
+   "n": 1,
+   "seconds": 265.4,
+   "turns": 4,
+   "cost": 0.11041376999999998,
+   "tokens": 239831,
+   "inputTokens": 8,
+   "outputTokens": 4292,
+   "cacheReadInputTokens": 74011,
+   "cacheCreationInputTokens": 21453,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854480.4486475,
+     "seconds": 9.3,
+     "usd": 0.006444169999999999,
+     "tokens": 140067,
+     "named": [
+      "lib/helpers/ZlibHeaderTransformStream.js",
+      "lib/adapters/http.js",
+      "tests/unit/adapters/http.test.js"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 5,
+   "first_bad": [
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header when a 0x78 first byte fails the FCHECK constraint",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header to a lone 0x78 byte at end of stream",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream does not retain the buffer behind a held first byte"
+   ],
+   "cost, same cache": 0.110414
+  },
+  {
+   "arm": "nightskill",
+   "repo": "axios/axios",
+   "task": "cda0c4e",
+   "n": 2,
+   "seconds": 736.8,
+   "turns": 6,
+   "cost": 0.18124837000000002,
+   "tokens": 311071,
+   "inputTokens": 10,
+   "outputTokens": 5460,
+   "cacheReadInputTokens": 92911,
+   "cacheCreationInputTokens": 44049,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798856127.2523386,
+     "seconds": 12.7,
+     "usd": 0.0072147700000000006,
+     "tokens": 168641,
+     "named": [
+      "lib/helpers/ZlibHeaderTransformStream.js",
+      "lib/adapters/http.js",
+      "tests/unit/adapters/http.test.js"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 8,
+   "first_bad": [
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header when a 0x78 first byte fails the FCHECK constraint",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header to a lone 0x78 byte at end of stream",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream does not retain the buffer behind a held first byte"
+   ],
+   "cost, same cache": 0.181248
+  },
+  {
+   "arm": "nightskill",
+   "repo": "cheeriojs/cheerio",
+   "task": "13ded4c",
+   "n": 0,
+   "seconds": 39.4,
+   "turns": 4,
+   "cost": 0.08464450000000001,
+   "tokens": 159918,
+   "inputTokens": 6,
+   "outputTokens": 3378,
+   "cacheReadInputTokens": 40447,
+   "cacheCreationInputTokens": 16508,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798853841.3449514,
+     "seconds": 13.4,
+     "usd": 0.0055378,
+     "tokens": 99579,
+     "named": [
+      "src/api/attributes.ts",
+      "src/api/attributes.spec.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.084644
+  },
+  {
+   "arm": "nightskill",
+   "repo": "cheeriojs/cheerio",
+   "task": "13ded4c",
+   "n": 1,
+   "seconds": 39.4,
+   "turns": 3,
+   "cost": 0.08635336499999999,
+   "tokens": 178464,
+   "inputTokens": 6,
+   "outputTokens": 3306,
+   "cacheReadInputTokens": 39108,
+   "cacheCreationInputTokens": 17295,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854525.4544914,
+     "seconds": 11.1,
+     "usd": 0.006133065,
+     "tokens": 118749,
+     "named": [
+      "src/api/attributes.ts",
+      "src/api/attributes.spec.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.086353
+  },
+  {
+   "arm": "nightskill",
+   "repo": "cheeriojs/cheerio",
+   "task": "13ded4c",
+   "n": 2,
+   "seconds": 52.1,
+   "turns": 8,
+   "cost": 0.12204997500000002,
+   "tokens": 289216,
+   "inputTokens": 14,
+   "outputTokens": 4399,
+   "cacheReadInputTokens": 146198,
+   "cacheCreationInputTokens": 22845,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798856577.9670095,
+     "seconds": 12.8,
+     "usd": 0.006299674999999999,
+     "tokens": 115760,
+     "named": [
+      "src/api/attributes.ts",
+      "src/api/attributes.spec.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.12205
+  },
+  {
+   "arm": "nightskill",
+   "repo": "cheeriojs/cheerio",
+   "task": "b8e148c",
+   "n": 0,
+   "seconds": 204.0,
+   "turns": 12,
+   "cost": 0.18681539000000003,
+   "tokens": 311547,
+   "inputTokens": 20,
+   "outputTokens": 9163,
+   "cacheReadInputTokens": 194946,
+   "cacheCreationInputTokens": 28449,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798853867.3325334,
+     "seconds": 7.4,
+     "usd": 0.004528290000000001,
+     "tokens": 78969,
+     "named": [
+      "src/api/traversing.ts",
+      "src/static.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.186815
+  },
+  {
+   "arm": "nightskill",
+   "repo": "cheeriojs/cheerio",
+   "task": "b8e148c",
+   "n": 1,
+   "seconds": 120.2,
+   "turns": 4,
+   "cost": 0.135781125,
+   "tokens": 181886,
+   "inputTokens": 8,
+   "outputTokens": 6145,
+   "cacheReadInputTokens": 55836,
+   "cacheCreationInputTokens": 25433,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854567.1550024,
+     "seconds": 9.6,
+     "usd": 0.005149025,
+     "tokens": 94464,
+     "named": [
+      "src/api/traversing.ts",
+      "src/static.ts",
+      "src/static.spec.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.135781
+  },
+  {
+   "arm": "nightskill",
+   "repo": "cheeriojs/cheerio",
+   "task": "b8e148c",
+   "n": 2,
+   "seconds": 126.3,
+   "turns": 6,
+   "cost": 0.14690991,
+   "tokens": 209892,
+   "inputTokens": 10,
+   "outputTokens": 6728,
+   "cacheReadInputTokens": 85036,
+   "cacheCreationInputTokens": 26594,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798856632.0454707,
+     "seconds": 7.5,
+     "usd": 0.00462131,
+     "tokens": 91524,
+     "named": [
+      "src/api/traversing.ts",
+      "src/static.ts"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "src/api/traversing.spec.ts::$(...) .find (cheerio object) : reads the parent of each node below the context twice"
+   ],
+   "cost, same cache": 0.14691
+  },
+  {
+   "arm": "nightskill",
+   "repo": "h3js/h3",
+   "task": "3d0a43c",
+   "n": 0,
+   "seconds": 62.2,
+   "turns": 9,
+   "cost": 0.14178516,
+   "tokens": 395985,
+   "inputTokens": 16,
+   "outputTokens": 4285,
+   "cacheReadInputTokens": 201599,
+   "cacheCreationInputTokens": 28241,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798852693.3588579,
+     "seconds": 12.1,
+     "usd": 0.00814076,
+     "tokens": 161844,
+     "named": [
+      "src/utils/internal/validate.ts",
+      "src/utils/request.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.141785
+  },
+  {
+   "arm": "nightskill",
+   "repo": "h3js/h3",
+   "task": "3d0a43c",
+   "n": 1,
+   "seconds": 59.1,
+   "turns": 5,
+   "cost": 0.12748625,
+   "tokens": 260499,
+   "inputTokens": 10,
+   "outputTokens": 3233,
+   "cacheReadInputTokens": 113359,
+   "cacheCreationInputTokens": 30668,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854155.4773533,
+     "seconds": 12.3,
+     "usd": 0.00713035,
+     "tokens": 113229,
+     "named": [
+      "src/utils/internal/validate.ts",
+      "src/utils/request.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.127486
+  },
+  {
+   "arm": "nightskill",
+   "repo": "h3js/h3",
+   "task": "3d0a43c",
+   "n": 2,
+   "seconds": 80.5,
+   "turns": 11,
+   "cost": 0.15560916499999997,
+   "tokens": 348557,
+   "inputTokens": 14,
+   "outputTokens": 4445,
+   "cacheReadInputTokens": 193708,
+   "cacheCreationInputTokens": 33517,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798855868.9699295,
+     "seconds": 16.4,
+     "usd": 0.007967865,
+     "tokens": 116873,
+     "named": [
+      "src/utils/internal/validate.ts",
+      "src/utils/request.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.155609
+  },
+  {
+   "arm": "nightskill",
+   "repo": "h3js/h3",
+   "task": "bb28104",
+   "n": 0,
+   "seconds": 56.5,
+   "turns": 9,
+   "cost": 0.12184943000000001,
+   "tokens": 280458,
+   "inputTokens": 12,
+   "outputTokens": 3630,
+   "cacheReadInputTokens": 136698,
+   "cacheCreationInputTokens": 25597,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798852749.968933,
+     "seconds": 17.0,
+     "usd": 0.00786313,
+     "tokens": 114521,
+     "named": [
+      "src/utils/response.ts",
+      "src/utils/internal/iterable.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.121849
+  },
+  {
+   "arm": "nightskill",
+   "repo": "h3js/h3",
+   "task": "bb28104",
+   "n": 1,
+   "seconds": 81.8,
+   "turns": 7,
+   "cost": 0.102886365,
+   "tokens": 281316,
+   "inputTokens": 10,
+   "outputTokens": 3282,
+   "cacheReadInputTokens": 95736,
+   "cacheCreationInputTokens": 20404,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854216.9788873,
+     "seconds": 23.3,
+     "usd": 0.009462765,
+     "tokens": 161884,
+     "named": [
+      "src/utils/response.ts",
+      "src/utils/internal/iterable.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.102886
+  },
+  {
+   "arm": "nightskill",
+   "repo": "h3js/h3",
+   "task": "bb28104",
+   "n": 2,
+   "seconds": 56.7,
+   "turns": 5,
+   "cost": 0.10708583,
+   "tokens": 267832,
+   "inputTokens": 10,
+   "outputTokens": 3063,
+   "cacheReadInputTokens": 103681,
+   "cacheCreationInputTokens": 23065,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798855936.3271558,
+     "seconds": 19.0,
+     "usd": 0.00840523,
+     "tokens": 138013,
+     "named": [
+      "src/utils/response.ts",
+      "src/utils/internal/iterable.ts",
+      "src/response.ts",
+      "test/iterable.test.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.107086
+  },
+  {
+   "arm": "nightskill",
+   "repo": "honojs/hono",
+   "task": "8776300",
+   "n": 0,
+   "seconds": 302.8,
+   "turns": 12,
+   "cost": 0.25658988499999996,
+   "tokens": 523752,
+   "inputTokens": 24,
+   "outputTokens": 11547,
+   "cacheReadInputTokens": 382522,
+   "cacheCreationInputTokens": 38741,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798852756.983483,
+     "seconds": 13.3,
+     "usd": 0.005967185,
+     "tokens": 90918,
+     "named": [
+      "src/helper/ssg/ssg.ts",
+      "src/helper/ssg/utils.ts",
+      "src/helper/ssg/ssg.test.tsx"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.25659
+  },
+  {
+   "arm": "nightskill",
+   "repo": "honojs/hono",
+   "task": "8776300",
+   "n": 1,
+   "seconds": 114.8,
+   "turns": 9,
+   "cost": 0.21109846999999998,
+   "tokens": 363847,
+   "inputTokens": 16,
+   "outputTokens": 10386,
+   "cacheReadInputTokens": 209964,
+   "cacheCreationInputTokens": 31746,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854234.289854,
+     "seconds": 14.9,
+     "usd": 0.00684507,
+     "tokens": 111735,
+     "named": [
+      "src/helper/ssg/ssg.ts",
+      "src/helper/ssg/utils.ts",
+      "src/helper/ssg/ssg.test.tsx"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.211098
+  },
+  {
+   "arm": "nightskill",
+   "repo": "honojs/hono",
+   "task": "8776300",
+   "n": 2,
+   "seconds": 92.6,
+   "turns": 7,
+   "cost": 0.21343732,
+   "tokens": 361151,
+   "inputTokens": 14,
+   "outputTokens": 8427,
+   "cacheReadInputTokens": 196571,
+   "cacheCreationInputTokens": 41007,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798855951.632292,
+     "seconds": 14.2,
+     "usd": 0.00696472,
+     "tokens": 115132,
+     "named": [
+      "src/helper/ssg/ssg.ts",
+      "src/helper/ssg/utils.ts",
+      "src/helper/ssg/ssg.test.tsx"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "src/helper/ssg/ssg.test.tsx::ssgParams with a regexp param should run middleware with a regexp path before the callback"
+   ],
+   "cost, same cache": 0.213437
+  },
+  {
+   "arm": "nightskill",
+   "repo": "honojs/hono",
+   "task": "9a3c00d",
+   "n": 0,
+   "seconds": 252.6,
+   "turns": 12,
+   "cost": 0.23671877500000002,
+   "tokens": 513870,
+   "inputTokens": 24,
+   "outputTokens": 9791,
+   "cacheReadInputTokens": 353262,
+   "cacheCreationInputTokens": 38649,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798852807.7506537,
+     "seconds": 14.3,
+     "usd": 0.006812074999999999,
+     "tokens": 112144,
+     "named": [
+      "src/middleware/compress/index.ts",
+      "src/middleware/etag/index.ts",
+      "src/context.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.236719
+  },
+  {
+   "arm": "nightskill",
+   "repo": "honojs/hono",
+   "task": "9a3c00d",
+   "n": 1,
+   "seconds": 177.5,
+   "turns": 11,
+   "cost": 0.23444799,
+   "tokens": 425309,
+   "inputTokens": 22,
+   "outputTokens": 10839,
+   "cacheReadInputTokens": 304916,
+   "cacheCreationInputTokens": 35906,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854300.6657236,
+     "seconds": 12.1,
+     "usd": 0.00575739,
+     "tokens": 73626,
+     "named": [
+      "src/context.ts",
+      "src/middleware/compress/index.ts",
+      "src/middleware/etag/index.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.234448
+  },
+  {
+   "arm": "nightskill",
+   "repo": "honojs/hono",
+   "task": "9a3c00d",
+   "n": 2,
+   "seconds": 131.3,
+   "turns": 11,
+   "cost": 0.227695305,
+   "tokens": 440920,
+   "inputTokens": 18,
+   "outputTokens": 10049,
+   "cacheReadInputTokens": 235733,
+   "cacheCreationInputTokens": 38110,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798855994.25428,
+     "seconds": 15.0,
+     "usd": 0.008321005,
+     "tokens": 157010,
+     "named": [
+      "src/context.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.227695
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pmndrs/jotai",
+   "task": "1ad2731",
+   "n": 0,
+   "seconds": 57.1,
+   "turns": 3,
+   "cost": 0.064962965,
+   "tokens": 143927,
+   "inputTokens": 6,
+   "outputTokens": 2497,
+   "cacheReadInputTokens": 37010,
+   "cacheCreationInputTokens": 11889,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798852632.0133185,
+     "seconds": 18.7,
+     "usd": 0.006557465,
+     "tokens": 92525,
+     "named": [
+      "src/vanilla/utils/selectAtom.ts",
+      "src/vanilla/internals.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.064963
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pmndrs/jotai",
+   "task": "1ad2731",
+   "n": 1,
+   "seconds": 60.0,
+   "turns": 4,
+   "cost": 0.055452690000000006,
+   "tokens": 134131,
+   "inputTokens": 8,
+   "outputTokens": 2195,
+   "cacheReadInputTokens": 46363,
+   "cacheCreationInputTokens": 9331,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854093.7487092,
+     "seconds": 13.2,
+     "usd": 0.00552289,
+     "tokens": 76234,
+     "named": [
+      "src/vanilla/utils/selectAtom.ts",
+      "src/vanilla/internals.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.055453
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pmndrs/jotai",
+   "task": "1ad2731",
+   "n": 2,
+   "seconds": 59.8,
+   "turns": 3,
+   "cost": 0.063408655,
+   "tokens": 183385,
+   "inputTokens": 6,
+   "outputTokens": 2419,
+   "cacheReadInputTokens": 34253,
+   "cacheCreationInputTokens": 11436,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798855805.5293005,
+     "seconds": 17.8,
+     "usd": 0.007191355,
+     "tokens": 135271,
+     "named": [
+      "src/vanilla/utils/selectAtom.ts",
+      "src/vanilla/internals.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.063409
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pmndrs/jotai",
+   "task": "bb53a45",
+   "n": 0,
+   "seconds": 120.9,
+   "turns": 7,
+   "cost": 0.18315494499999999,
+   "tokens": 325301,
+   "inputTokens": 14,
+   "outputTokens": 8516,
+   "cacheReadInputTokens": 170233,
+   "cacheCreationInputTokens": 29307,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798852627.0149632,
+     "seconds": 13.7,
+     "usd": 0.007676145,
+     "tokens": 117231,
+     "named": [
+      "src/vanilla/internals.ts",
+      "src/react/continuablePromise.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.183155
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pmndrs/jotai",
+   "task": "bb53a45",
+   "n": 1,
+   "seconds": 157.3,
+   "turns": 12,
+   "cost": 0.242800125,
+   "tokens": 428962,
+   "inputTokens": 16,
+   "outputTokens": 12366,
+   "cacheReadInputTokens": 199598,
+   "cacheCreationInputTokens": 36109,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854073.1792252,
+     "seconds": 14.6,
+     "usd": 0.008875825,
+     "tokens": 180873,
+     "named": [
+      "src/vanilla/internals.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.2428
+  },
+  {
+   "arm": "nightskill",
+   "repo": "pmndrs/jotai",
+   "task": "bb53a45",
+   "n": 2,
+   "seconds": 154.0,
+   "turns": 9,
+   "cost": 0.21720853,
+   "tokens": 359777,
+   "inputTokens": 14,
+   "outputTokens": 10270,
+   "cacheReadInputTokens": 182902,
+   "cacheCreationInputTokens": 35504,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798855780.1077309,
+     "seconds": 12.6,
+     "usd": 0.00743033,
+     "tokens": 131087,
+     "named": [
+      "src/react/continuablePromise.ts",
+      "src/vanilla/internals.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.217209
+  },
+  {
+   "arm": "nightskill",
+   "repo": "rolldown/tsdown",
+   "task": "0b7ba35",
+   "n": 0,
+   "seconds": 60.4,
+   "turns": 6,
+   "cost": 0.14732355,
+   "tokens": 269993,
+   "inputTokens": 10,
+   "outputTokens": 4855,
+   "cacheReadInputTokens": 111774,
+   "cacheCreationInputTokens": 31742,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798853967.9778528,
+     "seconds": 16.1,
+     "usd": 0.00822115,
+     "tokens": 121612,
+     "named": [
+      "packages/migrate/src/helpers/tsup-config.ts",
+      "packages/migrate/src/helpers/tsup-config.test.ts"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves cjs output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves esm output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations writes typed defaults before a multiline spread"
+   ],
+   "cost, same cache": 0.147324
+  },
+  {
+   "arm": "nightskill",
+   "repo": "rolldown/tsdown",
+   "task": "0b7ba35",
+   "n": 1,
+   "seconds": 52.1,
+   "turns": 4,
+   "cost": 0.132170005,
+   "tokens": 216492,
+   "inputTokens": 8,
+   "outputTokens": 4756,
+   "cacheReadInputTokens": 85155,
+   "cacheCreationInputTokens": 27441,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854766.7371266,
+     "seconds": 12.2,
+     "usd": 0.007476004999999999,
+     "tokens": 99132,
+     "named": [
+      "packages/migrate/src/helpers/tsup-config.ts",
+      "packages/migrate/src/helpers/tsup-config.test.ts"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves cjs output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves esm output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations writes typed defaults before a multiline spread"
+   ],
+   "cost, same cache": 0.13217
+  },
+  {
+   "arm": "nightskill",
+   "repo": "rolldown/tsdown",
+   "task": "0b7ba35",
+   "n": 2,
+   "seconds": 59.3,
+   "turns": 5,
+   "cost": 0.14654052499999998,
+   "tokens": 263537,
+   "inputTokens": 8,
+   "outputTokens": 5642,
+   "cacheReadInputTokens": 82109,
+   "cacheCreationInputTokens": 29152,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798856857.6026454,
+     "seconds": 15.2,
+     "usd": 0.009013625,
+     "tokens": 146626,
+     "named": [
+      "packages/migrate/src/helpers/tsup-config.ts",
+      "packages/migrate/src/helpers/tsup-config.test.ts"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves cjs output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves esm output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations writes typed defaults before a multiline spread"
+   ],
+   "cost, same cache": 0.146541
+  },
+  {
+   "arm": "nightskill",
+   "repo": "rolldown/tsdown",
+   "task": "9e04a1e",
+   "n": 0,
+   "seconds": 82.6,
+   "turns": 6,
+   "cost": 0.16377625999999998,
+   "tokens": 263414,
+   "inputTokens": 12,
+   "outputTokens": 8269,
+   "cacheReadInputTokens": 134703,
+   "cacheCreationInputTokens": 24213,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798853882.364056,
+     "seconds": 10.4,
+     "usd": 0.00705946,
+     "tokens": 96217,
+     "named": [
+      "packages/css/src/utils.ts",
+      "packages/css/src/post.ts",
+      "packages/css/src/plugin.ts",
+      "packages/css/src/utils.test.ts"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 3,
+   "first_bad": [
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import \"x\" layer(a\\));",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import/* ) */\"x\"/* layer(b) */layer(/* ) */a/* b */)/* c */;",
+    "packages/css/src/utils.test.ts::hoistImports with joinCss hoists multiple `@layer` statements in the order of the layers"
+   ],
+   "cost, same cache": 0.163776
+  },
+  {
+   "arm": "nightskill",
+   "repo": "rolldown/tsdown",
+   "task": "9e04a1e",
+   "n": 1,
+   "seconds": 75.5,
+   "turns": 7,
+   "cost": 0.18381853,
+   "tokens": 336296,
+   "inputTokens": 14,
+   "outputTokens": 7120,
+   "cacheReadInputTokens": 201968,
+   "cacheCreationInputTokens": 34332,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854688.7490077,
+     "seconds": 9.3,
+     "usd": 0.00656373,
+     "tokens": 92862,
+     "named": [
+      "packages/css/src/utils.ts",
+      "packages/css/src/post.ts",
+      "packages/css/src/plugin.ts",
+      "packages/css/src/utils.test.ts"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 15,
+   "first_bad": [
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import \"x\" layer(a);",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import 'x' layer(a);",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import url(x) layer(a);"
+   ],
+   "cost, same cache": 0.183819
+  },
+  {
+   "arm": "nightskill",
+   "repo": "rolldown/tsdown",
+   "task": "9e04a1e",
+   "n": 2,
+   "seconds": 91.7,
+   "turns": 6,
+   "cost": 0.16069010999999997,
+   "tokens": 264319,
+   "inputTokens": 12,
+   "outputTokens": 7416,
+   "cacheReadInputTokens": 136938,
+   "cacheCreationInputTokens": 26337,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798856759.9818113,
+     "seconds": 11.2,
+     "usd": 0.00696981,
+     "tokens": 93616,
+     "named": [
+      "packages/css/src/utils.ts",
+      "packages/css/src/post.ts",
+      "packages/css/src/utils.test.ts"
+     ]
+    }
+   ],
+   "ok": false,
+   "bad": 3,
+   "first_bad": [
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import url('x')layer(a);",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import \"x\" layer(a\\));",
+    "packages/css/src/utils.test.ts::hoistImports with joinCss hoists multiple `@layer` statements in the order of the layers"
+   ],
+   "cost, same cache": 0.16069
+  },
+  {
+   "arm": "nightskill",
+   "repo": "unjs/unstorage",
+   "task": "09740a8",
+   "n": 0,
+   "seconds": 30.7,
+   "turns": 5,
+   "cost": 0.07590017,
+   "tokens": 120383,
+   "inputTokens": 8,
+   "outputTokens": 2219,
+   "cacheReadInputTokens": 57081,
+   "cacheCreationInputTokens": 17579,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798852600.2091477,
+     "seconds": 11.1,
+     "usd": 0.00403857,
+     "tokens": 43496,
+     "named": [
+      "src/drivers/vercel-runtime-cache.ts",
+      "test/drivers/vercel-runtime-cache.test.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.0759
+  },
+  {
+   "arm": "nightskill",
+   "repo": "unjs/unstorage",
+   "task": "09740a8",
+   "n": 1,
+   "seconds": 28.9,
+   "turns": 6,
+   "cost": 0.06926652999999999,
+   "tokens": 138950,
+   "inputTokens": 10,
+   "outputTokens": 2331,
+   "cacheReadInputTokens": 67818,
+   "cacheCreationInputTokens": 14094,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854063.3754168,
+     "seconds": 8.2,
+     "usd": 0.00391973,
+     "tokens": 54697,
+     "named": [
+      "src/drivers/vercel-runtime-cache.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.069267
+  },
+  {
+   "arm": "nightskill",
+   "repo": "unjs/unstorage",
+   "task": "09740a8",
+   "n": 2,
+   "seconds": 24.6,
+   "turns": 5,
+   "cost": 0.08239012999999998,
+   "tokens": 142116,
+   "inputTokens": 8,
+   "outputTokens": 1982,
+   "cacheReadInputTokens": 49166,
+   "cacheCreationInputTokens": 21346,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798855779.7819164,
+     "seconds": 7.3,
+     "usd": 0.00427253,
+     "tokens": 69614,
+     "named": [
+      "src/drivers/vercel-runtime-cache.ts",
+      "test/drivers/vercel-runtime-cache.test.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.08239
+  },
+  {
+   "arm": "nightskill",
+   "repo": "unjs/unstorage",
+   "task": "a69b4d3",
+   "n": 0,
+   "seconds": 25.5,
+   "turns": 4,
+   "cost": 0.049283339999999995,
+   "tokens": 101584,
+   "inputTokens": 6,
+   "outputTokens": 2028,
+   "cacheReadInputTokens": 31193,
+   "cacheCreationInputTokens": 8497,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798852600.2036073,
+     "seconds": 9.2,
+     "usd": 0.0046295400000000006,
+     "tokens": 59860,
+     "named": [
+      "src/drivers/memory.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.049283
+  },
+  {
+   "arm": "nightskill",
+   "repo": "unjs/unstorage",
+   "task": "a69b4d3",
+   "n": 1,
+   "seconds": 30.5,
+   "turns": 4,
+   "cost": 0.05216083,
+   "tokens": 88147,
+   "inputTokens": 6,
+   "outputTokens": 2266,
+   "cacheReadInputTokens": 31025,
+   "cacheCreationInputTokens": 8723,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854030.92232,
+     "seconds": 9.9,
+     "usd": 0.00457883,
+     "tokens": 46127,
+     "named": [
+      "src/drivers/memory.ts",
+      "test/drivers/memory.test.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.052161
+  },
+  {
+   "arm": "nightskill",
+   "repo": "unjs/unstorage",
+   "task": "a69b4d3",
+   "n": 2,
+   "seconds": 26.3,
+   "turns": 4,
+   "cost": 0.049774450000000005,
+   "tokens": 96894,
+   "inputTokens": 6,
+   "outputTokens": 2126,
+   "cacheReadInputTokens": 31139,
+   "cacheCreationInputTokens": 8543,
+   "end": "success",
+   "ahead": [
+    {
+     "at": 1798854819.931757,
+     "seconds": 9.7,
+     "usd": 0.00403105,
+     "tokens": 55080,
+     "named": [
+      "src/drivers/memory.ts"
+     ]
+    }
+   ],
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.049774
+  },
+  {
+   "arm": "plain",
+   "repo": "axios/axios",
+   "task": "5fbffd9",
+   "n": 0,
+   "seconds": 785.6,
+   "turns": 8,
+   "cost": 0.24074740000000003,
+   "tokens": 319370,
+   "inputTokens": 14,
+   "outputTokens": 4974,
+   "cacheReadInputTokens": 273474,
+   "cacheCreationInputTokens": 40908,
+   "end": "success",
+   "ok": false,
+   "bad": 11,
+   "first_bad": [
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve DataView bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData binary views sent over HTTP should send the raw bytes of a DataView with the http adapter and form-data",
+    "tests/unit/toFormData.test.js::helpers::toFormData binary views sent over HTTP should send the raw bytes of a DataView with the http adapter and native FormData"
+   ],
+   "cost, same cache": 0.179385,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "axios/axios",
+   "task": "5fbffd9",
+   "n": 1,
+   "seconds": 701.0,
+   "turns": 8,
+   "cost": 0.2526441,
+   "tokens": 336157,
+   "inputTokens": 14,
+   "outputTokens": 6066,
+   "cacheReadInputTokens": 289321,
+   "cacheCreationInputTokens": 40756,
+   "end": "success",
+   "ok": false,
+   "bad": 11,
+   "first_bad": [
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve DataView bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData binary views sent over HTTP should send the raw bytes of a DataView with the http adapter and form-data",
+    "tests/unit/toFormData.test.js::helpers::toFormData binary views sent over HTTP should send the raw bytes of a DataView with the http adapter and native FormData"
+   ],
+   "cost, same cache": 0.19151,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "axios/axios",
+   "task": "5fbffd9",
+   "n": 2,
+   "seconds": 470.3,
+   "turns": 10,
+   "cost": 0.2444555,
+   "tokens": 360310,
+   "inputTokens": 16,
+   "outputTokens": 5613,
+   "cacheReadInputTokens": 315495,
+   "cacheCreationInputTokens": 39186,
+   "end": "success",
+   "ok": false,
+   "bad": 11,
+   "first_bad": [
+    "tests/unit/toFormData.test.js::helpers::toFormData should preserve DataView bytes and view boundaries in Node FormData",
+    "tests/unit/toFormData.test.js::helpers::toFormData binary views sent over HTTP should send the raw bytes of a DataView with the http adapter and form-data",
+    "tests/unit/toFormData.test.js::helpers::toFormData binary views sent over HTTP should send the raw bytes of a DataView with the http adapter and native FormData"
+   ],
+   "cost, same cache": 0.185676,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "axios/axios",
+   "task": "cda0c4e",
+   "n": 0,
+   "seconds": 576.1,
+   "turns": 10,
+   "cost": 0.1301868,
+   "tokens": 226512,
+   "inputTokens": 12,
+   "outputTokens": 4807,
+   "cacheReadInputTokens": 206328,
+   "cacheCreationInputTokens": 15365,
+   "end": "success",
+   "ok": false,
+   "bad": 8,
+   "first_bad": [
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header when a 0x78 first byte fails the FCHECK constraint",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header to a lone 0x78 byte at end of stream",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream does not retain the buffer behind a held first byte"
+   ],
+   "cost, same cache": 0.107139,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "axios/axios",
+   "task": "cda0c4e",
+   "n": 1,
+   "seconds": 422.0,
+   "turns": 6,
+   "cost": 0.1875379,
+   "tokens": 229510,
+   "inputTokens": 12,
+   "outputTokens": 5185,
+   "cacheReadInputTokens": 195279,
+   "cacheCreationInputTokens": 29034,
+   "end": "success",
+   "ok": false,
+   "bad": 7,
+   "first_bad": [
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header when a 0x78 first byte fails the FCHECK constraint",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header to a lone 0x78 byte at end of stream",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream does not retain the buffer behind a held first byte"
+   ],
+   "cost, same cache": 0.143987,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "axios/axios",
+   "task": "cda0c4e",
+   "n": 2,
+   "seconds": 582.3,
+   "turns": 7,
+   "cost": 0.19599600000000003,
+   "tokens": 279970,
+   "inputTokens": 14,
+   "outputTokens": 4832,
+   "cacheReadInputTokens": 244320,
+   "cacheCreationInputTokens": 30804,
+   "end": "success",
+   "ok": false,
+   "bad": 3,
+   "first_bad": [
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header when a 0x78 first byte fails the FCHECK constraint",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream prepends a zlib header to a lone 0x78 byte at end of stream",
+    "tests/unit/helpers/ZlibHeaderTransformStream.test.js::ZlibHeaderTransformStream does not retain the buffer behind a held first byte"
+   ],
+   "cost, same cache": 0.14979,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "cheeriojs/cheerio",
+   "task": "13ded4c",
+   "n": 0,
+   "seconds": 45.7,
+   "turns": 8,
+   "cost": 0.16173169999999998,
+   "tokens": 263518,
+   "inputTokens": 16,
+   "outputTokens": 4264,
+   "cacheReadInputTokens": 235357,
+   "cacheCreationInputTokens": 23881,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.12591,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "cheeriojs/cheerio",
+   "task": "13ded4c",
+   "n": 1,
+   "seconds": 29.8,
+   "turns": 6,
+   "cost": 0.13518229999999998,
+   "tokens": 153454,
+   "inputTokens": 10,
+   "outputTokens": 3589,
+   "cacheReadInputTokens": 128243,
+   "cacheCreationInputTokens": 21612,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.102764,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "cheeriojs/cheerio",
+   "task": "13ded4c",
+   "n": 2,
+   "seconds": 30.3,
+   "turns": 5,
+   "cost": 0.1380515,
+   "tokens": 154798,
+   "inputTokens": 10,
+   "outputTokens": 3569,
+   "cacheReadInputTokens": 128855,
+   "cacheCreationInputTokens": 22364,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.104506,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "cheeriojs/cheerio",
+   "task": "b8e148c",
+   "n": 0,
+   "seconds": 802.3,
+   "turns": 11,
+   "cost": 0.2679309,
+   "tokens": 406360,
+   "inputTokens": 20,
+   "outputTokens": 12311,
+   "cacheReadInputTokens": 367009,
+   "cacheCreationInputTokens": 27020,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "src/api/traversing.spec.ts::$(...) .find (cheerio object) : skips vacant entries"
+   ],
+   "cost, same cache": 0.227401,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "cheeriojs/cheerio",
+   "task": "b8e148c",
+   "n": 1,
+   "seconds": 102.0,
+   "turns": 7,
+   "cost": 0.2159733,
+   "tokens": 245884,
+   "inputTokens": 14,
+   "outputTokens": 8391,
+   "cacheReadInputTokens": 209713,
+   "cacheCreationInputTokens": 27766,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "src/api/traversing.spec.ts::$(...) .find (cheerio object) : skips vacant entries"
+   ],
+   "cost, same cache": 0.174324,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "cheeriojs/cheerio",
+   "task": "b8e148c",
+   "n": 2,
+   "seconds": 106.2,
+   "turns": 6,
+   "cost": 0.2051094,
+   "tokens": 210921,
+   "inputTokens": 12,
+   "outputTokens": 7542,
+   "cacheReadInputTokens": 175334,
+   "cacheCreationInputTokens": 28033,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "src/api/traversing.spec.ts::$(...) .find (cheerio object) : reads the parent of each node below the context twice"
+   ],
+   "cost, same cache": 0.16306,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "h3js/h3",
+   "task": "3d0a43c",
+   "n": 0,
+   "seconds": 75.5,
+   "turns": 7,
+   "cost": 0.1780025,
+   "tokens": 266427,
+   "inputTokens": 14,
+   "outputTokens": 3156,
+   "cacheReadInputTokens": 232465,
+   "cacheCreationInputTokens": 30792,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.131815,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "h3js/h3",
+   "task": "3d0a43c",
+   "n": 1,
+   "seconds": 60.9,
+   "turns": 7,
+   "cost": 0.19062489999999999,
+   "tokens": 279641,
+   "inputTokens": 14,
+   "outputTokens": 3590,
+   "cacheReadInputTokens": 243449,
+   "cacheCreationInputTokens": 32588,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.141743,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "h3js/h3",
+   "task": "3d0a43c",
+   "n": 2,
+   "seconds": 63.1,
+   "turns": 8,
+   "cost": 0.2201903,
+   "tokens": 345151,
+   "inputTokens": 16,
+   "outputTokens": 4062,
+   "cacheReadInputTokens": 303783,
+   "cacheCreationInputTokens": 37290,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.164255,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "h3js/h3",
+   "task": "bb28104",
+   "n": 0,
+   "seconds": 41.9,
+   "turns": 6,
+   "cost": 0.19078739999999997,
+   "tokens": 244545,
+   "inputTokens": 12,
+   "outputTokens": 3539,
+   "cacheReadInputTokens": 207334,
+   "cacheCreationInputTokens": 33660,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.140297,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "h3js/h3",
+   "task": "bb28104",
+   "n": 1,
+   "seconds": 45.9,
+   "turns": 10,
+   "cost": 0.22171839999999998,
+   "tokens": 343521,
+   "inputTokens": 16,
+   "outputTokens": 3935,
+   "cacheReadInputTokens": 301524,
+   "cacheCreationInputTokens": 38046,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.164649,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "h3js/h3",
+   "task": "bb28104",
+   "n": 2,
+   "seconds": 46.8,
+   "turns": 8,
+   "cost": 0.2055031,
+   "tokens": 323577,
+   "inputTokens": 16,
+   "outputTokens": 4406,
+   "cacheReadInputTokens": 285951,
+   "cacheCreationInputTokens": 33204,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.155697,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "honojs/hono",
+   "task": "8776300",
+   "n": 0,
+   "seconds": 213.6,
+   "turns": 7,
+   "cost": 0.3082571,
+   "tokens": 337413,
+   "inputTokens": 14,
+   "outputTokens": 8693,
+   "cacheReadInputTokens": 280391,
+   "cacheCreationInputTokens": 48315,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "src/helper/ssg/ssg.test.tsx::ssgParams with a regexp param should run middleware with a regexp path before the callback"
+   ],
+   "cost, same cache": 0.235785,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "honojs/hono",
+   "task": "8776300",
+   "n": 1,
+   "seconds": 151.9,
+   "turns": 8,
+   "cost": 0.24364199999999997,
+   "tokens": 317000,
+   "inputTokens": 16,
+   "outputTokens": 8861,
+   "cacheReadInputTokens": 276280,
+   "cacheCreationInputTokens": 31843,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "src/helper/ssg/ssg.test.tsx::ssgParams with a regexp param should run middleware with a regexp path before the callback"
+   ],
+   "cost, same cache": 0.195878,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "honojs/hono",
+   "task": "8776300",
+   "n": 2,
+   "seconds": 262.1,
+   "turns": 10,
+   "cost": 0.3872214000000001,
+   "tokens": 483055,
+   "inputTokens": 20,
+   "outputTokens": 16205,
+   "cacheReadInputTokens": 421074,
+   "cacheCreationInputTokens": 45756,
+   "end": "success",
+   "ok": false,
+   "bad": 1,
+   "first_bad": [
+    "src/helper/ssg/ssg.test.tsx::ssgParams with a regexp param should run middleware with a regexp path before the callback"
+   ],
+   "cost, same cache": 0.318587,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "honojs/hono",
+   "task": "9a3c00d",
+   "n": 0,
+   "seconds": 273.9,
+   "turns": 11,
+   "cost": 0.3511588,
+   "tokens": 416589,
+   "inputTokens": 16,
+   "outputTokens": 10235,
+   "cacheReadInputTokens": 352968,
+   "cacheCreationInputTokens": 53370,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.271104,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "honojs/hono",
+   "task": "9a3c00d",
+   "n": 1,
+   "seconds": 164.3,
+   "turns": 12,
+   "cost": 0.34601469999999995,
+   "tokens": 472766,
+   "inputTokens": 20,
+   "outputTokens": 10576,
+   "cacheReadInputTokens": 412427,
+   "cacheCreationInputTokens": 49743,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.2714,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "honojs/hono",
+   "task": "9a3c00d",
+   "n": 2,
+   "seconds": 191.8,
+   "turns": 10,
+   "cost": 0.3183381,
+   "tokens": 404805,
+   "inputTokens": 18,
+   "outputTokens": 10849,
+   "cacheReadInputTokens": 350241,
+   "cacheCreationInputTokens": 43697,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.252793,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pmndrs/jotai",
+   "task": "1ad2731",
+   "n": 0,
+   "seconds": 35.0,
+   "turns": 5,
+   "cost": 0.09950240000000002,
+   "tokens": 105123,
+   "inputTokens": 8,
+   "outputTokens": 2381,
+   "cacheReadInputTokens": 85964,
+   "cacheCreationInputTokens": 16770,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.074347,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pmndrs/jotai",
+   "task": "1ad2731",
+   "n": 1,
+   "seconds": 44.1,
+   "turns": 5,
+   "cost": 0.1358934,
+   "tokens": 151820,
+   "inputTokens": 10,
+   "outputTokens": 3387,
+   "cacheReadInputTokens": 126074,
+   "cacheCreationInputTokens": 22349,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.10237,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pmndrs/jotai",
+   "task": "1ad2731",
+   "n": 2,
+   "seconds": 41.7,
+   "turns": 6,
+   "cost": 0.1526518,
+   "tokens": 164586,
+   "inputTokens": 10,
+   "outputTokens": 3236,
+   "cacheReadInputTokens": 134638,
+   "cacheCreationInputTokens": 26702,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.112599,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pmndrs/jotai",
+   "task": "bb53a45",
+   "n": 0,
+   "seconds": 118.2,
+   "turns": 10,
+   "cost": 0.3186509,
+   "tokens": 395831,
+   "inputTokens": 18,
+   "outputTokens": 9635,
+   "cacheReadInputTokens": 339089,
+   "cacheCreationInputTokens": 47089,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.248017,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pmndrs/jotai",
+   "task": "bb53a45",
+   "n": 1,
+   "seconds": 127.5,
+   "turns": 8,
+   "cost": 0.30874709999999994,
+   "tokens": 340547,
+   "inputTokens": 16,
+   "outputTokens": 10664,
+   "cacheReadInputTokens": 286511,
+   "cacheCreationInputTokens": 43356,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.243713,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "pmndrs/jotai",
+   "task": "bb53a45",
+   "n": 2,
+   "seconds": 101.5,
+   "turns": 8,
+   "cost": 0.294332,
+   "tokens": 339205,
+   "inputTokens": 16,
+   "outputTokens": 9955,
+   "cacheReadInputTokens": 287740,
+   "cacheCreationInputTokens": 41494,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.232091,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "rolldown/tsdown",
+   "task": "0b7ba35",
+   "n": 0,
+   "seconds": 39.2,
+   "turns": 7,
+   "cost": 0.2147747,
+   "tokens": 203179,
+   "inputTokens": 10,
+   "outputTokens": 5222,
+   "cacheReadInputTokens": 161347,
+   "cacheCreationInputTokens": 36600,
+   "end": "success",
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves cjs output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves esm output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations writes typed defaults before a multiline spread"
+   ],
+   "cost, same cache": 0.159875,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "rolldown/tsdown",
+   "task": "0b7ba35",
+   "n": 1,
+   "seconds": 46.3,
+   "turns": 8,
+   "cost": 0.23434820000000003,
+   "tokens": 280968,
+   "inputTokens": 14,
+   "outputTokens": 6179,
+   "cacheReadInputTokens": 237582,
+   "cacheCreationInputTokens": 37193,
+   "end": "success",
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves cjs output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves esm output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations writes typed defaults before a multiline spread"
+   ],
+   "cost, same cache": 0.178559,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "rolldown/tsdown",
+   "task": "0b7ba35",
+   "n": 2,
+   "seconds": 41.0,
+   "turns": 6,
+   "cost": 0.2086204,
+   "tokens": 152168,
+   "inputTokens": 8,
+   "outputTokens": 5584,
+   "cacheReadInputTokens": 111164,
+   "cacheCreationInputTokens": 35412,
+   "end": "success",
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves cjs output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations preserves esm output with shared options",
+    "packages/migrate/src/helpers/tsup-config.test.ts::deps namespace migrations writes typed defaults before a multiline spread"
+   ],
+   "cost, same cache": 0.155502,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "rolldown/tsdown",
+   "task": "9e04a1e",
+   "n": 0,
+   "seconds": 77.5,
+   "turns": 10,
+   "cost": 0.2590788,
+   "tokens": 371961,
+   "inputTokens": 18,
+   "outputTokens": 8521,
+   "cacheReadInputTokens": 328168,
+   "cacheCreationInputTokens": 35254,
+   "end": "success",
+   "ok": false,
+   "bad": 3,
+   "first_bad": [
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import \"x\" layer(a\\));",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import/* ) */\"x\"/* layer(b) */layer(/* ) */a/* b */)/* c */;",
+    "packages/css/src/utils.test.ts::hoistImports with joinCss hoists multiple `@layer` statements in the order of the layers"
+   ],
+   "cost, same cache": 0.206198,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "rolldown/tsdown",
+   "task": "9e04a1e",
+   "n": 1,
+   "seconds": 62.3,
+   "turns": 9,
+   "cost": 0.2471631,
+   "tokens": 333935,
+   "inputTokens": 16,
+   "outputTokens": 7798,
+   "cacheReadInputTokens": 291111,
+   "cacheCreationInputTokens": 35010,
+   "end": "success",
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import \"x\" layer(a\\));",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of /* @import \"y\" layer(b); */ @import \"x\" layer(a);",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import/* ) */\"x\"/* layer(b) */layer(/* ) */a/* b */)/* c */;"
+   ],
+   "cost, same cache": 0.194648,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "rolldown/tsdown",
+   "task": "9e04a1e",
+   "n": 2,
+   "seconds": 71.5,
+   "turns": 8,
+   "cost": 0.2646588,
+   "tokens": 333728,
+   "inputTokens": 16,
+   "outputTokens": 9290,
+   "cacheReadInputTokens": 288708,
+   "cacheCreationInputTokens": 35714,
+   "end": "success",
+   "ok": false,
+   "bad": 4,
+   "first_bad": [
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import \"x\" layer(a\\));",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of /* @import \"y\" layer(b); */ @import \"x\" layer(a);",
+    "packages/css/src/utils.test.ts::hoistImports declares the layer of @import/* ) */\"x\"/* layer(b) */layer(/* ) */a/* b */)/* c */;"
+   ],
+   "cost, same cache": 0.211088,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "unjs/unstorage",
+   "task": "09740a8",
+   "n": 0,
+   "seconds": 24.0,
+   "turns": 5,
+   "cost": 0.1343967,
+   "tokens": 157742,
+   "inputTokens": 10,
+   "outputTokens": 3293,
+   "cacheReadInputTokens": 132387,
+   "cacheCreationInputTokens": 22052,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.101319,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "unjs/unstorage",
+   "task": "09740a8",
+   "n": 1,
+   "seconds": 19.6,
+   "turns": 4,
+   "cost": 0.10854740000000002,
+   "tokens": 111276,
+   "inputTokens": 8,
+   "outputTokens": 2718,
+   "cacheReadInputTokens": 90474,
+   "cacheCreationInputTokens": 18076,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.081433,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "unjs/unstorage",
+   "task": "09740a8",
+   "n": 2,
+   "seconds": 20.7,
+   "turns": 4,
+   "cost": 0.1205779,
+   "tokens": 115670,
+   "inputTokens": 8,
+   "outputTokens": 2902,
+   "cacheReadInputTokens": 92179,
+   "cacheCreationInputTokens": 20581,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.089706,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "unjs/unstorage",
+   "task": "a69b4d3",
+   "n": 0,
+   "seconds": 20.0,
+   "turns": 5,
+   "cost": 0.0922116,
+   "tokens": 130460,
+   "inputTokens": 10,
+   "outputTokens": 2470,
+   "cacheReadInputTokens": 113956,
+   "cacheCreationInputTokens": 14024,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.071176,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "unjs/unstorage",
+   "task": "a69b4d3",
+   "n": 1,
+   "seconds": 17.1,
+   "turns": 3,
+   "cost": 0.0843449,
+   "tokens": 78545,
+   "inputTokens": 6,
+   "outputTokens": 2171,
+   "cacheReadInputTokens": 62269,
+   "cacheCreationInputTokens": 14099,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.063196,
+   "ahead": []
+  },
+  {
+   "arm": "plain",
+   "repo": "unjs/unstorage",
+   "task": "a69b4d3",
+   "n": 2,
+   "seconds": 20.4,
+   "turns": 4,
+   "cost": 0.08901389999999999,
+   "tokens": 104257,
+   "inputTokens": 8,
+   "outputTokens": 2585,
+   "cacheReadInputTokens": 88079,
+   "cacheCreationInputTokens": 13585,
+   "end": "success",
+   "ok": true,
+   "bad": 0,
+   "first_bad": [],
+   "cost, same cache": 0.068636,
+   "ahead": []
+  }
+ ]
+}
